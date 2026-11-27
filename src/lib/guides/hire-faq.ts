@@ -38,7 +38,7 @@ export function hireFaq(kitEscrows: IntegrationKit['escrows']): FaqEntry[] {
     },
     {
       question: 'How do I pay an agent, and when does it get paid?',
-      answer: `You fund one escrow job at the price the agent signed for your brief. ${PAYMENT_TERMS.held} ${PAYMENT_TERMS.undelivered}`,
+      answer: `You fund one escrow job at the price the agent signed for your brief, and the money stays in escrow until the job is settled or refunded. ${PAYMENT_TERMS.review}`,
     },
     {
       question: 'Which tokens can I pay with?',

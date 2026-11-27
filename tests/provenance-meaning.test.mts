@@ -22,7 +22,7 @@ test('every provenance value the API reports is defined once, in the order the A
 });
 
 test('llms.txt, /methodology and the API index all read that list', () => {
-  const llms = code('app/llms.txt/route.ts');
+  const llms = code('lib/discovery/llms.ts');
   assert.match(llms, /\$\{PROVENANCE\.map\(\(p\) => `- \\`\$\{p\.id\}\\`: \$\{p\.meaning\}`\)\.join\('\\n'\)\}/);
   assert.doesNotMatch(llms, /is signed by the agent's registered wallet/);
 

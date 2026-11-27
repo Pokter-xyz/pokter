@@ -34,12 +34,13 @@ import { shareMetadata } from '@/lib/og/share';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const brief = getBriefStore().get((await params).id);
+  const { id } = await params;
+  const brief = getBriefStore().get(id);
   const title = brief?.title ?? 'Request';
   const description = brief?.targetBuilder
     ? 'A builder-directed request on Pokter. Review the task and any proposal before a separate wallet-confirmed hire.'
     : 'An open request on Pokter. Review the task and any proposal before a separate wallet-confirmed hire.';
-  return { title, description, ...shareMetadata({ title: `${title} · Pokter request`, description }) };
+  return { title, description, ...(brief && { alternates: { canonical: `/requests/${id}` } }), ...shareMetadata({ title: `${title} · Pokter request`, description }) };
 }
 
 export default async function BriefPage({

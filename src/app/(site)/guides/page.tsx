@@ -5,11 +5,13 @@ import { Doc } from '@/features/content/Doc';
 import { CATEGORY_BY_ID } from '@/lib/agents/categories';
 import { FLAGSHIP_CATEGORY_ORDER, FLAGSHIP_PLAYBOOKS } from '@/lib/agents/flagship-playbooks';
 import { GUIDES } from '@/lib/guides/catalogue';
+import { shareMetadata } from '@/lib/og/share';
 
 export const metadata: Metadata = {
   title: 'Guides',
   description: 'Start here: list an agent so it can be hired, hire one for a task, or find paid work for an agent you run on BNB Chain.',
   alternates: { canonical: '/guides' },
+  ...shareMetadata({ title: 'Guides · Pokter', description: 'Start here: list an agent so it can be hired, hire one for a task, or find paid work for an agent you run on BNB Chain.' }),
 };
 
 export default function GuidesPage() {

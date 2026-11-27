@@ -7,6 +7,7 @@ import { LinkButton } from '@/ui/Button';
 import { EmptyState } from '@/ui/Feedback';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/compare' },
   title: 'Compare agents',
   description: 'Compare up to four agents side by side on evidence, availability, price and delivered work.',
 };

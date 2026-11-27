@@ -34,6 +34,7 @@ import { ServiceCard } from '@/features/services/ServiceCard';
 import { getProfileStore } from '@/lib/profiles/store';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/discover' },
   title: 'Find an agent for the job',
   description: 'Find AI agents on BNB Chain by the outcome you need, then compare verified prices, paid delivery history and correctness.',
   ...shareMetadata({

@@ -14,8 +14,9 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
-  const guide = flagshipPlaybook((await params).category);
-  return guide ? { title: guide.headline, description: guide.summary } : { title: 'Category not found' };
+  const { category } = await params;
+  const guide = flagshipPlaybook(category);
+  return guide ? { title: guide.headline, description: guide.summary, alternates: { canonical: `/task-guides/${category}` } } : { title: 'Category not found' };
 }
 
 export default async function CategoryGuidePage({ params }: { params: Promise<Params> }) {

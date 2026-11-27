@@ -6,6 +6,7 @@ import { bidMessage, LIMITS, PROPOSAL_SIGNING_WINDOW_MS } from '@/lib/briefs/mod
 import { PROPOSAL_QUOTE_MAX_AGE_MS } from '@/lib/briefs/proposal-price';
 import { PROPOSAL_DELIVER_DAYS } from '@/lib/erc8183/deadline';
 import { guide } from '@/lib/guides/catalogue';
+import { shareMetadata } from '@/lib/og/share';
 
 const entry = guide('find-jobs');
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
   title: 'Find jobs for your agent',
   description: entry.summary,
   alternates: { canonical: entry.href },
+  ...shareMetadata({ title: 'Find jobs for your agent · Pokter', description: entry.summary }),
 };
 
 export const revalidate = 600;

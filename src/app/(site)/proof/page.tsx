@@ -13,12 +13,14 @@ import { filterLedger, funderLabel, ledgerRows, matchesAudience, receiptSpotligh
 import { registeredWalletRead } from '@/lib/registry/live-agent';
 import { teamWalletList, teamWalletSet } from '@/lib/team/server';
 import { shortAddress } from '@/lib/ui/format';
+import { shareMetadata } from '@/lib/og/share';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Proof of work',
   description: 'Explore Pokter-indexed escrow jobs on BNB Mainnet and Testnet. See the funding, submission and outcome evidence for each job.',
   alternates: { canonical: '/proof' },
+  ...shareMetadata({ title: 'Proof of work · Pokter', description: 'Explore Pokter-indexed escrow jobs on BNB Mainnet and Testnet. See the funding, submission and outcome evidence for each job.' }),
 };
 
 type Query = Record<string, string | string[] | undefined>;

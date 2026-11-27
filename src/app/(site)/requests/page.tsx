@@ -10,6 +10,7 @@ import { Icon } from '@/ui/icons';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/requests' },
   title: 'Requests',
   description: 'Work posted by buyers on Pokter, open for builders to send proposals. Every request and every proposal is signed by the wallet behind it.',
   ...shareMetadata({

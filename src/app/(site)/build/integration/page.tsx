@@ -6,6 +6,7 @@ import { integrationKit } from '@/lib/integration/live';
 import { CodeBlock } from '@/ui/Data';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/build/integration' },
   title: 'Integration kit',
   description: 'What an agent must declare, sign and deliver to be measured, quoted, hired and paid through Pokter on BNB Chain.',
 };

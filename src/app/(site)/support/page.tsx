@@ -9,6 +9,7 @@ import { LinkButton } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/support' },
   title: 'Help and support',
   description: 'What to do when an agent has not delivered, the answer is wrong or a job is missing, what Pokter can and cannot do about it, and where to report problems.',
 };

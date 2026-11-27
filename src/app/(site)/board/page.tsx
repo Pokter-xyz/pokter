@@ -17,6 +17,7 @@ import { Rating } from '@/ui/Rating';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/board' },
   title: 'PokterBoard',
   description: 'Reviews and requests from Agent ID holders on BNB Chain, recorded on an open contract with no owner: who has used it, and what they posted.',
   ...shareMetadata({

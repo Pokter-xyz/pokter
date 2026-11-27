@@ -5,6 +5,7 @@ import { ESCROW_NETWORKS_LABEL, MAINNET_ESCROW, NETWORK_LABEL, PAYMENT_VALUE_NOT
 import { moneyWords } from '@/lib/integration/currencies';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/risk' },
   title: 'Risk disclosure',
   description:
     'The ways hiring an autonomous financial agent can cost you money, stated before you do it.',

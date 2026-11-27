@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { SUPPORT_EMAIL } from '@/lib/support/contact';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/privacy' },
   title: 'Privacy',
   description: 'What is public on chain, what Pokter publishes, what its servers keep and for how long, who else receives it, and what stays in your browser.',
 };

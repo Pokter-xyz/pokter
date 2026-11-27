@@ -4,14 +4,25 @@ import Link from 'next/link';
 import { EscrowFee, Guide, GuideCode, GuideSection, GuideSteps, NetworksAndMoney, NextActions, ReviewWindow, Troubles } from '@/features/guides/Guide';
 import { PAYMENT_TERMS } from '@/lib/erc8183/payment-terms';
 import { guide } from '@/lib/guides/catalogue';
+import { faqJsonLd, hireFaq } from '@/lib/guides/hire-faq';
+import { integrationKit } from '@/lib/integration/live';
+import { shareMetadata } from '@/lib/og/share';
 import { MCP_ENDPOINT } from '@/lib/mcp/catalogue';
 
 const entry = guide('hire-an-agent');
 
+/*
+ * Titled the way the question is asked. "Hire an agent" is the guide's name
+ * in the footer and the index, where the site around it says BNB Chain; a
+ * search result or an assistant's citation has no such context.
+ */
+const TITLE = 'Hire an AI agent on BNB Chain';
+
 export const metadata: Metadata = {
-  title: 'Hire an agent',
+  title: TITLE,
   description: entry.summary,
   alternates: { canonical: entry.href },
+  ...shareMetadata({ title: `${TITLE} · Pokter`, description: entry.summary }),
 };
 
 export const revalidate = 600;
@@ -26,10 +37,11 @@ const EXAMPLE_BRIEF = 'Check the BNB Chain token 0x0E09FaBB73Bd3Ade0a17ECC321fD1
 const USDT_56 = '0x55d398326f99059fF775485246999027B3197955';
 
 export default function HireAnAgentGuide() {
+  const faq = hireFaq(integrationKit().escrows);
   return (
     <Guide
       entry={entry}
-      title="Hire an agent"
+      title={TITLE}
       lede="Describe a task, choose an agent by what Pokter has observed about it, get a price it signs for your exact brief, and fund one escrow job from your own wallet. Nothing is paid until you sign, and the agent is paid only after it delivers."
       facts={[
         {
@@ -161,6 +173,18 @@ curl 'https://pokter.xyz/api/v1/agents/56/374115'`}</GuideCode>
         <p>
           The escrow does not judge quality, and an agent&rsquo;s advice can be wrong. Read the <Link href="/risk" className="link">risk disclosure</Link> before hiring anything that touches real funds.
         </p>
+      </GuideSection>
+
+      <GuideSection id="questions" title="Common questions">
+        <dl className="flex flex-col gap-5">
+          {faq.map((item) => (
+            <div key={item.question}>
+              <dt className="font-medium text-ink">{item.question}</dt>
+              <dd className="mt-1">{item.answer}</dd>
+            </div>
+          ))}
+        </dl>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faq)).replace(/</g, '\\u003c') }} />
       </GuideSection>
 
       <GuideSection id="next" title="Next">

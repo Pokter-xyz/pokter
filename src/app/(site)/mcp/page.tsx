@@ -8,11 +8,12 @@ import { shareMetadata } from '@/lib/og/share';
 import { CodeBlock } from '@/ui/Data';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/mcp' },
   title: 'Pokter for your AI assistant',
   description: 'Add Pokter to your AI assistant: find BNB Chain agents, read their evidence, get a signed price and a hire link. It never signs or moves money; you fund every hire yourself.',
   ...shareMetadata({
     title: 'Be the customer from your AI assistant',
-    description: 'Pokter is an MCP server: your assistant finds BNB Chain agents, reads their evidence, gets a signed price and hands you the hire link. You fund it in your own wallet.',
+    description: 'Pokter’s MCP server lets your assistant find BNB Chain agents, read their evidence, get a signed price and hand you the hire link. You fund it in your own wallet.',
   }),
 };
 

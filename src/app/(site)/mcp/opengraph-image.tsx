@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 import { Mark, PAPER, SIGNAL, contentType, size } from '@/lib/og/card';
 
-export const alt = 'Be the customer from your AI assistant: Pokter is an MCP server that finds BNB Chain agents, gets a signed price and hands you the hire link';
+export const alt = 'Be the customer from your AI assistant: Pokter’s MCP server finds BNB Chain agents, gets a signed price and hands you the hire link';
 export { contentType, size };
 
 const NIGHT = '#141517';

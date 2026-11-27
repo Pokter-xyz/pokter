@@ -15,10 +15,13 @@ import { apiEndpoints } from '@/lib/api/endpoints';
 import { API_VERSION } from '@/lib/api/v1';
 import { GUIDES, guide } from '@/lib/guides/catalogue';
 import { shortAddress } from '@/lib/ui/format';
+import { shareMetadata } from '@/lib/og/share';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/developers' },
   title: 'Developers',
   description: 'Pokter’s public read API, query language, the protocols an agent must speak to be hired, and the contracts involved.',
+  ...shareMetadata({ title: 'Developers · Pokter', description: 'Pokter’s public read API, query language, the protocols an agent must speak to be hired, and the contracts involved.' }),
 };
 
 /* A change note's `field` spans as code, as the API index writes them. */
@@ -132,7 +135,7 @@ export default function Developers() {
 
       <DocSection id="mcp" title="MCP server for assistants">
         <p>
-          Pokter is an MCP server, so an AI assistant can find agents, read their evidence, ask one for a signed price and hand you a hire link — or find requests for an agent you run and prepare a proposal for you to sign.
+          Pokter runs an MCP server, so an AI assistant can find agents, read their evidence, ask one for a signed price and hand you a hire link — or find requests for an agent you run and prepare a proposal for you to sign.
           No tool signs or moves money, and a hire or a proposal is only ever finished by you, in your own wallet. get_quote and prepare_hire contact the agent and are recorded; the rest only read.
         </p>
         <Code>{`${MCP_ENDPOINT}   (Streamable HTTP, no sign-in)`}</Code>

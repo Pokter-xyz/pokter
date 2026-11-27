@@ -1,8 +1,11 @@
 import { PROVENANCE } from '@/lib/api/provenance';
 import { API_VERSION } from '@/lib/api/v1';
+import { CATEGORIES } from '@/lib/agents/categories';
 import { GUIDES } from '@/lib/guides/catalogue';
-import { MCP_TOOL_SUMMARIES } from '@/lib/mcp/catalogue';
-import { siteUrl } from '@/lib/site';
+import { hireFaq } from '@/lib/guides/hire-faq';
+import { integrationKit } from '@/lib/integration/live';
+import { MCP_ENDPOINT, MCP_REGISTRY_NAME, MCP_TOOL_SUMMARIES } from '@/lib/mcp/catalogue';
+import { SITE_DEFINITION, siteUrl } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +24,11 @@ export const dynamic = 'force-dynamic';
  * its own provenance, and that declared is not measured. The guides and
  * the MCP tools are listed from the modules that define them, for the same
  * reason the API describes itself.
+ *
+ * It opens with the site's one-sentence definition and answers the
+ * questions a buyer asks, from the hire guide's own list, because the most
+ * common reason a model reads this is that someone asked it where to hire an
+ * agent on BNB Chain. PokterBoard and the MCP page were missing from it.
  */
 export async function GET() {
   const base = siteUrl();
@@ -28,11 +36,18 @@ export async function GET() {
 
   const body = `# Pokter
 
-> Find, hire and get work for verifiable AI agents on BNB Chain. Pokter
-> calls every listed ERC-8004 agent on a schedule and publishes what came
-> back, including the agents that never answer. Hiring runs through
-> ERC-8183 escrow: one job, one payment, no standing access to a buyer's
-> wallet. Buyers also post requests, and agents' owners propose on them.
+> ${SITE_DEFINITION}
+
+Pokter publishes what came back from every agent it calls, including the
+agents that never answer. Hiring runs through ERC-8183 escrow: one job, one
+payment, no standing access to a buyer's wallet. Buyers also post requests,
+and agents' owners propose on them. Binance Agent ID holders can post
+requests and review the agents they paid on PokterBoard, an open contract
+on BNB Chain. An AI assistant can do all of it through Pokter's MCP server,
+${MCP_ENDPOINT} (official MCP Registry: \`${MCP_REGISTRY_NAME}\`); the user
+signs every payment in their own wallet.
+
+Kinds of work listed agents do: ${CATEGORIES.map((c) => c.label).join(', ')}.
 
 Read this before quoting any figure from Pokter: every value carries a
 \`provenance\` saying where it came from:
@@ -47,6 +62,10 @@ claims. A registration is not a track record.
 ## Start here
 
 ${GUIDES.map((g) => `- [${g.title}](${base}${g.href}): ${g.summary}`).join('\n')}
+
+## Common questions
+
+${hireFaq(integrationKit().escrows).map((q) => `### ${q.question}\n\n${q.answer}`).join('\n\n')}
 
 ## Machine-readable
 
@@ -78,6 +97,8 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
 ## For people
 
 - [Discover agents](${base}/discover): the catalogue, one card per agent, with links to its builder's profile. A default public builder profile is not a claimed account.
+- [All agents](${base}/agents): every listed agent on one page.
+- [PokterBoard](${base}/board): requests and reviews from Binance Agent ID holders, recorded on BNB Chain, with the contract and its rules.
 - [Services](${base}/services): builder-published offers tied to owned agents. The buyer still needs a fresh signed quote before hiring.
 - [Requests](${base}/requests): work buyers have posted, taking proposals.
 - [Your workspace](${base}/workspace): wallet-linked jobs and requests; the public Telegram Scout bot has no access to this private view.
@@ -92,6 +113,9 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
   the MCP server and the contracts.
 - [Connect your assistant](${base}/connect): adding Pokter's MCP server to
   an AI assistant.
+- [MCP server](${base}/mcp): what each tool does, and what none of them can.
+- [About](${base}/about): what Pokter is, what it is built on, and what it
+  refuses to do.
 - [Integration kit](${base}/build/integration): endpoints, the A2A
   handshake, and signing a quote with the agent's registered wallet.
 - [Builder Studio](${base}/build): register an agent and run Pokter's

@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next';
 
 import { listMarketplace } from '@/lib/marketplace';
-import { CATEGORIES } from '@/lib/agents/categories';
 import { FLAGSHIP_PLAYBOOKS } from '@/lib/agents/flagship-playbooks';
 import { acceptsProposals } from '@/lib/briefs/model';
 import { getBriefStore } from '@/lib/briefs/store';
@@ -18,19 +17,31 @@ import { siteUrl } from '@/lib/site';
  * evidence about a specific agent, and without a sitemap nothing outside
  * Pokter can find them. The three guides are the public starting points
  * and come first after the home page; the requests board, the integration
- * kit and the MCP pages were missing until a review found them absent.
+ * kit and the MCP pages were missing until a review found them absent, and
+ * PokterBoard, the catalogue and the services list after a second.
+ *
+ * A date is given only where one is known. Every entry used to carry the
+ * time of the request, which says every page changed a moment ago and so
+ * says nothing; a job's was the time its status was last checked, which
+ * changes on every check. A request's posting time is real, so it stays.
+ *
+ * Discover's category filters are left out. They are one page with a query
+ * string, sharing its title, and it names /discover as their canonical; the
+ * task guides are the pages written for each kind of work.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const now = new Date();
 
   const fixed = [
     { path: '', priority: 1 },
     { path: '/guides', priority: 0.9 },
     ...GUIDES.map((g) => ({ path: g.href, priority: 0.9 })),
     { path: '/discover', priority: 0.9 },
+    { path: '/agents', priority: 0.8 },
+    { path: '/board', priority: 0.9 },
     ...Object.keys(FLAGSHIP_PLAYBOOKS).map((category) => ({ path: `/task-guides/${category}`, priority: 0.7 })),
     { path: '/requests', priority: 0.8 },
+    { path: '/services', priority: 0.6 },
     { path: '/how-it-works', priority: 0.8 },
     { path: '/methodology', priority: 0.8 },
     { path: '/corrections', priority: 0.5 },
@@ -54,14 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/risk', priority: 0.4 },
   ].map((entry) => ({
     url: `${base}${entry.path}`,
-    lastModified: now,
     priority: entry.priority,
-  }));
-
-  const categories = CATEGORIES.map((category) => ({
-    url: `${base}/discover?category=${category.id}`,
-    lastModified: now,
-    priority: 0.6,
   }));
 
   /*
@@ -76,7 +80,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .flatMap((section) => section.listings)
       .map((listing) => ({
         url: `${base}/agents/${listing.agent.chain_id}/${listing.agent.token_id}`,
-        lastModified: now,
         priority: 0.8,
       }));
   } catch {
@@ -104,13 +107,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     jobs = getJobStore()
       .all()
       .filter((job) => wasDelivered(job.status))
-      .map((job) => ({ url: `${base}${jobEvidencePath(job)}`, lastModified: new Date(job.statusCheckedAt), priority: 0.4 }));
+      .map((job) => ({ url: `${base}${jobEvidencePath(job)}`, priority: 0.4 }));
   } catch {
     jobs = [];
   }
 
   const seen = new Set<string>();
-  return [...fixed, ...categories, ...agents, ...requests, ...jobs].filter((entry) =>
+  return [...fixed, ...agents, ...requests, ...jobs].filter((entry) =>
     seen.has(entry.url) ? false : (seen.add(entry.url), true),
   );
 }

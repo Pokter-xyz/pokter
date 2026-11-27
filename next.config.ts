@@ -1,4 +1,13 @@
 import type { NextConfig } from 'next';
+import { HTML_LIMITED_BOT_UA_RE } from 'next/dist/shared/lib/router/utils/html-bots';
+
+/** The crawlers and fetchers AI assistants answer from, by the user-agent token each one sends. */
+const ASSISTANT_CRAWLERS = [
+  'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',
+  'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'anthropic-ai',
+  'PerplexityBot', 'Perplexity-User',
+  'CCBot', 'Amazonbot', 'meta-externalagent', 'MistralAI-User', 'DuckAssistBot', 'cohere-ai',
+];
 
 /**
  * The content policy, written against what this app actually loads.
@@ -120,6 +129,18 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@altananetwork/sdk', 'node:sqlite', 'undici'],
 
   /*
+   * Crawlers that read the HTML without running it get the title, description
+   * and canonical in the head, where they look for them.
+   *
+   * For everyone else Next streams metadata into the body once it resolves,
+   * and its own list of exceptions stops at search and link-preview bots. The
+   * assistants' crawlers were not on it, so an agent profile reached GPTBot or
+   * ClaudeBot with its title 117 KB into the body, after the loading skeleton.
+   * Setting this replaces Next's list, so the list is kept and extended.
+   */
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|${ASSISTANT_CRAWLERS.join('|')}`, 'i'),
+
+  /*
    * The hiring activity page now lives at /activity, which is what the nav
    * has always called it and what a visitor types to reach it.
    *
@@ -179,7 +200,15 @@ const nextConfig: NextConfig = {
       ['/briefs', '/requests'],
       ['/briefs/:id', '/requests/:id'],
     ];
-    return moved.map(([source, destination]) => ({ source, destination, permanent: false }));
+    return [
+      /*
+       * One site, at one address. www answered with a full copy of every
+       * page, and most pages name no canonical, so a search engine had two
+       * of each to choose between.
+       */
+      { source: '/:path*', has: [{ type: 'host' as const, value: 'www.pokter.xyz' }], destination: 'https://pokter.xyz/:path*', permanent: true },
+      ...moved.map(([source, destination]) => ({ source, destination, permanent: false })),
+    ];
   },
 
   /*

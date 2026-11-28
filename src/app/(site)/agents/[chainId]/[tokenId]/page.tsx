@@ -5,6 +5,9 @@ import { x402Enabled } from '@/lib/x402/flags';
 import Link from 'next/link';
 import { GENERAL_CATEGORY_LABEL } from '@/lib/agents/categories';
 import { notFound, redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { AgentProfileLoading } from '@/features/agent/AgentProfileLoading';
+import { isCrawler } from '@/lib/seo/crawlers';
 import { Fragment, Suspense, type ReactNode } from 'react';
 import { getServiceStore } from '@/lib/services/store';
 
@@ -539,6 +542,21 @@ export default async function AgentPage({ params, searchParams }: { params: Para
   // The previous product opened its hire drawer with ?hire=1.
   if (sp.hire === '1') redirect(`/hire/${id.chainId}/${id.tokenId}`);
 
+  /*
+   * The profile waits on a live check of the agent's endpoint, so people see
+   * its skeleton while that runs. A crawler gets the finished profile instead.
+   * Streamed, the profile arrives as a hidden block after the skeleton, which
+   * a script swaps in; a crawler that does not run scripts was left with
+   * "Checking this agent" as the page's only content. Without the boundary
+   * its response waits for the profile, which it would have waited for
+   * anyway, and an agent that does not exist answers 404 rather than 200.
+   */
+  const view = <AgentProfileView id={id} />;
+  if (isCrawler((await headers()).get('user-agent'))) return view;
+  return <Suspense fallback={<AgentProfileLoading />}>{view}</Suspense>;
+}
+
+async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: string } }) {
   const result = await loadProfile(id.chainId, id.tokenId);
   if (result.state === 'missing') notFound();
   if (result.state === 'unreachable') {

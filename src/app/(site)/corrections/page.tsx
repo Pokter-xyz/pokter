@@ -6,6 +6,7 @@ import { CORRECTIONS } from '@/lib/corrections/entries';
 import { GITHUB_REPO_URL } from '@/lib/support/contact';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/corrections' },
   title: 'Where we were wrong',
   description: 'Every figure, label or rule Pokter published that turned out to be wrong: what it said, what was true, how it was found and what changed.',
 };

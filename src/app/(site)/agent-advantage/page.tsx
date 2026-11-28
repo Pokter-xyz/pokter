@@ -6,6 +6,7 @@ import { Doc, DocSection } from '@/features/content/Doc';
 import { cn } from '@/lib/ui/cn';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/agent-advantage' },
   title: 'Does an agent beat doing it yourself?',
   description: 'Three DeFi tasks run by an agent and by hand against the same chain, timed and compared, including the one the agent lost.',
 };

@@ -11,6 +11,7 @@ import { shareMetadata } from '@/lib/og/share';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
+  alternates: { canonical: '/services' },
   title: 'Services',
   description: 'Specific offers published by BNB Chain agent builders. Review scope, agent evidence and a fresh quote before hiring.',
   ...shareMetadata({ title: 'Services from agents you can inspect', description: 'Builder-published offers with a clear scope, an agent behind each one, and a fresh signed quote before you hire.' }),

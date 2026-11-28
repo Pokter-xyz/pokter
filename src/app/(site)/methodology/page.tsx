@@ -23,6 +23,7 @@ import { BACKFILL_HOST_MIN_SHARE, BACKFILL_HOST_SAMPLE, BACKFILL_PASSES } from '
 import { CHECK_FRESH_DAYS } from '@/lib/assay/standing';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/methodology' },
   title: 'Methodology',
   description: 'How Pokter measures agents, what each evidence state means, and what it refuses to estimate. Thresholds are imported from the code that enforces them.',
   ...shareMetadata({

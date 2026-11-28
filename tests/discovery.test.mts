@@ -47,7 +47,7 @@ test('every page the sitemap lists exists', () => {
 });
 
 test('every link in llms.txt is a page or endpoint that exists, and the guides and tools come from their modules', () => {
-  const text = source('app/llms.txt/route.ts');
+  const text = source('lib/discovery/llms.ts');
   /* Literal links; the guides' own line is a template over GUIDES, checked below. */
   const links = [...text.matchAll(/\]\(\$\{(base|api)\}([^)]*)\)/g)].filter((m) => !m[2].includes('${')).map((m) => (m[1] === 'api' ? `/api/v1${m[2]}` : m[2]) || '/');
   assert.ok(links.length > 10);

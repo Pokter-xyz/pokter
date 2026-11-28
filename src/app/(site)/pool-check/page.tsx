@@ -8,6 +8,7 @@ import { EmptyState } from '@/ui/Feedback';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
+  alternates: { canonical: '/pool-check' },
   title: 'Will a rebalancing agent pay for itself?',
   description: 'For PancakeSwap v3 liquidity providers: the monthly cost of running an agent on a position, priced against live pool state, and the break-even it must beat.',
 };

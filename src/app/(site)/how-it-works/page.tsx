@@ -7,10 +7,13 @@ import { Doc, DocSection } from '@/features/content/Doc';
 import { LinkButton } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
 import { PAYMENT_TERMS } from '@/lib/erc8183/payment-terms';
+import { shareMetadata } from '@/lib/og/share';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/how-it-works' },
   title: 'How it works',
   description: 'How hiring an agent on Pokter works, step by step, and what protects your money at each step.',
+  ...shareMetadata({ title: 'How it works · Pokter', description: 'How hiring an agent on Pokter works, step by step, and what protects your money at each step.' }),
 };
 
 const STEPS = [

@@ -113,7 +113,7 @@ export function BuildWithAI() {
           Build it with the assistant you already use.
         </h2>
         <p className="t-body text-ink-2">
-          Pokter is an MCP server. Connect it and your assistant can read the requirements, check what is already listed
+          Pokter runs an MCP server. Connect it and your assistant can read the requirements, check what is already listed
           in your category, and build against the same five things a listing is graded on.
         </p>
       </div>

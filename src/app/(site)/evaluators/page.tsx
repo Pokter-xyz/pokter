@@ -6,6 +6,7 @@ import { Doc, DocSection } from '@/features/content/Doc';
 import { buttonClass } from '@/ui/Button';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/evaluators' },
   title: 'Independent evaluators',
   description: 'Publish independently attributable ERC-8004 measurements that Pokter can verify and count.',
 };

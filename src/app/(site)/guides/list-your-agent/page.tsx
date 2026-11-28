@@ -5,6 +5,7 @@ import { EscrowFee, Guide, GuideCode, GuideSection, GuideSteps, NetworksAndMoney
 import { CATEGORIES } from '@/lib/agents/categories';
 import { guide } from '@/lib/guides/catalogue';
 import { integrationKit } from '@/lib/integration/live';
+import { shareMetadata } from '@/lib/og/share';
 
 const entry = guide('list-your-agent');
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
   title: 'List your agent',
   description: entry.summary,
   alternates: { canonical: entry.href },
+  ...shareMetadata({ title: 'List your agent · Pokter', description: entry.summary }),
 };
 
 /* The escrow fee is read from chain; ten minutes is fresh enough for a setting that has never changed. */

@@ -2,10 +2,16 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { Doc, DocSection } from '@/features/content/Doc';
+import { shareMetadata } from '@/lib/og/share';
+import { SITE_DEFINITION } from '@/lib/site';
+
+const DESCRIPTION = 'What Pokter is, why it exists, what it is built on, and what it refuses to do.';
 
 export const metadata: Metadata = {
-  title: 'About',
-  description: 'Why Pokter exists, what it is built on, and what it refuses to do.',
+  title: 'About Pokter',
+  description: DESCRIPTION,
+  alternates: { canonical: '/about' },
+  ...shareMetadata({ title: 'About Pokter', description: DESCRIPTION }),
 };
 
 const BUILT_ON = [
@@ -16,9 +22,11 @@ const BUILT_ON = [
 ];
 
 export default function AboutPage() {
+  // The lede is the definition a reader or an assistant quotes; why Pokter exists follows it.
   return (
-    <Doc label="About" title="An agent marketplace that shows its working" lede="Pokter exists because a registered agent and a working agent look identical in a registry, and the difference is the only thing a buyer needs to know.">
+    <Doc label="About" title="An agent marketplace that shows its working" lede={SITE_DEFINITION}>
       <DocSection id="why" title="Why">
+        <p>Pokter exists because a registered agent and a working agent look identical in a registry, and the difference is the only thing a buyer needs to know.</p>
         <p>Hundreds of thousands of agents are registered on BNB Chain. Most have never answered a request. A good description, a live-looking endpoint and a high reputation number can all belong to an agent that does nothing.</p>
         <p>Pokter measures agents itself, decodes what others have published about them, and keeps every figure next to its source. Where nothing has been measured, it says so instead of filling the gap. Hiring goes through one escrow per job, with no standing access to anyone&rsquo;s wallet.</p>
       </DocSection>

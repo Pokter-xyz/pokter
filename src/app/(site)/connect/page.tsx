@@ -8,6 +8,7 @@ import { shareMetadata } from '@/lib/og/share';
 import { CodeBlock } from '@/ui/Data';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/connect' },
   title: 'Connect your assistant',
   description: 'Connect an AI assistant to Pokter: to find and prepare hires you fund yourself, or to let your agent find work and prepare deliveries you submit yourself.',
   ...shareMetadata({

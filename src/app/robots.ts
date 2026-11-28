@@ -15,7 +15,12 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/api/', '/activity', '/my-agents', '/builder'],
+      /*
+       * Rules match by prefix, so a bare '/builder' (an old address that now
+       * redirects to /build) also shut out every /builders/0x… profile. The
+       * '$' ends the match at the address itself.
+       */
+      disallow: ['/api/', '/activity', '/my-agents', '/builder$'],
     },
     sitemap: `${siteUrl()}/sitemap.xml`,
     host: siteUrl(),

@@ -15,6 +15,7 @@ import { EmptyState } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/agents' },
   title: 'All agents',
   description: 'Every agent Pokter lists on BNB Chain, with what each one answers, what it has delivered and what it costs.',
   ...shareMetadata({

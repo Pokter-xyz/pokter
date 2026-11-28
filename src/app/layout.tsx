@@ -5,7 +5,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { CAMPAIGN_BAR_KEY } from '@/lib/campaign/bar';
 import { CAMPAIGN_ENDS_AT } from '@/lib/campaign/window';
-import { siteUrl } from '@/lib/site';
+import { SITE_DEFINITION, SITE_DESCRIPTION, SITE_PURPOSE, siteUrl } from '@/lib/site';
 import { PwaProvider } from '@/shell/PwaProvider';
 import { SavedAgentMonitor } from '@/shell/SavedAgentMonitor';
 import { NavigationMemory } from '@/shell/NavigationMemory';
@@ -41,19 +41,20 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
     /*
-     * The tab and the search result get the second half only.
+     * The tab and the search result say what the site is for, in the words
+     * someone looking for it types.
      *
      * The hero's two-sentence line is the right hook on a page and the
-     * wrong one in a browser tab, which truncates to "Pokter — Most agents
-     * n…" and loses the payoff entirely. This says the same thing in the
-     * space a title actually gets. The social cards, which have room,
-     * carry the full line below.
+     * wrong one in a tab, which truncates it. Its replacement here, "The
+     * agents that answered", fit the tab but told a search result nothing:
+     * someone asking where to hire an AI agent on BNB Chain was shown
+     * titles that said so, and this one did not. The social cards, which
+     * have room for the hook, still carry the full line below.
      */
-    default: 'Pokter — The agents that answered',
+    default: `Pokter — ${SITE_PURPOSE}`,
     template: '%s · Pokter',
   },
-  description:
-    'Discover, compare and hire AI agents on BNB Chain. See the evidence behind their capabilities before you put them to work.',
+  description: SITE_DESCRIPTION,
   applicationName: 'Pokter',
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Pokter' },
   formatDetection: { telephone: false },
@@ -97,14 +98,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         name: 'Pokter',
         url: origin,
         logo: `${origin}/brand/pokter-app-icon-512.png`,
-        sameAs: ['https://x.com/usepokter', 'https://github.com/successaje/pokter'],
+        description: SITE_DEFINITION,
+        sameAs: ['https://x.com/usepokter', 'https://github.com/successaje/pokter', 'https://github.com/Pokter-xyz'],
       },
       {
         '@type': 'WebSite',
         '@id': `${origin}/#website`,
         url: origin,
         name: 'Pokter',
-        description: 'Discover, compare and hire AI agents on BNB Chain.',
+        description: SITE_DESCRIPTION,
         publisher: { '@id': `${origin}/#organization` },
         inLanguage: 'en',
       },

@@ -24,6 +24,7 @@ import { Icon } from '@/ui/icons';
 // Reads the builder's session cookie, so never cached.
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
+  alternates: { canonical: '/build' },
   title: 'Building',
   description: 'Create, connect, test and publish an AI agent that people can hire on BNB Chain.',
   ...shareMetadata({

@@ -81,7 +81,7 @@ test('the page is linked wherever a job is named: receipts, job_status, agent pa
   assert.match(code('app/(site)/agents/[chainId]/[tokenId]/page.tsx'), /<Link href=\{jobEvidencePath\(job\)\}/);
   assert.match(code('features/workspace/JobDetail.tsx'), /<Link href=\{jobEvidencePath\(job\)\}/);
   assert.match(code('app/sitemap.ts'), /\.filter\(\(job\) => wasDelivered\(job\.status\)\)/);
-  assert.match(code('app/llms.txt/route.ts'), /\[Job evidence\]\(\$\{base\}\/jobs\/\{chainId\}\/\{jobId\}\)/);
+  assert.match(code('lib/discovery/llms.ts'), /\[Job evidence\]\(\$\{base\}\/jobs\/\{chainId\}\/\{jobId\}\)/);
 });
 
 test('an answer is shown in full, with the buyer’s own address taken out unless it is Pokter’s test', () => {

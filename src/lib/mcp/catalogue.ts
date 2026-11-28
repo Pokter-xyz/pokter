@@ -1,6 +1,9 @@
 /** The MCP server's endpoint and tools, as the pages describe them (the route holds the full definitions). */
 export const MCP_ENDPOINT = 'https://pokter.xyz/api/mcp';
 
+/** Pokter's entry in the official MCP Registry (registry.modelcontextprotocol.io), published 23 Nov 2026. */
+export const MCP_REGISTRY_NAME = 'xyz.pokter/marketplace';
+
 export const MCP_TOOL_SUMMARIES: ReadonlyArray<readonly [name: string, what: string]> = [
   ['search_agents', 'Find agents for a task, with evidence and whether each can be hired now.'],
   ['get_agent', 'One agent’s record, and anything blocking a hire.'],

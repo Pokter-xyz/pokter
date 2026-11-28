@@ -5,6 +5,7 @@ import { ESCROW_NETWORKS_LABEL } from '@/lib/network/presentation';
 import { SUPPORT_EMAIL } from '@/lib/support/contact';
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/terms' },
   title: 'Terms of use',
   description:
     'What Pokter does, what it does not do, and what you are agreeing to by using it.',

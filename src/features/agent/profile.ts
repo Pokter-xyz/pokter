@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 
 import { CATEGORY_BY_ID, categorySignalSource } from '@/lib/agents/categories';
 import { readCardForPage } from '@/lib/agents/agent-card';
@@ -249,12 +250,24 @@ const DIMENSION_LABEL: Record<string, string> = {
  * `escrow` asks for a hire on a particular escrow (the hire page's `?escrow=`).
  * It is honoured only when the agent can be hired there; otherwise the
  * preferred escrow is used.
+ *
+ * Read once per request. A dossier runs a live check of the agent's endpoint,
+ * and a page reads the profile more than once: an agent page for its metadata
+ * and again for its body, a hire page once per escrow it offers. Each read
+ * used to check the agent again, so one visit sent the agent two or three
+ * requests and waited for all of them.
  */
-export async function loadProfile(chainId: ChainId, tokenId: string, options: { escrow?: number | null } = {}): Promise<ProfileResult> {
-  const result = await loadDossier(chainId, tokenId);
-  if (result.state !== 'ok') return result;
-  return { state: 'ok', profile: await toProfile(result.dossier, options.escrow ?? null) };
+export function loadProfile(chainId: ChainId, tokenId: string, options: { escrow?: number | null } = {}): Promise<ProfileResult> {
+  return profileOnce(chainId, tokenId, options.escrow ?? null);
 }
+
+const dossierOnce = cache((chainId: ChainId, tokenId: string) => loadDossier(chainId, tokenId));
+
+const profileOnce = cache(async (chainId: ChainId, tokenId: string, escrow: number | null): Promise<ProfileResult> => {
+  const result = await dossierOnce(chainId, tokenId);
+  if (result.state !== 'ok') return result;
+  return { state: 'ok', profile: await toProfile(result.dossier, escrow) };
+});
 
 async function toProfile(d: AgentDossier, requestedEscrow: number | null): Promise<AgentProfile> {
   const { agent, category, attestations, proof, live, record, score } = d;

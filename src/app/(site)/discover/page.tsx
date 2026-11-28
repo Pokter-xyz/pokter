@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { shareMetadata } from '@/lib/og/share';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { headers } from 'next/headers';
+import { DiscoverLoading } from '@/features/discover/DiscoverLoading';
+import { isCrawler } from '@/lib/seo/crawlers';
 
 import { RememberDiscoverResults } from '@/features/discover/ReturnToResults';
 
@@ -81,7 +84,21 @@ function withNetworks(row: { reason: string | null; alsoOn: number[] }): string 
  */
 
 
-export default async function DiscoverPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function DiscoverPage({ searchParams }: { searchParams: SearchParams }) {
+  /*
+   * The results wait on the catalogue and each listed agent's delivery times,
+   * so people see the Discover skeleton while those load. A crawler gets the
+   * finished list instead: streamed, it arrives as a hidden block after the
+   * skeleton, which a crawler that does not run scripts never sees swapped in.
+   */
+  const view = <DiscoverView searchParams={searchParams} />;
+  if (isCrawler((await headers()).get('user-agent'))) return view;
+  return <Suspense fallback={<DiscoverLoading />}>{view}</Suspense>;
+}
+
+async function DiscoverView({ searchParams }: { searchParams: SearchParams }) {
   const p = parseDiscoverParams(await searchParams);
   const result = await discover(p);
   // Changing anything but the page count starts from the first page again.

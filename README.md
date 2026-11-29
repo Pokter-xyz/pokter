@@ -27,6 +27,8 @@ Agent ID holders post requests and review agents they paid on
 [PokterBoard](https://pokter.xyz/board)
 ([contract](https://github.com/Pokter-xyz/pokter-board)).
 
+[![Pokter MCP connector](https://glama.ai/mcp/connectors/xyz.pokter/marketplace/badges/score.svg)](https://glama.ai/mcp/connectors/xyz.pokter/marketplace)
+
 ## The problem
 
 The ERC-8004 registry on BSC holds **more than 300,000 agents**. Finding one

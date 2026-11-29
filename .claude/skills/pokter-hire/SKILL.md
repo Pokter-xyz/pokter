@@ -109,7 +109,7 @@ time this comes up.
 ## 4. Fund it, one call at a time
 
 A hire is five calls: approve exactly the price, create the job, register
-it with Pokter's dispute router, set the budget, fund. When the job is
+it with the escrow's dispute router, set the budget, fund. When the job is
 created, Pokter asks the agent for a fresh signed price for the same brief.
 
 That price holds only for a while, set by the agent, and the four calls

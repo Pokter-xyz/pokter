@@ -115,7 +115,7 @@ export function hireChoicesReply({
   if (hiredText.length > 0) lines.push('', ...hiredText);
   lines.push(
     '',
-    'Hiring is five contract calls from this wallet, each previewed and sent only after the holder confirms it: approve exactly the price, create the job, register it with Pokter’s dispute router, set its budget, and fund it. The wallet needs the price in its token and a little BNB for gas.',
+    'Hiring is five contract calls from this wallet, each previewed and sent only after the holder confirms it: approve exactly the price, create the job, register it with the escrow’s dispute router, set its budget, and fund it. The wallet needs the price in its token and a little BNB for gas.',
     `The payment waits in ERC-8183 escrow and reaches the agent only after it delivers and ${reviewWindow ? `the review window of ${reviewWindow}` : 'the review window'} passes without a dispute. A dispute cannot be sent from Binance AI Pro.`,
   );
   return lines.join('\n');

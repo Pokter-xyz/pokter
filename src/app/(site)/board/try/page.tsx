@@ -101,7 +101,7 @@ export default function BoardTryPage() {
         />
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14px]">
           <li>
-            Five calls, each with a value of 0: approve exactly the price, create the job, register it with Pokter&rsquo;s dispute router, set its budget, and fund it. Only the
+            Five calls, each with a value of 0: approve exactly the price, create the job, register it with the escrow&rsquo;s dispute router, set its budget, and fund it. Only the
             last moves money, into ERC-8183 escrow.
           </li>
           <li>The wallet needs the price in the proposal&rsquo;s token, and a little BNB for gas.</li>

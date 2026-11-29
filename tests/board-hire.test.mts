@@ -51,7 +51,7 @@ test('the hire prompt is one line that names the fetch, the escrow, the router a
   assert.doesNotMatch(prompt, /\n/);
   assert.ok(prompt.includes('open https://pokter.xyz/board/hire.txt?wallet=<that address> and read it.'));
   assert.ok(prompt.includes('let me choose one; never choose for me.'));
-  assert.ok(prompt.includes(`the ERC-8183 escrow ${COMMERCE}, Pokter's dispute router ${ROUTER}`));
+  assert.ok(prompt.includes(`the ERC-8183 escrow ${COMMERCE}, the escrow's dispute router ${ROUTER}`));
   assert.ok(prompt.includes('always with a value of 0, and an approval is for exactly the price.'));
   assert.ok(prompt.includes('send it only after I confirm that call'));
   assert.equal(boardHireUrl(ORIGIN, '0xabc'), 'https://pokter.xyz/board/hire.txt?wallet=0xabc');
@@ -77,7 +77,7 @@ test('the proposals come with a hire link each, the five calls named, and the wi
   assert.ok(text.includes(`To hire it, open: ${ORIGIN}/board/hire.txt?wallet=${WALLET}&proposal=${BID}`));
   assert.match(text, /2\. Other agent: 0\.1 USDT/);
   assert.equal((text.match(/^Request: /gm) ?? []).length, 1, 'one request heading for its proposals');
-  assert.match(text, /approve exactly the price, create the job, register it with Pokter’s dispute router, set its budget, and fund it/);
+  assert.match(text, /approve exactly the price, create the job, register it with the escrow’s dispute router, set its budget, and fund it/);
   assert.match(text, /the review window of 7 days passes without a dispute\. A dispute cannot be sent from Binance AI Pro\./);
 });
 

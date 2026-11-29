@@ -437,6 +437,7 @@ All optional for local browsing. Server-only unless marked public.
 | `KEEPER_CHAINS` | Escrow chains the keeper acts on, e.g. `97,56`. Unset means testnet only, so mainnet is opened by naming it |
 | `POKTER_BOARD_ADDRESS` | The PokterBoard contract on BNB Smart Chain, where buyers holding an Agent ID record their reviews. Unset means no board: nothing offers or reads it |
 | `POKTER_BOARD_FROM_BLOCK` | The block PokterBoard was deployed in, where reading its reviews starts |
+| `HOUSE_FREE_CHECKS` | Touchstone's free token checks on requests posted on PokterBoard from an Agent ID wallet: the sweep's `houseChecks` step runs them, read-only, and the request page shows the result. Unset or `on` runs them; `off`, or any other value, stops them and the copy that offers them. No job, escrow or transaction either way |
 | `KEEPER_KEY` | The keeper's signer: a wallet of its own holding only BNB for gas, never `ALTANA_ADMIN_KEY` (the keeper refuses it). The escrow pays settlements to the agent and refunds to the buyer whoever sends them, so this key only pays gas |
 | `*_DB_PATH` | SQLite locations: `PROBE`, `SESSION`, `JOB`, `DELIVERABLE`, `RATE_LIMIT`, `NOTIFICATION`, `REVIEW`, `BUILDER`, `FUNDER`, `ASSAY`, `QUEST`, `CONVERSION`, `SEAL`, `WALLET_ACTIVITY`, `CAPABILITY`, `FEEDBACK`, `BRIEF`, `PROFILE`, `SCOUT`, `MAINTENANCE`, `SATURATION`. Default `./data/`. A new store is registered in `src/lib/health/stores.ts`, the Dockerfile and `fly.toml` together |
 

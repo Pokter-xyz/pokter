@@ -16,9 +16,10 @@ let mainnet: ReturnType<typeof makeClient> | null = null;
 
 /**
  * Whether an address on BNB Chain mainnet is an ERC-20 token, for the house
- * agents deciding whether a request names something they can check, so
- * every one of them reads it the same way. Throws when the chain could not
- * be read.
+ * agents deciding whether a request names something they can check: the
+ * proposals (`proposals-server.ts`) and the free checks
+ * (`free-checks-server.ts`) read it the same way. Throws when the chain
+ * could not be read.
  */
 export function readMainnetToken(address: Address): Promise<TokenContractRead> {
   return readTokenContract((mainnet ??= makeClient()), address);

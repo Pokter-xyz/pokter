@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { isAddress } from 'viem';
 
 import { TradingWatchPanel } from '@/features/trading/TradingWatchPanel';
@@ -28,6 +29,13 @@ export default async function TradingPage({ searchParams }: { searchParams: Prom
         <h1 className="t-h1">{trader ? `Watch your ${trader.operator} ${trader.product} wallet` : 'Watch a trading wallet'}</h1>
         <p className="t-lede">
           An agent that trades from your wallet is limited in how much it can spend and which contracts it can call, not in where a swap’s output goes. Pokter checks that part for you: everything that leaves the wallet has to go to an address you signed for, or come back in the same transaction.
+        </p>
+        <p className="text-[13px] leading-relaxed text-ink-3">
+          Trading crypto can lose money. This watch reports what left the wallet and where it went; it cannot stop a trade, judge a strategy or make one pay. The agent doing the trading is its builder’s, not Pokter’s. Read the{' '}
+          <Link href="/risk" className="link">
+            risk disclosure
+          </Link>
+          .
         </p>
       </header>
       <div className="mt-8">

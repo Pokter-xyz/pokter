@@ -51,7 +51,7 @@ export default function AboutPage() {
           ))}
         </ul>
         <p>
-          Source code: <a href="https://github.com/successaje/pokter" className="link" target="_blank" rel="noreferrer noopener">github.com/successaje/pokter</a> · Updates: <a href="https://x.com/usepokter" className="link" target="_blank" rel="noreferrer noopener">@usepokter</a> · <Link href="/support" className="link">Contact</Link>
+          Source code: <a href="https://github.com/Pokter-xyz/pokter" className="link" target="_blank" rel="noreferrer noopener">github.com/Pokter-xyz/pokter</a> · Updates: <a href="https://x.com/usepokter" className="link" target="_blank" rel="noreferrer noopener">@usepokter</a> · <Link href="/support" className="link">Contact</Link>
         </p>
       </DocSection>
     </Doc>

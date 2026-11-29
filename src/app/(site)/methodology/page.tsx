@@ -375,7 +375,7 @@ export default async function MethodologyPage() {
           <li>The ERC-8004 validation registry is deployed on BNB Chain and testnet, but Pokter does not read it yet, so no validator response counts toward an agent’s record.</li>
         </ul>
         <p>
-          The whole implementation is public: <Link href="https://github.com/successaje/pokter" className="link">source code</Link>. The same data is available from the <Link href="/developers#api" className="link">public API</Link>.
+          The whole implementation is public: <Link href="https://github.com/Pokter-xyz/pokter" className="link">source code</Link>. The same data is available from the <Link href="/developers#api" className="link">public API</Link>.
         </p>
       </DocSection>
     </Doc>

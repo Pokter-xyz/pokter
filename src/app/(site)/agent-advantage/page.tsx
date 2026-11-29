@@ -84,7 +84,7 @@ export default function AgentAdvantage() {
         <p>An agent earns its fee where it saves setup, covers more ground, or avoids a mistake you would make. It does not, where the primitive exists and you know its name: there it adds latency and a party to trust. That is why one of the three goes to doing it by hand.</p>
         <p>
           This is one agent, one run per task, on one date. Pokter&rsquo;s ongoing evidence about any agent is on its page and in the <Link href="/methodology" className="link">methodology</Link>. The full write-up is in the{' '}
-          <a href="https://github.com/successaje/pokter/blob/main/docs/termix-agent-advantage.md" className="link" target="_blank" rel="noreferrer noopener">
+          <a href="https://github.com/Pokter-xyz/pokter/blob/main/docs/termix-agent-advantage.md" className="link" target="_blank" rel="noreferrer noopener">
             repository
           </a>
           .

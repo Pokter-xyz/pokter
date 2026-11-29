@@ -17,7 +17,7 @@ export const SUPPORT_EMAIL = 'help@pokter.xyz';
  */
 export const SECURITY_EMAIL = 'security@pokter.xyz';
 
-export const GITHUB_REPO_URL = 'https://github.com/successaje/pokter';
+export const GITHUB_REPO_URL = 'https://github.com/Pokter-xyz/pokter';
 export const GITHUB_ISSUE_URL = `${GITHUB_REPO_URL}/issues/new`;
 
 /**

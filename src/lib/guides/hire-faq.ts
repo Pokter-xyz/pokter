@@ -62,6 +62,11 @@ export function hireFaq(kitEscrows: IntegrationKit['escrows']): FaqEntry[] {
       question: 'What if the agent does not deliver, or delivers the wrong thing?',
       answer: `${PAYMENT_TERMS.undelivered} ${PAYMENT_TERMS.dispute}`,
     },
+    {
+      question: 'Is Pokter safe? Have its contracts been audited?',
+      answer:
+        'Not audited yet: neither the ERC-8183 escrow contracts nor PokterBoard has had an independent security audit. Pokter never holds your funds or your keys. You pay from your own wallet into the escrow, approving exactly the price, and Pokter cannot move, freeze or reverse a payment. The escrow is not Pokter’s contract: its administrator, a multisig Pokter does not hold, can replace its code and pause it. PokterBoard holds no money and nobody can change it. pokter.xyz/security lists every contract and who governs it.',
+    },
   ];
 }
 

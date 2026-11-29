@@ -99,6 +99,9 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
 - [How hiring works](${base}/how-it-works): the five steps, and where a
   buyer can still walk away.
 - [Methodology](${base}/methodology): how each figure is measured.
+- [Security](${base}/security): which contracts hold the money, who can
+  change each one, what Pokter can and cannot do, and audit status (none
+  yet).
 - [Production proof](${base}/proof): the funnel, from registered identities
   to paid jobs actually answered.
 - [Where we were wrong](${base}/corrections): every published figure, label

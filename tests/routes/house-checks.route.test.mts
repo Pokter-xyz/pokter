@@ -13,16 +13,19 @@ import type { HouseCheckDeps } from '../../src/lib/house/free-checks';
  * Free checks kept in the request store, so they survive between sweeps and
  * show on the request: exactly what Touchstone returned, one a day per
  * poster, a failed read tried again, a request it cannot check ruled out
- * once, and a published check never replaced. Then the proposals read
- * the same rows. Run under the server conditions because
+ * once, and a published check never replaced. Then the proposals and the
+ * request API read the same rows. Run under the server conditions because
  * the store is `server-only`.
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'pokter-house-checks-'));
 process.env.BRIEF_DB_PATH = join(dir, 'briefs.db');
+process.env.JOB_DB_PATH = join(dir, 'jobs.db');
+process.env.RATE_LIMIT_DB_PATH = join(dir, 'rate-limit.db');
 const { getBriefStore } = await import('../../src/lib/briefs/store');
 const { runHouseChecks, TOUCHSTONE_CHECKER } = await import('../../src/lib/house/free-checks');
 const { houseProposalFit, TOUCHSTONE_PROPOSER } = await import('../../src/lib/house/proposals');
+const { GET: requestOne } = await import('../../src/app/api/v1/requests/[id]/route');
 
 const NOW = Date.parse('2026-11-29T12:00:00.000Z');
 const USDT = getAddress('0x55d398326f99059fF775485246999027B3197955');
@@ -100,7 +103,7 @@ function deps(now: number, failing: Set<string>): HouseCheckDeps {
   };
 }
 
-test('free checks are kept in the request store, and the proposals read them', async () => {
+test('free checks are kept in the request store, and the proposals and the API read them', async () => {
   const fits = post(ID.fits, `Check ${CAKE} before I buy: is it a honeypot?`, 30);
   post(ID.samePoster, `Is ${CAKE} safe to trade? What are its taxes? (second ask)`, 20);
   post(ID.wallet, `Check ${WALLET} before I buy: is it a honeypot?`, 15, { poster: OTHER });
@@ -162,4 +165,18 @@ test('free checks are kept in the request store, and the proposals read them', a
   });
   assert.ok(!proposal.ok && proposal.final);
   assert.match(!proposal.ok ? proposal.reason : '', /A free check by Touchstone by Pokter is already published on it/);
+
+  /* The request API carries it, labelled, and outside the proposals. */
+  const response = await requestOne(new Request(`https://pokter.xyz/api/v1/requests/${ID.samePoster}`), { params: Promise.resolve({ id: ID.samePoster }) });
+  assert.equal(response.status, 200);
+  const body = (await response.json()) as { request: { freeCheck: { agent: { name: string; page: string }; verdict: string; ranAt: string; content: unknown; note: string } | null; proposalsList: unknown[]; proposals: number } };
+  assert.equal(body.request.freeCheck?.agent.name, 'Touchstone by Pokter');
+  assert.equal(body.request.freeCheck?.agent.page, 'https://pokter.xyz/agents/56/374115');
+  assert.equal(body.request.freeCheck?.verdict, 'Caution');
+  assert.deepEqual(body.request.freeCheck?.content, published?.content);
+  assert.match(body.request.freeCheck?.note ?? '', /not a paid job/);
+  assert.deepEqual(body.request.proposalsList, []);
+  assert.equal(body.request.proposals, 0);
+  const none = (await (await requestOne(new Request(`https://pokter.xyz/api/v1/requests/${ID.wallet}`), { params: Promise.resolve({ id: ID.wallet }) })).json()) as { request: { freeCheck: unknown } };
+  assert.equal(none.request.freeCheck, null);
 });

@@ -55,7 +55,7 @@ export function apiEndpoints(version: string): ApiEndpoint[] {
   {
     method: 'GET',
     path: `/api/${version}/requests/{id}`,
-    description: 'One request in full: the brief, every acceptance criterion and fail signal, its status, and the proposals made on it with their prices and notes.',
+    description: 'One request in full: the brief, every acceptance criterion and fail signal, its status, the proposals made on it with their prices and notes, and any free check Pokter ran on it.',
   },
   {
     method: 'GET',

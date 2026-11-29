@@ -4,6 +4,7 @@ import test from 'node:test';
 import { getAddress, type Address } from 'viem';
 
 import { hireTaskFromRequest, type Brief } from '../src/lib/briefs/model';
+import { requestDetail } from '../src/lib/briefs/public-view';
 import { TOUCHSTONE_NOT_CHECKED } from '../src/lib/house/agents/touchstone';
 import {
   FREE_CHECK_NOTE,
@@ -444,5 +445,10 @@ test('the API carries a published check with what it is, and nothing for one tha
   assert.equal(freeCheckView({ ...check, outcome: 'failed', content: null }, 'https://pokter.xyz'), null);
   assert.equal(freeCheckView({ ...check, agent: 'nobody' }, 'https://pokter.xyz'), null);
 
+  const detail = requestDetail(request(), [], { hired: false, freeCheck: view }, 'https://pokter.xyz', NOW);
+  assert.deepEqual(detail.freeCheck, view);
+  assert.deepEqual(detail.proposalsList, [], 'a free check is not a proposal');
+  assert.equal(detail.proposals, 0);
+  assert.equal(requestDetail(request(), [], { hired: false }, 'https://pokter.xyz', NOW).freeCheck, null);
   assert.equal(houseChecker('touchstone'), TOUCHSTONE_CHECKER);
 });

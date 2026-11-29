@@ -1,11 +1,13 @@
 import { LoadingRegion, Skeleton } from '@/ui/Feedback';
 
 /**
- * Agent-profile-shaped, because this page runs a live check of the agent's
+ * Agent-profile-shaped, because the profile runs a live check of the agent's
  * endpoint before it renders, and that can take several seconds. The steps
  * named are the ones actually happening on the server.
+ *
+ * The page shows it to people, not to crawlers: see `AgentPage`.
  */
-export default function AgentLoading() {
+export function AgentProfileLoading() {
   return (
     <LoadingRegion label="Checking this agent">
       <div className="border-b border-rule bg-raised/50">

@@ -65,6 +65,7 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
       { href: '/terms', label: 'Terms' },
       { href: '/privacy', label: 'Privacy' },
       { href: '/risk', label: 'Risk disclosures' },
+      { href: '/security', label: 'Security' },
     ],
   },
 ];
@@ -199,6 +200,7 @@ export function CompactFooter() {
     { href: '/terms', label: 'Terms' },
     { href: '/privacy', label: 'Privacy' },
     { href: '/risk', label: 'Risk' },
+    { href: '/security', label: 'Security' },
   ];
   return (
     <footer className="mt-20 border-t border-rule bg-sunken/60 pb-16 md:pb-0">

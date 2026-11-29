@@ -140,6 +140,8 @@ test('the five calls come in order, each read from the chain, and end funded', a
     if (step.state !== 'call') return;
     seen.push(`${step.number} ${step.step}`);
     assert.equal(step.call.value, '0');
+    /* The router is the escrow's, governed by its admin: never called Pokter's. */
+    if (step.step === 'register') assert.match(step.expect, /^Registers job #57301 with the escrow's dispute router /);
     if (step.searchFrom) searchFrom = BigInt(step.searchFrom);
     c.apply(step.call);
     if (step.jobId) jobId = BigInt(step.jobId);

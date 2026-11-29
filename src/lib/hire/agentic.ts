@@ -208,7 +208,7 @@ export async function nextAgenticCall(input: {
   });
 
   if (getAddress(await reader.jobPolicy(id)) !== getAddress(addresses.policy)) {
-    return step('register', 1, `Registers job #${jobId} with Pokter's dispute router ${addresses.router}, which names the policy ${addresses.policy} that settles it. No money moves.`);
+    return step('register', 1, `Registers job #${jobId} with the escrow's dispute router ${addresses.router}, which names the policy ${addresses.policy} that settles it. No money moves.`);
   }
   if (job.budget !== amount) {
     return step('budget', 2, `Sets job #${jobId}'s budget to ${money}, the agent's signed price. No money moves.`);

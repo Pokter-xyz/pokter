@@ -61,6 +61,8 @@ import { CRITICAL_LOOP_SLACK_MS, RECONCILE_DEADLINE_SLACK_MS, afterAttempt, clas
 import { disputeWindowSeconds } from '@/lib/erc8183/dispute-window';
 import { releaseReminderDue } from '@/lib/jobs/release-reminder';
 import { sendPendingRequestAlerts } from '@/lib/telegram/request-alerts';
+import { sweepHouseProposals } from '@/lib/house/proposals-server';
+import { POST as placeBid } from '@/app/api/briefs/[id]/bids/route';
 
 export const dynamic = 'force-dynamic';
 /** The platform's ceiling. The run's own budget is below it, deliberately. */
@@ -84,6 +86,8 @@ const BOARD_ACTIVITY_STEP_MS = 10_000;
 const ESCROW_HISTORY_STEP_MS = 20_000;
 /* Older registrations, tried once each: a registry page now and then, a couple of dozen lookups and a few probes per chain. */
 const REGISTRY_BACKFILL_STEP_MS = 20_000;
+/* House proposals: up to three quotes from Pokter's own endpoint and three placed proposals; what does not fit waits. */
+const HOUSE_PROPOSALS_STEP_MS = 40_000;
 
 /* One row per wallet: agents that share a wallet would otherwise have it read once for each of them. */
 function oncePerWallet<T>(rows: T[], key: (row: T) => string): T[] {
@@ -530,6 +534,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     const scoutRequestAlerts = await budget.step('scoutRequestAlerts', () => sendPendingRequestAlerts(3), { maxMs: 14_000 });
 
     /*
+     * Pokter's own agents propose on open requests they can genuinely do,
+     * signed with their own keys and placed through the proposal route, so a
+     * person who posts one hears back. Labelled as Pokter's on the request.
+     * Not critical: a request missed this run is looked at on the next.
+     */
+    const houseProposals = await budget.step(
+      'houseProposals',
+      () => sweepHouseProposals({ deadlineAt: Date.now() + Math.min(HOUSE_PROPOSALS_STEP_MS, budget.spendable()) - 2_000, placeBid }),
+      { maxMs: HOUSE_PROPOSALS_STEP_MS },
+    );
+
+    /*
      * Followed agents: what each looks like now, compared with what its
      * followers last heard. Only read when someone follows something.
      *
@@ -877,6 +893,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       sealed,
       followerAlerts,
       scoutRequestAlerts,
+      houseProposals,
       agentWallets,
       testnetSweep,
       builderNotifications: reconcileResults.length,

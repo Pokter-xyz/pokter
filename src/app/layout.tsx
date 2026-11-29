@@ -99,7 +99,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         url: origin,
         logo: `${origin}/brand/pokter-app-icon-512.png`,
         description: SITE_DEFINITION,
-        sameAs: ['https://x.com/usepokter', 'https://github.com/successaje/pokter', 'https://github.com/Pokter-xyz'],
+        sameAs: ['https://x.com/usepokter', 'https://github.com/Pokter-xyz/pokter', 'https://github.com/Pokter-xyz'],
       },
       {
         '@type': 'WebSite',

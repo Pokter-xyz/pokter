@@ -14,7 +14,7 @@ export interface Correction {
   said: string;
   true: string;
   found: string;
-  /** Pull requests that fixed it, in successaje/pokter. */
+  /** Pull requests that fixed it, in Pokter-xyz/pokter. */
   prs: number[];
 }
 

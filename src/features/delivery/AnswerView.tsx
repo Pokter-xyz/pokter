@@ -113,6 +113,38 @@ function SourceLine({ text }: { text: string }) {
   return <>{text.slice(0, match.index)}<a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-rule-strong underline-offset-2 hover:text-ink">{match[0]}</a>{text.slice(match.index + match[0].length)}</>;
 }
 
+/** The agent's one-word judgement, coloured only by a word Pokter recognises, and never by colour alone. */
+export function AnswerVerdict({ verdict }: { verdict: NonNullable<DeliveredAnswer['verdict']> }) {
+  return (
+    <p className={cn('inline-flex items-center gap-2 self-start rounded-full px-3 py-1 text-[15px] font-semibold', verdict.tone ? cn(TONE[verdict.tone].wash, TONE[verdict.tone].text) : 'bg-sunken text-ink')}>
+      {verdict.tone && <span aria-hidden>{TONE[verdict.tone].mark}</span>}
+      <span>
+        <span className="sr-only">Verdict: </span>
+        {verdict.text}
+      </span>
+    </p>
+  );
+}
+
+/** Why, one line each, with the agent's own level as an icon and, for screen readers, a word. */
+export function AnswerReasons({ reasons }: { reasons: DeliveredAnswer['reasons'] }) {
+  return (
+    <ul aria-label="Why" className="flex flex-col gap-2 text-[14px] leading-relaxed text-ink">
+      {reasons.slice(0, 10).map((r, i) => (
+        <li key={`${i}:${r.text}`} className="grid grid-cols-[18px_minmax(0,1fr)] gap-2">
+          <span aria-hidden className={cn('mt-[3px]', r.tone ? TONE[r.tone].text : 'text-ink-3')}>
+            {r.tone ? TONE[r.tone].mark : <span className="ml-1 mt-[5px] block size-1.5 rounded-full bg-current" />}
+          </span>
+          <span className="break-words">
+            {r.tone && <span className="sr-only">{TONE[r.tone].said}: </span>}
+            {r.text}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /*
  * The order a buyer reads in: the agent's judgement, why, and what it did
  * not check, then the data behind it. A token check used to open on
@@ -128,15 +160,7 @@ export function DeliveredAnswerView({ answer, chainId, when }: { answer: Deliver
       <div className="flex flex-col gap-3">
         <span className="t-label">What came back</span>
         {answer.title && <p className="text-[15px] font-semibold">{answer.title}</p>}
-        {answer.verdict && (
-          <p className={cn('inline-flex items-center gap-2 self-start rounded-full px-3 py-1 text-[15px] font-semibold', answer.verdict.tone ? cn(TONE[answer.verdict.tone].wash, TONE[answer.verdict.tone].text) : 'bg-sunken text-ink')}>
-            {answer.verdict.tone && <span aria-hidden>{TONE[answer.verdict.tone].mark}</span>}
-            <span>
-              <span className="sr-only">Verdict: </span>
-              {answer.verdict.text}
-            </span>
-          </p>
-        )}
+        {answer.verdict && <AnswerVerdict verdict={answer.verdict} />}
         {answer.result ? (
           <p className="whitespace-pre-line break-words text-[15px] leading-relaxed text-ink">{answer.result}</p>
         ) : answer.raw ? (
@@ -144,21 +168,7 @@ export function DeliveredAnswerView({ answer, chainId, when }: { answer: Deliver
         ) : (
           !led && <p className="text-[13.5px] text-ink-3">The agent gave no summary; what it returned is below.</p>
         )}
-        {answer.reasons.length > 0 && (
-          <ul aria-label="Why" className="flex flex-col gap-2 text-[14px] leading-relaxed text-ink">
-            {answer.reasons.slice(0, 10).map((r, i) => (
-              <li key={`${i}:${r.text}`} className="grid grid-cols-[18px_minmax(0,1fr)] gap-2">
-                <span aria-hidden className={cn('mt-[3px]', r.tone ? TONE[r.tone].text : 'text-ink-3')}>
-                  {r.tone ? TONE[r.tone].mark : <span className="ml-1 mt-[5px] block size-1.5 rounded-full bg-current" />}
-                </span>
-                <span className="break-words">
-                  {r.tone && <span className="sr-only">{TONE[r.tone].said}: </span>}
-                  {r.text}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {answer.reasons.length > 0 && <AnswerReasons reasons={answer.reasons} />}
         {answer.limitations.length > 0 && (
           <div className="flex flex-col gap-1.5 rounded-[12px] border border-rule bg-paper px-4 py-3">
             <span className="t-label">What it does not cover</span>

@@ -69,6 +69,8 @@ function deps(now: number, quoteOk: (briefId: string) => boolean): HouseProposal
     signer: () => account,
     agentId: () => '374115',
     bidsFor: (briefId) => store.bidsFor(briefId),
+    freeCheckRan: () => false,
+    freeChecksOffered: () => false,
     readToken: async (address) => (address === CAKE ? { token: true, symbol: 'Cake', decimals: 18 } : { token: false, reason: 'it has no contract code on BNB Chain' }),
     askQuote: async (brief) =>
       quoteOk(brief.id)

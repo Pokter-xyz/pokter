@@ -8,6 +8,7 @@ import { agentIdHandles } from '@/lib/board/server';
 import { getBriefStore } from '@/lib/briefs/store';
 import { ago } from '@/lib/compare/rows';
 import { getJobStore } from '@/lib/erc8183/store';
+import { freeChecksOn } from '@/lib/house/free-checks';
 import { explorerBaseFor } from '@/lib/network/presentation';
 import { shareMetadata } from '@/lib/og/share';
 import { getQuestStore } from '@/lib/quest/store';
@@ -47,6 +48,7 @@ export default async function BoardPage() {
   const handles = activity ? await agentIdHandles(activity.latest.slice(0, 50).flatMap((event) => (event.wallet ? [event.wallet] : []))) : new Map<string, string>();
   const explorer = explorerBaseFor(BOARD_CHAIN_ID);
   const now = renderedAt();
+  const freeChecks = freeChecksOn(process.env.HOUSE_FREE_CHECKS);
 
   if (!activity) {
     return (
@@ -128,7 +130,15 @@ export default async function BoardPage() {
           </Link>{' '}
           has the steps.
         </p>
-        <PostWithAiPro board={activity.board} />
+        {/* Only while the checks run here (`HOUSE_FREE_CHECKS`): the page never offers what the sweep is not doing. */}
+        {freeChecks && (
+          <p>
+            <strong>Token checks are free for Agent ID holders.</strong> Name one BNB Chain token by its contract address and ask whether it is safe to buy, and Touchstone, Pokter&rsquo;s
+            own token checker, runs on your request: its verdict (Safe, Caution or Avoid) and the reasons appear there within about ten minutes. Nobody is hired and nothing is paid. It
+            is read-only, one a day per wallet, and a token with no PancakeSwap v2 pool against WBNB cannot be test-traded, so it comes back as Caution.
+          </p>
+        )}
+        <PostWithAiPro board={activity.board} freeChecks={freeChecks} />
       </DocSection>
 
       <DocSection id="activity" title="On the board">

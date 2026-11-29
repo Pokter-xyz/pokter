@@ -1,3 +1,4 @@
+import type { FreeCheckView } from '@/lib/house/free-checks';
 import { displaySymbol, requestToken, tokenIdentity } from '@/lib/network/tokens';
 
 import { acceptsProposals, hireTaskFromRequest, LIMITS, requestAmountLabel, requestCategoryLabel, requestCategoryOf, requestStatus, requestTokenOf, type Bid, type Brief } from './model';
@@ -97,8 +98,18 @@ export function requestSummary(brief: Brief, facts: RequestFacts, origin: string
   };
 }
 
-/** One request in full: its terms, and every proposal on it without the signatures. */
-export function requestDetail(brief: Brief, bids: readonly Bid[], facts: Omit<RequestFacts, 'proposals'>, origin: string, now = Date.now()) {
+/**
+ * One request in full: its terms, every proposal on it without the
+ * signatures, and the free check Pokter ran on it, if one did
+ * (`freeCheckView`; built by the caller, so nothing here loads an agent).
+ */
+export function requestDetail(
+  brief: Brief,
+  bids: readonly Bid[],
+  facts: Omit<RequestFacts, 'proposals'> & { freeCheck?: FreeCheckView | null },
+  origin: string,
+  now = Date.now(),
+) {
   return {
     ...requestSummary(brief, { ...facts, proposals: bids.length }, origin, now),
     brief: brief.brief,
@@ -116,6 +127,8 @@ export function requestDetail(brief: Brief, bids: readonly Bid[], facts: Omit<Re
       chosen: brief.awardedBidId === bid.id,
     })),
     hireChosen: chosenHireArguments(brief, bids),
+    /* Not a proposal and not a job: a free, read-only check Pokter ran on a request posted from an Agent ID wallet. */
+    freeCheck: facts.freeCheck ?? null,
     toPropose: acceptsProposals(brief, now)
       ? `Signed by ${brief.targetBuilder ? `the selected builder (${brief.targetBuilder})` : "the wallet the ERC-8004 registry names as the agent's owner"}, in ${money(brief, brief.budgetU).symbol ?? 'the request’s token'} at or under the budget, on the request's page. MCP: prepare_proposal checks a proposal and returns a link for the owner to review and sign.`
       : 'This request is not taking proposals.',

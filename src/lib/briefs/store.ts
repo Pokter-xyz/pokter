@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 import type { Hex } from 'viem';
 
+import type { HouseCheck } from '@/lib/house/free-checks';
 import type { HouseProposalAttempt } from '@/lib/house/proposals';
 import { requestToken } from '@/lib/network/tokens';
 
@@ -125,6 +126,100 @@ class BriefStore {
         PRIMARY KEY (brief_id, agent)
       );
     `);
+    /*
+     * The free checks Pokter's house agents ran on requests posted on
+     * PokterBoard (`lib/house/free-checks.ts`): the result exactly as the
+     * agent returned it, or why there is none. Not a job and not a
+     * delivery, so it lives here, beside the request it answers, and
+     * nothing an agent's paid record is read from ever sees it.
+     */
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS house_checks (
+        brief_id TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        poster TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        attempts INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        content TEXT,
+        ran_at TEXT NOT NULL,
+        PRIMARY KEY (brief_id, agent)
+      );
+      CREATE INDEX IF NOT EXISTS house_checks_by_day ON house_checks (outcome, ran_at);
+    `);
+  }
+
+  private static toHouseCheck(row: Record<string, unknown>): HouseCheck {
+    const outcome = row.outcome === 'checked' || row.outcome === 'unfit' ? row.outcome : 'failed';
+    let content: HouseCheck['content'] = null;
+    if (typeof row.content === 'string') {
+      try {
+        const parsed = JSON.parse(row.content) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) content = parsed as Record<string, unknown>;
+      } catch {
+        content = null;
+      }
+    }
+    return {
+      briefId: String(row.brief_id),
+      agent: String(row.agent),
+      poster: String(row.poster),
+      outcome,
+      attempts: Number(row.attempts),
+      reason: String(row.reason),
+      content: outcome === 'checked' ? content : null,
+      ranAt: String(row.ran_at),
+    };
+  }
+
+  /** What a house agent's free check made of a request, if it has looked. */
+  houseCheck(briefId: string, agent: string): HouseCheck | null {
+    const row = this.db.prepare('SELECT * FROM house_checks WHERE brief_id = ? AND agent = ?').get(briefId, agent);
+    return row ? BriefStore.toHouseCheck(row as Record<string, unknown>) : null;
+  }
+
+  /** The free check published on a request, by whichever house agent ran it; null when none has. */
+  houseCheckPublished(briefId: string): HouseCheck | null {
+    const row = this.db.prepare("SELECT * FROM house_checks WHERE brief_id = ? AND outcome = 'checked' ORDER BY ran_at ASC LIMIT 1").get(briefId);
+    const check = row ? BriefStore.toHouseCheck(row as Record<string, unknown>) : null;
+    /* One whose stored content cannot be read is not shown as a result. */
+    return check?.content ? check : null;
+  }
+
+  /** How many free checks were published from `from` up to `to` (ISO instants), by every poster or by one. */
+  houseChecksPublishedBetween(from: string, to: string, poster?: string): number {
+    const row = (
+      poster === undefined
+        ? this.db.prepare("SELECT COUNT(*) AS n FROM house_checks WHERE outcome = 'checked' AND ran_at >= ? AND ran_at < ?").get(from, to)
+        : this.db.prepare("SELECT COUNT(*) AS n FROM house_checks WHERE outcome = 'checked' AND ran_at >= ? AND ran_at < ? AND poster = ?").get(from, to, poster.toLowerCase())
+    ) as { n: number };
+    return Number(row.n);
+  }
+
+  /**
+   * One more try of a free check, with how it ended. Only a failed try is
+   * ever replaced: a published check stays as it was published, and a
+   * request the agent cannot check stays ruled out.
+   */
+  recordHouseCheck(entry: Omit<HouseCheck, 'attempts'>): boolean {
+    return (
+      this.db
+        .prepare(
+          `INSERT INTO house_checks (brief_id, agent, poster, outcome, attempts, reason, content, ran_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+           ON CONFLICT (brief_id, agent) DO UPDATE SET
+             outcome = excluded.outcome, attempts = house_checks.attempts + 1, reason = excluded.reason, content = excluded.content, ran_at = excluded.ran_at
+           WHERE house_checks.outcome = 'failed'`,
+        )
+        .run(
+          entry.briefId,
+          entry.agent,
+          entry.poster.toLowerCase(),
+          entry.outcome,
+          entry.reason.slice(0, 500),
+          entry.outcome === 'checked' && entry.content ? JSON.stringify(entry.content) : null,
+          entry.ranAt,
+        ).changes > 0
+    );
   }
 
   houseProposalAttempt(briefId: string, agent: string): HouseProposalAttempt | null {

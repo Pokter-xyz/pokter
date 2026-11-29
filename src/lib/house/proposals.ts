@@ -101,6 +101,14 @@ export interface HouseBidBody {
   content: { agentChainId: number; agentTokenId: string; priceU: number; paymentToken: string | null; deliverDays: number; note: string };
 }
 
+/**
+ * What deciding whether a house agent can answer a request needs to know
+ * about the agent, whether the answer is a proposal or a free check
+ * (`free-checks.ts`): who it is, which chain and category it answers, and
+ * how it reads what a request asks of it.
+ */
+export type HouseRequestAgent = Pick<HouseProposer, 'definition' | 'wallet' | 'chainId' | 'category' | 'subject'>;
+
 export interface HouseProposalDeps {
   now(): number;
   /** The agent's own signing account; null when its key is not configured here. */
@@ -109,6 +117,10 @@ export interface HouseProposalDeps {
   agentId(proposer: HouseProposer): string | null;
   /** The proposals already on a request. */
   bidsFor(briefId: string): ReadonlyArray<Pick<Bid, 'agentChainId' | 'agentTokenId' | 'bidder'>>;
+  /** Whether Pokter has published this agent's free check on a request (`BriefStore.houseCheckPublished`). */
+  freeCheckRan(briefId: string, agent: string): boolean;
+  /** Whether free checks are on here and this agent runs them (`freeChecksOffered`), so requests posted on PokterBoard are left to them. */
+  freeChecksOffered(agent: string): boolean;
   /** Whether an address on BNB Chain is an ERC-20 token. Throws when the chain could not be read. */
   readToken(address: Address): Promise<TokenContractRead>;
   /** `askProposalQuote`: the agent's signed price for this request, checked and stored for the proposal route. */
@@ -124,20 +136,66 @@ const skip = (reason: string, final = true): SubjectFit => ({ ok: false, reason,
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).split('\n')[0].slice(0, 200);
 
 /**
- * Whether a house agent proposes on a request, decided before anything is
- * asked or signed. Every rule must hold:
+ * The rules about the request itself that a house agent's answer to it
+ * must meet, whether that answer is a proposal or a free check: none of
+ * them reads the chain. Null when every one holds; otherwise the first
+ * that does not, which is final.
  *
  * - the request is open and taking proposals, on the agent's chain;
  * - it is not a custom request addressed to another builder;
  * - it was not posted from one of Pokter's own wallets: a house agent
  *   answering Pokter's request is Pokter trading with itself;
  * - its category is the agent's, or it has none;
- * - it is no more than a week old;
+ * - and it is no more than a week old.
+ */
+export function houseRequestRules(brief: Brief, agent: HouseRequestAgent, now: number): (SubjectFit & { ok: false }) | null {
+  const name = agent.definition.name;
+  const no = (reason: string) => ({ ok: false as const, reason, final: true });
+  if (!acceptsProposals(brief, now)) return no('The request is no longer taking proposals.');
+  if (brief.chainId !== agent.chainId) return no(`The request is funded on chain ${brief.chainId}, and ${name} answers requests on BNB Chain mainnet only.`);
+  if (brief.targetBuilder && getAddress(brief.targetBuilder) !== getAddress(agent.wallet)) return no('It is a custom request addressed to another builder.');
+  if (isTeamWallet(brief.poster) || isHouseAgent({ owner_address: brief.poster })) {
+    return no('It was posted from one of Pokter’s own wallets, and a house agent does not answer Pokter’s own requests.');
+  }
+  const category = requestCategoryOf(brief.category);
+  if (category !== null && category !== agent.category) {
+    return no(`It asks for ${requestCategoryLabel(category) ?? 'other'} work, and ${name} is listed for ${requestCategoryLabel(agent.category) ?? agent.category}.`);
+  }
+  const posted = Date.parse(brief.postedAt);
+  if (!Number.isFinite(posted) || now - posted > HOUSE_PROPOSAL_MAX_AGE_MS) return no('It was posted more than 7 days ago.');
+  return null;
+}
+
+/**
+ * Whether the agent can do the work a request asks, read where the work
+ * would be done: its own brief check on the task it would be hired with
+ * (`hireTaskFromRequest`: the brief and its acceptance lines, not the
+ * title, which a hire never sends), then its subject check
+ * (`HouseProposer.subject`), which may read the chain. A read that failed
+ * is not final, so the request is tried again rather than written off.
+ */
+export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, deps: Pick<HouseProposalDeps, 'readToken'>): Promise<SubjectFit> {
+  const name = agent.definition.name;
+  const task = hireTaskFromRequest(brief);
+  const problem = agent.definition.check(task);
+  if (problem) return skip(`${name} cannot take it as written: ${problem.error}.`);
+  try {
+    return await agent.subject({ title: brief.title, task, categorised: requestCategoryOf(brief.category) !== null }, deps);
+  } catch (error) {
+    return skip(`BNB Chain could not be read to check it (${message(error)}).`, false);
+  }
+}
+
+/**
+ * Whether a house agent proposes on a request, decided before anything is
+ * asked or signed. Every rule must hold:
+ *
+ * - the rules about the request itself (`houseRequestRules`);
  * - the agent has no proposal on it yet;
- * - the agent's own brief check passes on the task it would be hired with
- *   (`hireTaskFromRequest`: the brief and its acceptance lines, not the
- *   title, which a hire never sends);
- * - and the agent's subject check passes (`HouseProposer.subject`).
+ * - Pokter has not run the agent's free check on it (`free-checks.ts`),
+ *   and it is not a request the free checks are for while they are on:
+ *   the agent does not ask to be paid for what the poster gets free;
+ * - and the agent can do the work (`houseSubjectFit`).
  *
  * Cheapest first: the chain is read only for a request every other rule
  * has let through. `final` is false only when a read failed, so the
@@ -146,34 +204,22 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export async function houseProposalFit(
   brief: Brief,
   proposer: HouseProposer,
-  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken'> & { agentId: string },
+  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken' | 'freeCheckRan' | 'freeChecksOffered'> & { agentId: string },
 ): Promise<HouseFit> {
   const name = proposer.definition.name;
-  const now = deps.now();
-  if (!acceptsProposals(brief, now)) return skip('The request is no longer taking proposals.');
-  if (brief.chainId !== proposer.chainId) return skip(`The request is funded on chain ${brief.chainId}, and ${name} answers requests on BNB Chain mainnet only.`);
-  if (brief.targetBuilder && getAddress(brief.targetBuilder) !== getAddress(proposer.wallet)) return skip('It is a custom request addressed to another builder.');
-  if (isTeamWallet(brief.poster) || isHouseAgent({ owner_address: brief.poster })) {
-    return skip('It was posted from one of Pokter’s own wallets, and a house agent does not answer Pokter’s own requests.');
-  }
-  const category = requestCategoryOf(brief.category);
-  if (category !== null && category !== proposer.category) {
-    return skip(`It asks for ${requestCategoryLabel(category) ?? 'other'} work, and ${name} is listed for ${requestCategoryLabel(proposer.category) ?? proposer.category}.`);
-  }
-  const posted = Date.parse(brief.postedAt);
-  if (!Number.isFinite(posted) || now - posted > HOUSE_PROPOSAL_MAX_AGE_MS) return skip('It was posted more than 7 days ago.');
+  const slug = proposer.definition.slug;
+  const ruled = houseRequestRules(brief, proposer, deps.now());
+  if (ruled) return ruled;
   const mine = (bid: Pick<Bid, 'agentChainId' | 'agentTokenId' | 'bidder'>) =>
     (bid.agentChainId === proposer.chainId && bid.agentTokenId === deps.agentId) || bid.bidder.toLowerCase() === proposer.wallet.toLowerCase();
   if (deps.bidsFor(brief.id).some(mine)) return skip(`${name} already has a proposal on it.`);
-
-  const task = hireTaskFromRequest(brief);
-  const problem = proposer.definition.check(task);
-  if (problem) return skip(`${name} cannot take it as written: ${problem.error}.`);
-  try {
-    return await proposer.subject({ title: brief.title, task, categorised: category !== null }, deps);
-  } catch (error) {
-    return skip(`BNB Chain could not be read to check it (${message(error)}).`, false);
+  if (deps.freeCheckRan(brief.id, slug)) {
+    return skip(`A free check by ${name} is already published on it, so ${name} does not also ask to be paid for the same check.`);
   }
+  if (brief.proof === 'board' && deps.freeChecksOffered(slug)) {
+    return skip(`It was posted on PokterBoard from an Agent ID wallet, and Pokter runs the same check free on those when it can, so ${name} does not ask to be paid for it.`);
+  }
+  return houseSubjectFit(brief, proposer, deps);
 }
 
 export type HouseProposalOutcome =

@@ -61,6 +61,7 @@ import { CRITICAL_LOOP_SLACK_MS, RECONCILE_DEADLINE_SLACK_MS, afterAttempt, clas
 import { disputeWindowSeconds } from '@/lib/erc8183/dispute-window';
 import { releaseReminderDue } from '@/lib/jobs/release-reminder';
 import { sendPendingRequestAlerts } from '@/lib/telegram/request-alerts';
+import { sweepHouseChecks } from '@/lib/house/free-checks-server';
 import { sweepHouseProposals } from '@/lib/house/proposals-server';
 import { POST as placeBid } from '@/app/api/briefs/[id]/bids/route';
 
@@ -88,6 +89,8 @@ const ESCROW_HISTORY_STEP_MS = 20_000;
 const REGISTRY_BACKFILL_STEP_MS = 20_000;
 /* House proposals: up to three quotes from Pokter's own endpoint and three placed proposals; what does not fit waits. */
 const HOUSE_PROPOSALS_STEP_MS = 40_000;
+/* Free checks: up to five of Touchstone's read-only checks, a few seconds of chain reads each; what does not fit waits. */
+const HOUSE_CHECKS_STEP_MS = 40_000;
 
 /* One row per wallet: agents that share a wallet would otherwise have it read once for each of them. */
 function oncePerWallet<T>(rows: T[], key: (row: T) => string): T[] {
@@ -534,6 +537,20 @@ export async function POST(request: Request): Promise<NextResponse> {
     const scoutRequestAlerts = await budget.step('scoutRequestAlerts', () => sendPendingRequestAlerts(3), { maxMs: 14_000 });
 
     /*
+     * Free token checks for Agent ID holders: Pokter runs Touchstone's
+     * read-only check on requests posted on PokterBoard that it can do, and
+     * publishes the result on the request, labelled as free and as Pokter's.
+     * No job, no escrow, no transaction. Before the proposals, so Touchstone
+     * never proposes a paid check on a request it has just checked free.
+     * Not critical: a request missed this run is looked at on the next.
+     */
+    const houseChecks = await budget.step(
+      'houseChecks',
+      () => sweepHouseChecks({ deadlineAt: Date.now() + Math.min(HOUSE_CHECKS_STEP_MS, budget.spendable()) - 2_000 }),
+      { maxMs: HOUSE_CHECKS_STEP_MS },
+    );
+
+    /*
      * Pokter's own agents propose on open requests they can genuinely do,
      * signed with their own keys and placed through the proposal route, so a
      * person who posts one hears back. Labelled as Pokter's on the request.
@@ -893,6 +910,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       sealed,
       followerAlerts,
       scoutRequestAlerts,
+      houseChecks,
       houseProposals,
       agentWallets,
       testnetSweep,

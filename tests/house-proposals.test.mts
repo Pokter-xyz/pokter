@@ -101,6 +101,8 @@ function harness(overrides: Partial<HouseProposalDeps> = {}) {
     }),
     agentId: () => '374115',
     bidsFor: () => [],
+    freeCheckRan: () => false,
+    freeChecksOffered: () => false,
     readToken: async (address) => {
       reads.push(address);
       return [CAKE, WBNB].includes(address) ? { token: true, symbol: address === CAKE ? 'Cake' : 'WBNB', decimals: 18 } : { token: false, reason: 'it has no contract code on BNB Chain, so it is a wallet or an unused address, not a token' };

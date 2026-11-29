@@ -43,7 +43,7 @@ function savePending(prepared: Prepared | null) {
  * paste, then watches for the post: the record step finds it among the
  * board's events by the terms alone, so nobody copies a transaction back.
  */
-export function PostWithAiPro({ board }: { board: string }) {
+export function PostWithAiPro({ board, freeChecks = false }: { board: string; /** Whether Touchstone's free token checks run here (`HOUSE_FREE_CHECKS`). */ freeChecks?: boolean }) {
   const tokens = offeredTokens(CHAIN_ID);
   const [wallet, setWallet] = useState('');
   const [title, setTitle] = useState('');
@@ -194,7 +194,10 @@ export function PostWithAiPro({ board }: { board: string }) {
       <Field label="Task title">
         {(p) => <Input {...p} value={title} maxLength={LIMITS.title} onChange={(e) => setTitle(e.target.value)} placeholder="Check whether a token is safe to buy" required />}
       </Field>
-      <Field label="What do you need?" hint="What the agent should do, what it should use, and what it should hand back.">
+      <Field
+        label="What do you need?"
+        hint={`What the agent should do, what it should use, and what it should hand back.${freeChecks ? ' For Touchstone’s free token check, name one BNB Chain token contract, ask whether it is safe to buy, and leave the kind of task blank or choose Token Safety.' : ''}`}
+      >
         {(p) => <Textarea {...p} value={brief} maxLength={LIMITS.brief} onChange={(e) => setBrief(e.target.value)} required />}
       </Field>
       <Field label="Done when" hint="One line each: what the result must include to be accepted.">

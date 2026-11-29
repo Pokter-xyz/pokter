@@ -174,6 +174,25 @@ class BriefStore {
       );
       CREATE INDEX IF NOT EXISTS house_checks_by_day ON house_checks (outcome, ran_at);
     `);
+    /*
+     * Hires of a proposal made from Binance AI Pro (`/board/hire.txt`): one
+     * row per wallet and proposal, holding the prepared hire's key and where
+     * to find the job its create call made, because AI Pro carries nothing
+     * from one fetch to the next. The chain decides every step; this only
+     * says where to look.
+     */
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS board_hires (
+        wallet TEXT NOT NULL,
+        bid_id TEXT NOT NULL,
+        request_key TEXT NOT NULL,
+        search_from TEXT,
+        create_given_at TEXT,
+        job_id TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (wallet, bid_id)
+      );
+    `);
   }
 
   private static toHouseCheck(row: Record<string, unknown>): HouseCheck {
@@ -611,6 +630,53 @@ class BriefStore {
     const row = this.db.prepare("SELECT COUNT(*) AS n FROM briefs WHERE state = 'open'").get() as { n: number };
     return row.n;
   }
+
+  /** Where a hire of one proposal from Binance AI Pro has got to (`lib/board/hire-server.ts`). */
+  boardHire(wallet: string, bidId: string): BoardHire | null {
+    const row = this.db.prepare('SELECT * FROM board_hires WHERE wallet = ? AND bid_id = ?').get(wallet.toLowerCase(), bidId) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    return {
+      wallet: String(row.wallet),
+      bidId: String(row.bid_id),
+      requestKey: String(row.request_key),
+      searchFrom: row.search_from === null ? null : String(row.search_from),
+      createGivenAt: row.create_given_at === null ? null : String(row.create_given_at),
+      jobId: row.job_id === null ? null : String(row.job_id),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  /** The hire prepared for this wallet and proposal. A second one for the same pair keeps the first's key. */
+  startBoardHire(wallet: string, bidId: string, requestKey: string, at: string): void {
+    this.db
+      .prepare('INSERT INTO board_hires (wallet, bid_id, request_key, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(wallet, bid_id) DO NOTHING')
+      .run(wallet.toLowerCase(), bidId, requestKey, at);
+  }
+
+  /** The call that creates the job was handed out: where on the escrow to look for the job, and when. Null both to start the job again. */
+  setBoardHireCreate(wallet: string, bidId: string, searchFrom: string | null, at: string | null): void {
+    this.db
+      .prepare('UPDATE board_hires SET search_from = ?, create_given_at = ?, updated_at = ? WHERE wallet = ? AND bid_id = ?')
+      .run(searchFrom, at, at ?? new Date().toISOString(), wallet.toLowerCase(), bidId);
+  }
+
+  /** The job the hire became, once the chain showed it funded. */
+  setBoardHireJob(wallet: string, bidId: string, jobId: string, at: string): void {
+    this.db.prepare('UPDATE board_hires SET job_id = ?, updated_at = ? WHERE wallet = ? AND bid_id = ?').run(jobId, at, wallet.toLowerCase(), bidId);
+  }
+}
+
+/** A hire of a proposal from a wallet driven through Binance AI Pro, kept between the calls it makes. */
+export interface BoardHire {
+  wallet: string;
+  bidId: string;
+  /** The prepared hire (`prepare_hire`'s key), whose terms every call is built from. */
+  requestKey: string;
+  /** The first job id the created job can have, from when its call was handed out. */
+  searchFrom: string | null;
+  createGivenAt: string | null;
+  jobId: string | null;
+  updatedAt: string;
 }
 
 let store: BriefStore | null = null;

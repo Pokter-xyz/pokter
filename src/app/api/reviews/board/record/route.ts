@@ -1,17 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createPublicClient, getAbiItem, isHash, type Hex } from 'viem';
-import { bsc } from 'viem/chains';
+import { getAbiItem, isHash, type Hex } from 'viem';
 
-import { altanaNetworkFor } from '@/lib/altana/client';
-import { verifyBoardReview } from '@/lib/board/agent-review';
-import { BOARD_ABI, BOARD_CHAIN_ID, reviewedProvider } from '@/lib/board/contract';
-import { refreshBoardRatings } from '@/lib/board/ratings';
+import { BOARD_ABI, BOARD_CHAIN_ID } from '@/lib/board/contract';
+import { recordBoardReview } from '@/lib/board/review-server';
 import { boardContract } from '@/lib/board/server';
-import { readTransport } from '@/lib/chain/rpc';
-import { publicReadUrls } from '@/lib/chain/transport';
 import { historyClient } from '@/lib/erc8183/history-client';
-import { getErc8183Job } from '@/lib/erc8183/job-read';
-import { jobAgentIdentity } from '@/lib/reviews/job-identity';
 import { validReviewContent } from '@/lib/reviews/model';
 import { getReviewStore } from '@/lib/reviews/store';
 import { logAndPublic } from '@/lib/api/public-error';
@@ -33,7 +26,9 @@ const RECENT_BLOCKS = 8_000n;
  * says: the transaction must come from the wallet that funded the job, be
  * the board's `review` of that job, and carry exactly these stars, these
  * answers and the hash of this comment (`verifyBoardReview`). The comment's
- * text is shown only because it hashes to what the buyer recorded.
+ * text is shown only because it hashes to what the buyer recorded. The
+ * check is `recordBoardReview`, shared with the board scan, which shows a
+ * review prepared from Binance AI Pro the same way.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const rate = consumeRateLimit(`review-board-record:${requestClientKey(request)}`, { limit: 10, windowMs: 60_000 });
@@ -54,7 +49,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (existing?.proof === 'board' && existing.boardTx) return NextResponse.json({ recorded: true, review: existing });
 
   try {
-    const client = createPublicClient({ chain: bsc, transport: readTransport(BOARD_CHAIN_ID, publicReadUrls(BOARD_CHAIN_ID, process.env.BSC_MAINNET_RPC_URL)) });
     const hash = (given as Hex | null) ?? (await findReviewTransaction(board.address, BigInt(jobId)));
     if (!hash) {
       return NextResponse.json(
@@ -62,25 +56,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: 404 },
       );
     }
-    const [tx, receipt, job] = await Promise.all([
-      client.getTransaction({ hash }),
-      client.getTransactionReceipt({ hash }),
-      getErc8183Job(altanaNetworkFor(chainId), BigInt(jobId)),
-    ]);
-    const verdict = verifyBoardReview({
-      chainId,
-      jobId,
-      content: body!.content as never,
-      board: board.address,
-      job,
-      identity: jobAgentIdentity(chainId, jobId, job.description),
-      tx: { from: tx.from, to: tx.to, input: tx.input, succeeded: receipt.status === 'success' },
-    });
-    if (!verdict.ok) return NextResponse.json({ error: verdict.error }, { status: verdict.status });
-    store.saveBoardReview({ ...verdict.review, boardTx: hash });
-    const provider = reviewedProvider(receipt.logs, board.address);
-    if (provider) await refreshBoardRatings({ wallets: [provider] }).catch(() => null);
-    return NextResponse.json({ recorded: true, review: store.get(chainId, jobId) });
+    const result = await recordBoardReview({ chainId, jobId, content: body!.content as never, hash, board: board.address });
+    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ recorded: true, review: result.review });
   } catch (error) {
     return NextResponse.json({ error: `The review could not be checked: ${logAndPublic('reviews/board/record', error)}` }, { status: 502 });
   }

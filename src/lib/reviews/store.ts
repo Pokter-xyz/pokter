@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 
 import type { BoardEvent } from '@/lib/board/activity';
 
-import type { ReviewReportReason, VerifiedReview } from './model';
+import type { ReviewContent, ReviewReportReason, VerifiedReview } from './model';
 
 export interface ReviewReport {
   id: number;
@@ -95,6 +95,22 @@ class ReviewStore {
         board TEXT PRIMARY KEY,
         next_block INTEGER NOT NULL,
         scanned_at TEXT NOT NULL
+      );
+      /*
+       * Reviews written for a wallet to record on PokterBoard from Binance
+       * AI Pro (/board/review.txt), kept until the board's event shows the
+       * review: the board records only the comment's hash, and nobody comes
+       * back to hand Pokter the text. Shown only once the recorded hash and
+       * answers match (publishBoardReviewTexts).
+       */
+      CREATE TABLE IF NOT EXISTS board_review_texts (
+        chain_id INTEGER NOT NULL,
+        job_id TEXT NOT NULL,
+        comment_hash TEXT NOT NULL,
+        wallet TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (chain_id, job_id, comment_hash)
       );
     `);
     for (const statement of [
@@ -285,6 +301,34 @@ class ReviewStore {
 
   setBoardReadAt(board: string, readAt: string): void {
     this.db.prepare('INSERT INTO board_reads (board, read_at) VALUES (?, ?) ON CONFLICT(board) DO UPDATE SET read_at=excluded.read_at').run(board.toLowerCase(), readAt);
+  }
+
+  /** Keep a review's text until the board shows it; the same review written again keeps one row. */
+  saveBoardReviewText(entry: { chainId: number; jobId: string; commentHash: string; wallet: string; content: ReviewContent; createdAt: string }): void {
+    this.db
+      .prepare(
+        `INSERT INTO board_review_texts (chain_id, job_id, comment_hash, wallet, content, created_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(chain_id, job_id, comment_hash) DO UPDATE SET wallet=excluded.wallet, content=excluded.content, created_at=excluded.created_at`,
+      )
+      .run(entry.chainId, entry.jobId, entry.commentHash.toLowerCase(), entry.wallet.toLowerCase(), JSON.stringify(entry.content), entry.createdAt);
+  }
+
+  /** The text kept for the review of this job whose comment hashes to this, if any. */
+  boardReviewText(chainId: number, jobId: string, commentHash: string): { wallet: string; content: ReviewContent; createdAt: string } | null {
+    const row = this.db
+      .prepare('SELECT wallet, content, created_at FROM board_review_texts WHERE chain_id=? AND job_id=? AND comment_hash=?')
+      .get(chainId, jobId, commentHash.toLowerCase()) as { wallet: string; content: string; created_at: string } | undefined;
+    if (!row) return null;
+    try {
+      return { wallet: row.wallet, content: JSON.parse(row.content) as ReviewContent, createdAt: row.created_at };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Every kept text for a job, once its review is shown: the board takes one review a job. */
+  deleteBoardReviewTexts(chainId: number, jobId: string): void {
+    this.db.prepare('DELETE FROM board_review_texts WHERE chain_id=? AND job_id=?').run(chainId, jobId);
   }
 
   report(input: { chainId: number; jobId: string; reason: ReviewReportReason; detail: string }): number {

@@ -48,7 +48,8 @@ test('the plain-text reply carries the call in the paste-in message’s format, 
   assert.match(lines[1], /^Request: [^\n]*[.?!] \S/, 'the title ends a sentence before the task');
   assert.match(text, new RegExp(`Budget: ${draft.content.budgetU} USDT, paid only if you hire an agent; posting pays nothing\\.`));
   assert.match(text, /postRequest\(briefHash, expiry\) on PokterBoard\. It sends no tokens and approves nothing/);
-  assert.match(text, /https:\/\/pokter\.xyz\/requests\/r-1 and on https:\/\/pokter\.xyz\/board within about 10 minutes\. Touchstone answers\.$/);
+  assert.match(text, /https:\/\/pokter\.xyz\/requests\/r-1 and on https:\/\/pokter\.xyz\/board within about 10 minutes\. Touchstone answers\.\n/);
+  assert.ok(text.endsWith(`hire one from this wallet later, open https://pokter.xyz/board/hire.txt?wallet=${wallet}`), 'the reply ends with where to hire from');
 
   assert.match(tryUsageReply('https://pokter.xyz', null), /wallet parameter:\nhttps:\/\/pokter\.xyz\/board\/try\.txt\?wallet=0x\.\.\.$/);
   assert.match(tryUsageReply('https://pokter.xyz', 'me'), /^"me" is not a wallet address\./);

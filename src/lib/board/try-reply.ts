@@ -1,5 +1,5 @@
 import { requestAmountLabel } from '@/lib/briefs/model';
-import { boardTryUrl } from './ai-pro-message';
+import { boardHireUrl, boardTryUrl } from './ai-pro-message';
 import type { BoardDraft } from './drafts';
 
 /**
@@ -38,6 +38,7 @@ export function tryReadyReply({
     `Input data: ${call.data}`,
     'It calls postRequest(briefHash, expiry) on PokterBoard. It sends no tokens and approves nothing; the network fee is a fraction of a cent in BNB.',
     `Once it is sent, the request appears at ${origin}/requests/${draft.requestId} and on ${origin}/board within about 10 minutes. ${answerer.sentence}`,
+    `To see the proposals and hire one from this wallet later, open ${boardHireUrl(origin, draft.poster ?? '')}`,
   ].join('\n');
 }
 
@@ -46,6 +47,7 @@ export function tryPostedReply({ origin, draft }: { origin: string; draft: Pick<
   return [
     `${draft.poster} already posted its PokterBoard request: ${draft.content.title}`,
     `It is at ${origin}/requests/${draft.requestId}, listed there within about 10 minutes of the post.`,
+    `To see its proposals and hire one, open ${boardHireUrl(origin, draft.poster ?? '')}`,
     `For another request, open ${boardTryUrl(origin, draft.poster ?? '')}&new=1`,
   ].join('\n');
 }

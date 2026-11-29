@@ -8,6 +8,7 @@ import { teamWalletSet } from '@/lib/team/server';
 import { boardActivity, boardEventsFromLogs, type BoardActivity, type BoardEvent } from './activity';
 import { BOARD_ABI, BOARD_CHAIN_ID } from './contract';
 import { publishBoardDraftPosts } from './drafts-server';
+import { publishBoardReviewTexts } from './review-server';
 import { boardContract } from './server';
 
 /**
@@ -48,19 +49,22 @@ export async function indexBoardActivity({
   deadlineAt = Number.POSITIVE_INFINITY,
   now = () => new Date().toISOString(),
   publishDrafts = publishBoardDraftPosts,
+  publishReviews = publishBoardReviewTexts,
 }: {
   client?: ScanClient;
   deadlineAt?: number;
   now?: () => string;
   publishDrafts?: (events: readonly BoardEvent[]) => Promise<{ published: string[] }>;
-} = {}): Promise<{ enabled: boolean; events: number; scannedTo: number | null; caughtUp: boolean; draftsPublished: number }> {
+  publishReviews?: (events: readonly BoardEvent[]) => Promise<{ published: string[] }>;
+} = {}): Promise<{ enabled: boolean; events: number; scannedTo: number | null; caughtUp: boolean; draftsPublished: number; reviewsPublished: number }> {
   const board = boardContract();
-  if (!board || board.fromBlock === null) return { enabled: false, events: 0, scannedTo: null, caughtUp: false, draftsPublished: 0 };
+  if (!board || board.fromBlock === null) return { enabled: false, events: 0, scannedTo: null, caughtUp: false, draftsPublished: 0, reviewsPublished: 0 };
   const store = getReviewStore();
   let next = BigInt(store.boardScan(board.address)?.nextBlock ?? board.fromBlock);
   const latest = (await client.getBlockNumber()) - BEHIND_HEAD;
   let found = 0;
   let draftsPublished = 0;
+  let reviewsPublished = 0;
   while (next <= latest && Date.now() < deadlineAt) {
     const to = next + CHUNK - 1n < latest ? next + CHUNK - 1n : latest;
     const logs = await client.getLogs({ address: board.address, events: EVENTS, fromBlock: next, toBlock: to });
@@ -75,11 +79,12 @@ export async function indexBoardActivity({
     store.saveBoardEvents(board.address, timed);
     /* Each failure is logged and passed over inside: a draft that will not publish never holds the scan back. */
     draftsPublished += (await publishDrafts(timed)).published.length;
+    reviewsPublished += (await publishReviews(timed)).published.length;
     found += events.length;
     next = to + 1n;
     store.setBoardScan(board.address, Number(next), now());
   }
-  return { enabled: true, events: found, scannedTo: Number(next - 1n), caughtUp: next > latest, draftsPublished };
+  return { enabled: true, events: found, scannedTo: Number(next - 1n), caughtUp: next > latest, draftsPublished, reviewsPublished };
 }
 
 /** The board's use as its page shows it, from what the scan has stored; null while no board is set. */

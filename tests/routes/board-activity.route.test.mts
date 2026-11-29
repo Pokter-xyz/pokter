@@ -70,7 +70,7 @@ test('the scan starts at the deploy block, reads in chunks, stores what it finds
   process.env.POKTER_BOARD_FROM_BLOCK = '1000';
   const run = chain(12_500n, [posted(1n, 1_200), posted(2n, 11_000)]);
   const result = await indexBoardActivity({ client: run.client as never, now: () => '2026-11-24T00:00:00.000Z' });
-  assert.deepEqual(result, { enabled: true, events: 2, scannedTo: 12_500, caughtUp: true, draftsPublished: 0 });
+  assert.deepEqual(result, { enabled: true, events: 2, scannedTo: 12_500, caughtUp: true, draftsPublished: 0, reviewsPublished: 0 });
   assert.deepEqual(run.ranges, [[1_000n, 5_999n], [6_000n, 10_999n], [11_000n, 12_500n]]);
   const now = boardActivityNow();
   assert.equal(now?.requests, 2);

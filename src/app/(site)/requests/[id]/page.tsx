@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { WithdrawRequest } from '@/features/briefs/BriefActions';
+import { FreeCheck } from '@/features/briefs/FreeCheck';
 import { RequestDetail } from '@/features/briefs/RequestDetail';
 import { PostOnBoard } from '@/features/briefs/PostOnBoard';
 import { ago } from '@/features/briefs/RequestRow';
@@ -19,6 +20,7 @@ import { readProposalPrefill } from '@/lib/briefs/public-view';
 import { hireForChosenProposal } from '@/lib/briefs/hired';
 import { displaySymbol, tokenIdentity } from '@/lib/network/tokens';
 import { getJobStore } from '@/lib/erc8183/store';
+import { houseChecker } from '@/lib/house/free-checks';
 import { Address } from '@/ui/Data';
 import { AgentIdName } from '@/ui/AgentIdName';
 import { AvatarImage } from '@/ui/AvatarImage';
@@ -66,6 +68,9 @@ export default async function BriefPage({
     ? hireForChosenProposal(getJobStore().byClient(brief.poster), brief, chosenBid)
     : null;
   const hired = hire && !hire.returned ? hire : null;
+  /* Pokter's free check, when it ran one on this request: the result as the agent returned it, and the agent that ran it. */
+  const freeCheck = store.houseCheckPublished(id);
+  const checker = freeCheck ? houseChecker(freeCheck.agent) : null;
   const said = requestStatus({ ...brief, hired: Boolean(hired) });
   const status = { label: said.label, tone: said.tone === 'ended' ? 'border-rule-strong text-ink-3' : 'border-ok/30 bg-ok-wash text-ok' };
 
@@ -136,6 +141,14 @@ export default async function BriefPage({
 
         {/* The poster's own: post it on PokterBoard with their Agent ID, or close the post once it stops taking proposals. Nothing for anyone else. */}
         <PostOnBoard briefId={brief.id} poster={brief.poster} />
+
+        {/* An answer to the request, ahead of the proposals: free, run by Pokter, and labelled as neither a job nor a proposal. */}
+        {freeCheck?.content && checker && (
+          <FreeCheck
+            check={{ ...freeCheck, content: freeCheck.content }}
+            checker={{ shortName: checker.shortName, href: `/agents/${checker.chainId}/${checker.agentId}`, chainId: checker.chainId, notChecked: checker.notChecked }}
+          />
+        )}
 
         {/* Under the request, so the terms and the answers to them read as one page; the form is beside them. */}
         <section aria-labelledby="proposals-title" className="flex flex-col gap-3">

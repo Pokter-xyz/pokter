@@ -1,6 +1,6 @@
 import { decodeFunctionData, getAddress, keccak256, parseEventLogs, stringToBytes, type Address, type Hex, type Log } from 'viem';
 
-import { briefMessage, type Brief } from '@/lib/briefs/model';
+import { boardDraftMessage, briefMessage, type Brief } from '@/lib/briefs/model';
 import { BOARD_ABI } from './contract';
 
 /**
@@ -21,15 +21,24 @@ import { BOARD_ABI } from './contract';
 export const BOARD_REQUEST_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** What a request's board hash covers: the exact text its poster signed. */
+/** What a request's board hash covers: the exact text its poster signed, or the draft's text it posted (`boardRef`). */
 export type SignedRequest = Pick<
   Brief,
-  'poster' | 'postedAt' | 'title' | 'budgetU' | 'chainId' | 'paymentToken' | 'deliverDays' | 'brief' | 'acceptance' | 'failSignals' | 'closesAt' | 'category' | 'targetBuilder'
+  'poster' | 'postedAt' | 'title' | 'budgetU' | 'chainId' | 'paymentToken' | 'deliverDays' | 'brief' | 'acceptance' | 'failSignals' | 'closesAt' | 'category' | 'targetBuilder' | 'boardRef'
 >;
 
-/** The board's `briefHash` for a request: keccak256 of the UTF-8 text its poster signed. */
+/**
+ * The exact text a request's board post commits to: the text its poster
+ * signed (`briefMessage`), or, for a request Pokter drafted without naming
+ * its poster, the draft's own text (`boardDraftMessage`).
+ */
+export function boardRequestText(request: SignedRequest): string {
+  return request.boardRef ? boardDraftMessage({ ...request, ref: request.boardRef }) : briefMessage(request);
+}
+
+/** The board's `briefHash` for a request: keccak256 of the UTF-8 text its post commits to. */
 export function requestBriefHash(request: SignedRequest): Hex {
-  return keccak256(stringToBytes(briefMessage(request)));
+  return keccak256(stringToBytes(boardRequestText(request)));
 }
 
 /**
@@ -43,14 +52,14 @@ export function boardRequestExpiry(request: Pick<Brief, 'closesAt'>, now: number
   return BigInt(Math.floor(end / 1000));
 }
 
+/** The board's `postRequest` call for a hash and the time its post stops standing, in seconds. */
+export function boardPostCall(briefHash: Hex, expiresAt: bigint, board: Address) {
+  return { address: board, abi: BOARD_ABI, functionName: 'postRequest' as const, args: [briefHash, expiresAt] as const };
+}
+
 /** The call the poster's wallet makes to post the request on the board. */
 export function boardPostRequestCall(request: SignedRequest, board: Address, now: number = Date.now()) {
-  return {
-    address: board,
-    abi: BOARD_ABI,
-    functionName: 'postRequest' as const,
-    args: [requestBriefHash(request), boardRequestExpiry(request, now)] as const,
-  };
+  return boardPostCall(requestBriefHash(request), boardRequestExpiry(request, now), board);
 }
 
 /** The call the poster's wallet makes to close its post on the board. */

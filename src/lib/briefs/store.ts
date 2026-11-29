@@ -4,8 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import type { Hex } from 'viem';
+import { getAddress, type Hex } from 'viem';
 
+import type { BoardDraft } from '@/lib/board/drafts';
 import type { HouseCheck } from '@/lib/house/free-checks';
 import type { HouseProposalAttempt } from '@/lib/house/proposals';
 import { requestToken } from '@/lib/network/tokens';
@@ -85,6 +86,32 @@ class BriefStore {
     if (!columns.some((c) => c.name === 'board_closed_tx')) this.db.exec('ALTER TABLE briefs ADD COLUMN board_closed_tx TEXT');
     /* 'board' for a request whose board post is its proof, made from a wallet that signs no plain message; null for a signed one. */
     if (!columns.some((c) => c.name === 'proof')) this.db.exec('ALTER TABLE briefs ADD COLUMN proof TEXT');
+    /* The reference line of a request Pokter drafted and its poster posted on the board unchanged (`boardDraftMessage`); null on every other. */
+    if (!columns.some((c) => c.name === 'board_ref')) this.db.exec('ALTER TABLE briefs ADD COLUMN board_ref TEXT');
+    /*
+     * Requests Pokter wrote for PokterBoard and is waiting to see posted
+     * (`lib/board/drafts.ts`): a draft whose text names no poster, or one
+     * prepared for a wallet. Found by the hash its post commits to when
+     * the board's events are read, so the hash is unique and indexed.
+     * Unused ones are deleted as new ones are written.
+     */
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS board_drafts (
+        id TEXT PRIMARY KEY,
+        poster TEXT,
+        ref TEXT UNIQUE,
+        content TEXT NOT NULL,
+        text TEXT NOT NULL,
+        brief_hash TEXT NOT NULL UNIQUE,
+        posted_at TEXT,
+        board_expiry INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        request_id TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS board_drafts_by_poster ON board_drafts (poster, created_at);
+      CREATE INDEX IF NOT EXISTS board_drafts_by_status ON board_drafts (status, created_at);
+    `);
     const bidColumns = this.db.prepare('PRAGMA table_info(bids)').all() as Array<{ name: string }>;
     if (!bidColumns.some((c) => c.name === 'payment_token')) this.db.exec('ALTER TABLE bids ADD COLUMN payment_token TEXT');
     if (!bidColumns.some((c) => c.name === 'price_raw')) this.db.exec('ALTER TABLE bids ADD COLUMN price_raw TEXT');
@@ -324,6 +351,23 @@ class BriefStore {
             closedTx: (row.board_closed_tx as Hex | null) ?? null,
           }
         : null,
+      boardRef: (row.board_ref as string | null) ?? null,
+    };
+  }
+
+  private static toBoardDraft(row: Record<string, unknown>): BoardDraft {
+    return {
+      id: row.id as string,
+      poster: row.poster ? getAddress(row.poster as string) : null,
+      ref: (row.ref as string | null) ?? null,
+      content: JSON.parse(row.content as string) as BoardDraft['content'],
+      text: row.text as string,
+      briefHash: row.brief_hash as Hex,
+      postedAt: (row.posted_at as string | null) ?? null,
+      boardExpiry: Number(row.board_expiry),
+      createdAt: row.created_at as string,
+      status: row.status === 'posted' ? 'posted' : 'open',
+      requestId: row.request_id as string,
     };
   }
 
@@ -360,8 +404,8 @@ class BriefStore {
     if (brief.proof === 'board' && !brief.board) throw new Error('A request proven by its board post needs the post.');
     this.db
       .prepare(
-        `INSERT INTO briefs (id, poster, title, brief, acceptance, fail_signals, budget_u, chain_id, deliver_days, signature, state, posted_at, awarded_bid_id, closes_at, category, payment_token, budget_raw, target_builder, proof, board_request_id, board_tx, board_expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO briefs (id, poster, title, brief, acceptance, fail_signals, budget_u, chain_id, deliver_days, signature, state, posted_at, awarded_bid_id, closes_at, category, payment_token, budget_raw, target_builder, proof, board_request_id, board_tx, board_expires_at, board_ref)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         brief.id,
@@ -385,6 +429,7 @@ class BriefStore {
         brief.board?.requestId ?? null,
         brief.board?.tx ?? null,
         brief.board?.expiresAt ?? null,
+        brief.boardRef ?? null,
       );
   }
 
@@ -498,6 +543,58 @@ class BriefStore {
   /** The poster closed the request's post on PokterBoard. Only a post that stands, once. */
   recordBoardClose(briefId: string, tx: Hex): boolean {
     return this.db.prepare('UPDATE briefs SET board_closed_tx = ? WHERE id = ? AND board_tx IS NOT NULL AND board_closed_tx IS NULL').run(tx, briefId).changes > 0;
+  }
+
+  /**
+   * Keep a request Pokter wrote for the board until it is posted. Unused
+   * ones past their lifetime and its grace are deleted first, so the
+   * table holds only what can still be posted. Throws on a hash or a
+   * reference already kept, which the caller writes again.
+   */
+  addBoardDraft(draft: BoardDraft, prunedBefore: string): void {
+    this.db.prepare("DELETE FROM board_drafts WHERE status = 'open' AND created_at < ?").run(prunedBefore);
+    this.db
+      .prepare(
+        `INSERT INTO board_drafts (id, poster, ref, content, text, brief_hash, posted_at, board_expiry, created_at, status, request_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        draft.id,
+        draft.poster?.toLowerCase() ?? null,
+        draft.ref,
+        JSON.stringify(draft.content),
+        draft.text,
+        draft.briefHash.toLowerCase(),
+        draft.postedAt,
+        draft.boardExpiry,
+        draft.createdAt,
+        draft.status,
+        draft.requestId,
+      );
+  }
+
+  boardDraft(id: string): BoardDraft | null {
+    const row = this.db.prepare('SELECT * FROM board_drafts WHERE id = ?').get(id);
+    return row ? BriefStore.toBoardDraft(row as Record<string, unknown>) : null;
+  }
+
+  /** The unposted drafts among these board hashes: what a scan of the board's events looks up. */
+  openBoardDraftsByHash(hashes: readonly string[]): BoardDraft[] {
+    const unique = [...new Set(hashes.map((h) => h.toLowerCase()))];
+    if (unique.length === 0) return [];
+    const rows = this.db.prepare(`SELECT * FROM board_drafts WHERE status = 'open' AND brief_hash IN (${unique.map(() => '?').join(', ')})`).all(...unique);
+    return (rows as Record<string, unknown>[]).map(BriefStore.toBoardDraft);
+  }
+
+  /** The newest request prepared for this wallet since a time, posted or not. */
+  latestBoardDraftFor(poster: string, since: string): BoardDraft | null {
+    const row = this.db.prepare('SELECT * FROM board_drafts WHERE poster = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1').get(poster.toLowerCase(), since);
+    return row ? BriefStore.toBoardDraft(row as Record<string, unknown>) : null;
+  }
+
+  /** The draft's post was seen and its request published. Once: false when it already was. */
+  markBoardDraftPosted(id: string): boolean {
+    return this.db.prepare("UPDATE board_drafts SET status = 'posted' WHERE id = ? AND status = 'open'").run(id).changes > 0;
   }
 
   /** Each wallet that posted a request, and when it first did. For the operator's counts only. */

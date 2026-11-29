@@ -204,14 +204,26 @@ export function draftLive(draft: Pick<BoardDraft, 'createdAt'>, at: number): boo
 
 /**
  * Who answers a drafted request, in the words the page (`label`) and the
- * plain-text reply (`sentence`) use. Touchstone proposes on a token check
- * at or above the price it signs, so a budget below that is said to be left
- * to other agents rather than promised an answer it will not get.
+ * plain-text reply (`sentence`) use.
+ *
+ * While free checks are on (`HOUSE_FREE_CHECKS`), a token check posted on
+ * PokterBoard gets Touchstone's free, read-only check whatever its budget,
+ * and Touchstone sends no paid proposal on it. With them off, Touchstone
+ * proposes at or above the price it signs, so a budget below that is said
+ * to be left to other agents rather than promised an answer it will not get.
  */
 export function draftAnswerer(
   content: Pick<BriefContent, 'budgetU' | 'chainId' | 'paymentToken'>,
   touchstonePriceU: number,
+  freeChecks = false,
 ): { touchstone: boolean; label: string; sentence: string } {
+  if (freeChecks) {
+    return {
+      touchstone: true,
+      label: 'Touchstone, Pokter’s token-check agent, checks the token for free.',
+      sentence: 'Once it is posted, Touchstone, Pokter’s own token-check agent, checks the token for free and puts its verdict on the request within about ten minutes. Nobody is hired and nothing is paid.',
+    };
+  }
   const price = requestAmountLabel(content, touchstonePriceU);
   if (content.budgetU >= touchstonePriceU) {
     return {

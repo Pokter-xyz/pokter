@@ -1,5 +1,6 @@
 import { getAddress, isAddress } from 'viem';
 
+import { freeChecksOn } from '@/lib/house/free-checks';
 import { logAndPublic } from '@/lib/api/public-error';
 import { boardTryFor, TOUCHSTONE_PRICE_U, type TryOutcome } from '@/lib/board/drafts-server';
 import { draftAnswerer } from '@/lib/board/drafts';
@@ -69,7 +70,7 @@ export async function GET(request: Request): Promise<Response> {
   switch (outcome.kind) {
     case 'ready':
       return reply(
-        tryReadyReply({ origin, draft: outcome.draft, call: outcome.call, answerer: draftAnswerer(outcome.draft.content, TOUCHSTONE_PRICE_U) }),
+        tryReadyReply({ origin, draft: outcome.draft, call: outcome.call, answerer: draftAnswerer(outcome.draft.content, TOUCHSTONE_PRICE_U, freeChecksOn(process.env.HOUSE_FREE_CHECKS)) }),
         outcome.reused ? 'ready-again' : 'ready',
       );
     case 'posted':

@@ -147,3 +147,12 @@ test('Touchstone is said to answer only a budget it proposes on', () => {
   assert.match(at(0.01).label, /0\.05 USDT or more/);
   assert.doesNotMatch(at(0.01).sentence, /Answered by/);
 });
+
+test('while free checks are on, every drafted token check is promised the free check, whatever its budget', () => {
+  for (const budgetU of [0.01, 0.02, 0.05, 0.1]) {
+    const said = draftAnswerer({ budgetU, chainId: 56, paymentToken: USDT }, 0.05, true);
+    assert.equal(said.touchstone, true);
+    assert.match(said.label, /checks the token for free/);
+    assert.match(said.sentence, /for free[\s\S]*Nobody is hired and nothing is paid\./);
+  }
+});

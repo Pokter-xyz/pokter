@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { freeChecksOn } from '@/lib/house/free-checks';
 import { originOf } from '@/lib/api/origin';
 import { logAndPublic } from '@/lib/api/public-error';
 import { aiProPostMessage } from '@/lib/board/ai-pro-message';
@@ -68,7 +69,7 @@ function draftJson(draft: BoardDraft, board: `0x${string}`, origin: string) {
       deliverDays: content.deliverDays,
       category: content.category ?? null,
     },
-    answeredBy: draftAnswerer(content, TOUCHSTONE_PRICE_U),
+    answeredBy: draftAnswerer(content, TOUCHSTONE_PRICE_U, freeChecksOn(process.env.HOUSE_FREE_CHECKS)),
     /* The exact text the post commits to: its keccak256 is `briefHash`, the hash in the call. */
     text: draft.text,
     briefHash: draft.briefHash,

@@ -59,7 +59,17 @@ export type AgenticNext =
       fundBy?: string;
     }
   | { state: 'funded'; jobId: string }
-  | { state: 'stopped'; reason: string; jobId: string | null };
+  | {
+      state: 'stopped';
+      reason: string;
+      jobId: string | null;
+      /**
+       * The job was created, but the agent's signed price in it lapsed before
+       * it was funded: it holds no money, and the hire goes on only from a
+       * new job at a fresh price. Absent for every other stop.
+       */
+      lapsed?: true;
+    };
 
 /** The prepared hire, as `prepare_hire` stored it. */
 export interface AgenticTerms {
@@ -187,6 +197,7 @@ export async function nextAgenticCall(input: {
     return {
       state: 'stopped',
       jobId,
+      lapsed: true,
       reason: `The agent's signed price for job #${jobId} has expired, so the agent may refuse a funded job. Nothing was funded: the job is open and holds no money. Prepare the hire again for a fresh price.`,
     };
   }

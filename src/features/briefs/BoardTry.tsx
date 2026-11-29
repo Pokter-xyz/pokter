@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { requestAmountLabel } from '@/lib/briefs/model';
 import { buttonClass, Button } from '@/ui/Button';
@@ -23,7 +23,8 @@ const bigCopy = buttonClass('primary', 'l', 'w-full sm:w-auto hover:text-paper')
  * shows the request and previews the call, and Pokter publishes the post
  * from the board's events.
  */
-export function BoardTryPrompt({ prompt }: { prompt: string }) {
+/** A prompt to paste into Binance AI Pro, with its copy button. `after` replaces what is said once it is copied; the default is the post's. */
+export function BoardTryPrompt({ prompt, after }: { prompt: string; after?: ReactNode }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-3">
@@ -33,11 +34,15 @@ export function BoardTryPrompt({ prompt }: { prompt: string }) {
       </CopyButton>
       {copied && (
         <p className="text-[13px] leading-relaxed text-ink-3" role="status">
-          Paste it into Binance AI Pro. It shows you the request and the call before anything is sent, and the request is on{' '}
-          <Link href="/board" className="link">
-            the board
-          </Link>{' '}
-          within about ten minutes of your confirming.
+          {after ?? (
+            <>
+              Paste it into Binance AI Pro. It shows you the request and the call before anything is sent, and the request is on{' '}
+              <Link href="/board" className="link">
+                the board
+              </Link>{' '}
+              within about ten minutes of your confirming.
+            </>
+          )}
         </p>
       )}
     </div>

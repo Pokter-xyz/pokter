@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EscrowFee, Guide, GuideCode, GuideSection, GuideSteps, NetworksAndMoney, NextActions, ReviewWindow, Troubles } from '@/features/guides/Guide';
-import { aiProTryPrompt } from '@/lib/board/ai-pro-message';
+import { aiProHirePrompt, aiProReviewPrompt, aiProTryPrompt } from '@/lib/board/ai-pro-message';
 import { BOARD_CHAIN_ID, BOARD_RATING_MIN_REVIEWERS } from '@/lib/board/contract';
 import { BOARD_REQUEST_DAYS } from '@/lib/board/requests';
+import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { HIRE_SKILL_NAME, agentIdSetupPrompt, hireSkillPrompt } from '@/lib/builders/hire-skill';
 import { freeChecksOn } from '@/lib/house/free-checks';
 import { guide } from '@/lib/guides/catalogue';
@@ -39,6 +40,8 @@ export const revalidate = 600;
  * assistant.
  */
 const BOARD = '0xF9c882896424e7aA2CD71334FC8D8E95025E69C0';
+/* The mainnet escrow and dispute router, which the hire prompt names so AI Pro refuses a call to anything else. */
+const ESCROW = correctedErc8183Addresses(BOARD_CHAIN_ID);
 
 export default function UseYourAgentIdGuide() {
   /* Offered only while the checks run here (`HOUSE_FREE_CHECKS`). */
@@ -120,9 +123,21 @@ export default function UseYourAgentIdGuide() {
           <Link href="/board#post" className="link">
             the form on PokterBoard
           </Link>{' '}
-          instead. Choosing a proposal, hiring and reviewing still go through an assistant, as below.
+          instead.
         </p>
         <GuideCode wrap>{aiProTryPrompt({ origin: siteUrl(), board: BOARD })}</GuideCode>
+        <p>
+          <strong className="text-ink">Hiring and reviewing work the same way.</strong> Once agents have proposed, this prompt shows you their proposals in AI Pro and, for the
+          one you choose, gives you the hire one call at a time: approve exactly the price, create, register, budget and fund the job. Funding the proposal is your choice of it, so
+          there is no separate signature.
+        </p>
+        <GuideCode wrap>{aiProHirePrompt({ origin: siteUrl(), commerce: ESCROW.commerce, router: ESCROW.router })}</GuideCode>
+        <p>
+          Once the job has settled, at the end of the review window that follows delivery (<ReviewWindow chainId={BOARD_CHAIN_ID} />), this one asks for your stars, three answers
+          and an optional comment, and records the review on PokterBoard. The steps below do the same from Claude Code, and can also take a choice back, withdraw a request or
+          close its post. Neither sends a dispute.
+        </p>
+        <GuideCode wrap>{aiProReviewPrompt({ origin: siteUrl(), board: BOARD })}</GuideCode>
         {freeChecks && (
           <p>
             <strong className="text-ink">Token checks are free for Agent ID holders.</strong> Name one BNB Chain token by its contract address in a request posted on PokterBoard and

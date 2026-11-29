@@ -310,6 +310,9 @@ test('once the price has lapsed, no further approval is asked for a job that can
   const late = await next(c, { jobId: 57_301n, now: T + 11 * 60_000 });
   assert.equal(late.state, 'stopped', 'not register, then budget, for nothing');
   assert.match(late.state === 'stopped' ? late.reason : '', /Nothing was funded: the job is open and holds no money/);
+  assert.equal(late.state === 'stopped' && late.lapsed, true, 'marked as lapsed, so a caller can start again from a new job');
+  const short = await next(chain());
+  assert.ok(short.state !== 'stopped' || short.lapsed === undefined, 'no other answer is marked lapsed');
 });
 
 test('a job that is not this hire’s is refused by id, and passed over when searching', async () => {

@@ -5,7 +5,7 @@ import { encodeFunctionData, getAddress, isAddress, isHash, type Address, type H
 import { briefMessage, parseBriefContent, type Brief, type BriefContent } from '@/lib/briefs/model';
 import { briefIdFor, targetBuilderProblem } from '@/lib/briefs/publish';
 import { BOARD_CHAIN_ID } from './contract';
-import { boardPostRequestCall, readBoardRequestTx, requestBriefHash } from './requests';
+import { boardPostRequestCall, boardRequestText, readBoardRequestTx, requestBriefHash } from './requests';
 import { findBoardRequestTransaction, holdsAgentId, readBoardTransaction, simulateBoardCall, type BoardTransaction } from './server';
 
 /**
@@ -150,8 +150,7 @@ export async function recordBoardRequest(
 
   const poster = getAddress(input.poster);
   const signed = { ...read.content, poster, postedAt };
-  const id = briefIdFor(briefMessage(signed));
-  const existing = deps.store.get(id);
+  const existing = deps.store.get(briefIdFor(briefMessage(signed)));
   if (existing?.board) return { ok: true, created: false, brief: existing };
 
   const hash = (given as Hex | null) ?? (await (deps.find ?? findBoardRequestTransaction)(board, { post: { poster, briefHash: requestBriefHash(signed) } }));
@@ -166,7 +165,38 @@ export async function recordBoardRequest(
   const reading = readBoardRequestTx({ request: { ...signed, board: null }, board, tx: { from: sent.from, to: sent.to, input: sent.input }, succeeded: sent.succeeded, logs: sent.logs });
   if (!reading.ok) return reading;
   if (reading.action !== 'post') return { ok: false, status: 409, error: 'The transaction is not a post of this request.' };
-  const post = { requestId: reading.requestId, tx: hash, expiresAt: reading.expiresAt };
+  return publishBoardRequest(read.content, signed, { requestId: reading.requestId, tx: hash, expiresAt: reading.expiresAt }, deps);
+}
+
+/** A post the board recorded, once Pokter has checked it: the board's id for it, its transaction, and when it stops standing. */
+export interface CheckedBoardPost {
+  requestId: string;
+  tx: Hex;
+  expiresAt: string;
+}
+
+/**
+ * Publish a request whose post on PokterBoard has been checked: by
+ * `recordBoardRequest` against its transaction, or by the scan of the
+ * board's own events for one Pokter drafted (`board/drafts-server.ts`).
+ *
+ * The request's id is the digest of the text its post committed to
+ * (`boardRequestText`), so the same post published twice, or by both of
+ * those at once, is one request. A request already here, signed on Pokter
+ * with the same text, keeps its signature and only gains the post.
+ * `created` is false whenever the request was already here.
+ */
+export async function publishBoardRequest(
+  content: BriefContent,
+  signed: { poster: Address; postedAt: string; boardRef?: string | null },
+  post: CheckedBoardPost,
+  deps: Pick<RecordDeps, 'store' | 'targetProblem'>,
+): Promise<{ ok: true; created: boolean; brief: Brief } | Refusal> {
+  const poster = getAddress(signed.poster);
+  const boardRef = signed.boardRef ?? null;
+  const id = briefIdFor(boardRequestText({ ...content, poster, postedAt: signed.postedAt, boardRef }));
+  const existing = deps.store.get(id);
+  if (existing?.board) return { ok: true, created: false, brief: existing };
 
   /* The same text, signed on Pokter before: it was already public, and only gains the post. */
   if (existing) {
@@ -174,19 +204,20 @@ export async function recordBoardRequest(
     return { ok: true, created: false, brief: deps.store.get(id) ?? existing };
   }
 
-  const targetProblem = await (deps.targetProblem ?? targetBuilderProblem)(read.content);
+  const targetProblem = await (deps.targetProblem ?? targetBuilderProblem)(content);
   if (targetProblem) return { ok: false, status: 409, error: `${targetProblem} The post stays on PokterBoard until it expires, and nothing was paid.` };
 
   const brief: Brief = {
-    ...read.content,
+    ...content,
     id,
     poster,
     signature: '0x',
     proof: 'board',
     state: 'open',
-    postedAt,
+    postedAt: signed.postedAt,
     awardedBidId: null,
     board: { ...post, closedTx: null },
+    boardRef,
   };
   try {
     deps.store.add(brief);

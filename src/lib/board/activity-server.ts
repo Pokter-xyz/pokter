@@ -5,8 +5,9 @@ import { getAbiItem, type Address, type Log } from 'viem';
 import { historyClient } from '@/lib/erc8183/history-client';
 import { getReviewStore } from '@/lib/reviews/store';
 import { teamWalletSet } from '@/lib/team/server';
-import { boardActivity, boardEventsFromLogs, type BoardActivity } from './activity';
+import { boardActivity, boardEventsFromLogs, type BoardActivity, type BoardEvent } from './activity';
 import { BOARD_ABI, BOARD_CHAIN_ID } from './contract';
+import { publishBoardDraftPosts } from './drafts-server';
 import { boardContract } from './server';
 
 /**
@@ -17,6 +18,11 @@ import { boardContract } from './server';
  * Read where old logs are served (`historyClient`: NodeReal first). A chunk
  * that fails leaves the cursor where it was, so nothing is skipped; the
  * next run asks again.
+ *
+ * Each chunk's request posts are also matched against the requests Pokter
+ * drafted for the board (`publishBoardDraftPosts`), and a posted draft is
+ * published then, as its poster's request: one indexed lookup of the
+ * chunk's hashes, and nothing twice when a chunk is read again.
  */
 
 const CHUNK = 5_000n;
@@ -41,13 +47,20 @@ export async function indexBoardActivity({
   client = historyClient(BOARD_CHAIN_ID) as unknown as ScanClient,
   deadlineAt = Number.POSITIVE_INFINITY,
   now = () => new Date().toISOString(),
-}: { client?: ScanClient; deadlineAt?: number; now?: () => string } = {}): Promise<{ enabled: boolean; events: number; scannedTo: number | null; caughtUp: boolean }> {
+  publishDrafts = publishBoardDraftPosts,
+}: {
+  client?: ScanClient;
+  deadlineAt?: number;
+  now?: () => string;
+  publishDrafts?: (events: readonly BoardEvent[]) => Promise<{ published: string[] }>;
+} = {}): Promise<{ enabled: boolean; events: number; scannedTo: number | null; caughtUp: boolean; draftsPublished: number }> {
   const board = boardContract();
-  if (!board || board.fromBlock === null) return { enabled: false, events: 0, scannedTo: null, caughtUp: false };
+  if (!board || board.fromBlock === null) return { enabled: false, events: 0, scannedTo: null, caughtUp: false, draftsPublished: 0 };
   const store = getReviewStore();
   let next = BigInt(store.boardScan(board.address)?.nextBlock ?? board.fromBlock);
   const latest = (await client.getBlockNumber()) - BEHIND_HEAD;
   let found = 0;
+  let draftsPublished = 0;
   while (next <= latest && Date.now() < deadlineAt) {
     const to = next + CHUNK - 1n < latest ? next + CHUNK - 1n : latest;
     const logs = await client.getLogs({ address: board.address, events: EVENTS, fromBlock: next, toBlock: to });
@@ -58,12 +71,15 @@ export async function indexBoardActivity({
       const block = await client.getBlock({ blockNumber: BigInt(blockNumber) });
       times.set(blockNumber, new Date(Number(block.timestamp) * 1000).toISOString());
     }
-    store.saveBoardEvents(board.address, events.map((e) => ({ ...e, time: times.get(e.blockNumber) ?? null })));
+    const timed = events.map((e) => ({ ...e, time: times.get(e.blockNumber) ?? null }));
+    store.saveBoardEvents(board.address, timed);
+    /* Each failure is logged and passed over inside: a draft that will not publish never holds the scan back. */
+    draftsPublished += (await publishDrafts(timed)).published.length;
     found += events.length;
     next = to + 1n;
     store.setBoardScan(board.address, Number(next), now());
   }
-  return { enabled: true, events: found, scannedTo: Number(next - 1n), caughtUp: next > latest };
+  return { enabled: true, events: found, scannedTo: Number(next - 1n), caughtUp: next > latest, draftsPublished };
 }
 
 /** The board's use as its page shows it, from what the scan has stored; null while no board is set. */

@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { Doc, DocSection } from '@/features/content/Doc';
 import { boardActivityNow } from '@/lib/board/activity-server';
+import { aiProTryPrompt } from '@/lib/board/ai-pro-message';
 import { BOARD_CHAIN_ID } from '@/lib/board/contract';
 import { agentIdHandles } from '@/lib/board/server';
 import { getBriefStore } from '@/lib/briefs/store';
@@ -12,6 +13,8 @@ import { freeChecksOn } from '@/lib/house/free-checks';
 import { explorerBaseFor } from '@/lib/network/presentation';
 import { shareMetadata } from '@/lib/og/share';
 import { getQuestStore } from '@/lib/quest/store';
+import { siteUrl } from '@/lib/site';
+import { BoardTryPrompt } from '@/features/briefs/BoardTry';
 import { PostWithAiPro } from '@/features/briefs/PostWithAiPro';
 import { AgentIdName } from '@/ui/AgentIdName';
 import { Rating } from '@/ui/Rating';
@@ -123,8 +126,17 @@ export default async function BoardPage() {
 
       <DocSection id="post" title="Post a request from Binance AI Pro">
         <p>
-          Your Agent ID lives on your Agentic Wallet, which cannot connect to a website. Binance AI Pro can post for it: fill this in, paste the message it gives you into AI Pro in
-          the Binance app, and confirm there. The request appears here and on Pokter once it is on chain. To post from your own AI assistant instead,{' '}
+          Your Agent ID lives on your Agentic Wallet, which cannot connect to a website. Binance AI Pro can post for it, and the quickest way is one prompt: paste it into AI Pro in
+          the Binance app, and it fetches a ready request written for your wallet, shows it to you, and sends it only once you confirm.{' '}
+          <Link href="/board/try" className="link">
+            Post a request in one paste
+          </Link>{' '}
+          has the steps.
+        </p>
+        <BoardTryPrompt prompt={aiProTryPrompt({ origin: siteUrl(), board: activity.board })} />
+        <p>
+          To write your own request instead, fill this in, paste the message it gives you into AI Pro, and confirm there. The request appears here and on Pokter once it is on
+          chain. To post from your own AI assistant,{' '}
           <Link href="/guides/use-your-agent-id" className="link">
             the Agent ID guide
           </Link>{' '}

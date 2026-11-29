@@ -193,14 +193,25 @@ export interface BoardTransaction {
   input: Hex;
   succeeded: boolean;
   logs: Log[];
+  /** The block it was included in, when the receipt says. */
+  blockNumber?: bigint;
 }
 
-type TxReader = { getTransaction(args: { hash: Hex }): Promise<{ from: Address; to: Address | null; input: Hex }>; getTransactionReceipt(args: { hash: Hex }): Promise<{ status: string; logs: Log[] }> };
+type TxReader = {
+  getTransaction(args: { hash: Hex }): Promise<{ from: Address; to: Address | null; input: Hex }>;
+  getTransactionReceipt(args: { hash: Hex }): Promise<{ status: string; logs: Log[]; blockNumber?: bigint }>;
+};
 
 /** Read a sent transaction and its receipt from the board's chain. */
 export async function readBoardTransaction(hash: Hex, reader: TxReader = makeClient() as unknown as TxReader): Promise<BoardTransaction> {
   const [tx, receipt] = await Promise.all([reader.getTransaction({ hash }), reader.getTransactionReceipt({ hash })]);
-  return { from: tx.from, to: tx.to, input: tx.input, succeeded: receipt.status === 'success', logs: receipt.logs };
+  return { from: tx.from, to: tx.to, input: tx.input, succeeded: receipt.status === 'success', logs: receipt.logs, blockNumber: receipt.blockNumber };
+}
+
+/** When a block on the board's chain was made, as an ISO time. */
+export async function boardBlockTime(blockNumber: bigint): Promise<string> {
+  const block = await historyClient(BOARD_CHAIN_ID).getBlock({ blockNumber });
+  return new Date(Number(block.timestamp) * 1000).toISOString();
 }
 
 /*
@@ -210,17 +221,30 @@ export async function readBoardTransaction(hash: Hex, reader: TxReader = makeCli
  */
 const RECENT_BLOCKS = 8_000n;
 
-/** The poster's most recent post of this hash on the board, or close of this request, in the last hour or so of blocks. */
+/**
+ * The poster's most recent post of this hash on the board, or close of this
+ * request, in the last hour or so of blocks.
+ *
+ * With no poster, as for a draft whose text names none, the first post of
+ * the hash among every poster's: a draft becomes the request of whoever
+ * posted it first, as the scan of the board's events also decides. The
+ * hash is not an indexed topic, so that reads every post in the window.
+ */
 export async function findBoardRequestTransaction(
   board: Address,
-  find: { post: { poster: Address; briefHash: Hex } } | { close: { requestId: bigint } },
+  find: { post: { poster?: Address; briefHash: Hex } } | { close: { requestId: bigint } },
 ): Promise<Hex | null> {
   const client = historyClient(BOARD_CHAIN_ID);
   const latest = await client.getBlockNumber();
   const fromBlock = latest > RECENT_BLOCKS ? latest - RECENT_BLOCKS : 0n;
   if ('post' in find) {
-    const logs = await client.getLogs({ address: board, event: getAbiItem({ abi: BOARD_ABI, name: 'RequestPosted' }), args: { poster: find.post.poster }, fromBlock, toBlock: latest });
-    return logs.filter((log) => log.args.briefHash === find.post.briefHash).at(-1)?.transactionHash ?? null;
+    const { poster, briefHash } = find.post;
+    const event = getAbiItem({ abi: BOARD_ABI, name: 'RequestPosted' });
+    const logs = poster
+      ? await client.getLogs({ address: board, event, args: { poster }, fromBlock, toBlock: latest })
+      : await client.getLogs({ address: board, event, fromBlock, toBlock: latest });
+    const matching = logs.filter((log) => log.args.briefHash?.toLowerCase() === briefHash.toLowerCase());
+    return (poster ? matching.at(-1) : matching.at(0))?.transactionHash ?? null;
   }
   const logs = await client.getLogs({ address: board, event: getAbiItem({ abi: BOARD_ABI, name: 'RequestClosed' }), args: { requestId: find.close.requestId }, fromBlock, toBlock: latest });
   return logs.at(-1)?.transactionHash ?? null;

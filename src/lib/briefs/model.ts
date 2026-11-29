@@ -158,6 +158,14 @@ export interface Brief extends BriefContent {
    * (`lib/board/requests.ts`). Null or absent when it is not on the board.
    */
   board?: BoardRequestLink | null;
+  /**
+   * For a request Pokter drafted and its poster posted on PokterBoard as it
+   * stood: the reference line that made the draft's text its own. The text
+   * its post committed to is then `boardDraftMessage`, which names no
+   * poster, rather than `briefMessage`. Null or absent for every other
+   * request.
+   */
+  boardRef?: string | null;
 }
 
 /** A request's post on PokterBoard: the board's own id for it, and the transactions that posted and closed it. */
@@ -245,6 +253,39 @@ export function briefMessage(input: BriefMessageInput): string {
     ...(input.closesAt ? [`Proposals close: ${input.closesAt}`] : []),
     ...(input.category ? [`Category: ${input.category}`] : []),
     ...(input.targetBuilder ? [`For builder: ${input.targetBuilder.toLowerCase()}`] : []),
+  ].join('\n');
+}
+
+/** What `boardDraftMessage` reads: the terms and the draft's reference, with no poster and no time. */
+export type BoardDraftMessageInput = Omit<BriefMessageInput, 'poster' | 'postedAt'> & { ref: string };
+
+/**
+ * The text of a request Pokter drafts for PokterBoard before anyone has
+ * said they will post it.
+ *
+ * `briefMessage` opens with the poster's wallet and the time, so it cannot
+ * be written until the poster is known, and a holder posting from Binance
+ * AI Pro would first have to find and type their wallet's address. This
+ * text leaves both out: the board's own event records which wallet posted
+ * it and when, and the request is published with those. The reference line
+ * makes each draft's text, and so its hash, its own, so two people never
+ * post the same hash. A different first line keeps it from ever reading as
+ * a signed brief.
+ */
+export function boardDraftMessage(input: BoardDraftMessageInput): string {
+  const amount = signedAmount(input.budgetU, input.chainId, input.paymentToken);
+  return [
+    'Pokter request for PokterBoard',
+    `Title: ${input.title}`,
+    amount.legacy ? `Budget: ${input.budgetU} $U on chain ${input.chainId}` : `Budget: ${amount.text}`,
+    `Deliver within: ${input.deliverDays} days`,
+    `Brief: ${input.brief}`,
+    `Acceptance: ${input.acceptance.join(' | ')}`,
+    `Fail signals: ${input.failSignals.join(' | ')}`,
+    ...(input.closesAt ? [`Proposals close: ${input.closesAt}`] : []),
+    ...(input.category ? [`Category: ${input.category}`] : []),
+    ...(input.targetBuilder ? [`For builder: ${input.targetBuilder.toLowerCase()}`] : []),
+    `Ref: ${input.ref}`,
   ].join('\n');
 }
 

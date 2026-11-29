@@ -55,6 +55,16 @@ async function tradeProbe(client: Client, token: Address): Promise<TokenFacts['p
   }
 }
 
+/**
+ * What a check does not cover, in the words every answer carries. One list,
+ * so a proposal Touchstone makes promises exactly what its answer delivers.
+ */
+export const TOUCHSTONE_NOT_CHECKED: readonly string[] = [
+  'The full holder list (it needs an indexer); only the owner, burn addresses and the pool are shown.',
+  'Liquidity on PancakeSwap v3 and other venues.',
+  'Whether the project behind the token is any good.',
+];
+
 export const touchstone: HouseAgentDefinition = {
   slug: 'touchstone',
   name: 'Touchstone by Pokter',
@@ -169,7 +179,7 @@ export const touchstone: HouseAgentDefinition = {
           `Token contract${implementation ? ` and its implementation ${implementation}` : ''} read at block ${block}`,
           pair && !/^0x0+$/.test(pair) ? `PancakeSwap v2 pair ${pair}, valued with Chainlink BNB/USD` : 'No PancakeSwap v2 WBNB pair',
         ],
-        not_checked: ['The full holder list (it needs an indexer); only the owner, burn addresses and the pool are shown.', 'Liquidity on PancakeSwap v3 and other venues.', 'Whether the project behind the token is any good.'],
+        not_checked: [...TOUCHSTONE_NOT_CHECKED],
       },
     };
   },

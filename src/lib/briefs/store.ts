@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 import type { Hex } from 'viem';
 
+import type { HouseProposalAttempt } from '@/lib/house/proposals';
 import { requestToken } from '@/lib/network/tokens';
 
 import { amountToRaw, type Bid, type Brief, type BriefState } from './model';
@@ -107,6 +108,43 @@ class BriefStore {
         PRIMARY KEY (brief_id, agent_chain_id, agent_token_id)
       );
     `);
+    /*
+     * What each of Pokter's house agents last made of each request
+     * (`lib/house/proposals.ts`), so a request it has answered or ruled out
+     * is not looked at again, and one whose price could not be had is asked
+     * about a few times, not every sweep.
+     */
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS house_proposal_attempts (
+        brief_id TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        attempts INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        last_at TEXT NOT NULL,
+        PRIMARY KEY (brief_id, agent)
+      );
+    `);
+  }
+
+  houseProposalAttempt(briefId: string, agent: string): HouseProposalAttempt | null {
+    const row = this.db.prepare('SELECT outcome, attempts, reason, last_at FROM house_proposal_attempts WHERE brief_id = ? AND agent = ?').get(briefId, agent) as
+      | { outcome: string; attempts: number; reason: string; last_at: string }
+      | undefined;
+    if (!row) return null;
+    const outcome = row.outcome === 'placed' || row.outcome === 'skipped' ? row.outcome : 'deferred';
+    return { outcome, attempts: Number(row.attempts), reason: row.reason, lastAt: row.last_at };
+  }
+
+  /** One more try, with how it ended. */
+  recordHouseProposalAttempt(briefId: string, agent: string, outcome: HouseProposalAttempt['outcome'], reason: string, at: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO house_proposal_attempts (brief_id, agent, outcome, attempts, reason, last_at) VALUES (?, ?, ?, 1, ?, ?)
+         ON CONFLICT (brief_id, agent) DO UPDATE SET
+           outcome = excluded.outcome, attempts = house_proposal_attempts.attempts + 1, reason = excluded.reason, last_at = excluded.last_at`,
+      )
+      .run(briefId, agent, outcome, reason.slice(0, 500), at);
   }
 
   recordProposalQuote(quote: ProposalQuote): void {

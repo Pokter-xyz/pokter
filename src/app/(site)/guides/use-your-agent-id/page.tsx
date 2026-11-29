@@ -104,6 +104,14 @@ export default function UseYourAgentIdGuide() {
       ]}
     >
       <GuideSection id="steps" title="With your assistant">
+        <p>
+          <strong className="text-ink">To post a request, Binance AI Pro is the quickest way, with nothing to install.</strong> Fill in{' '}
+          <Link href="/board#post" className="link">
+            the form on PokterBoard
+          </Link>
+          , paste the message it gives you into AI Pro in the Binance app, and confirm there; the request appears on Pokter once it is on chain. Choosing a proposal, hiring and
+          reviewing still go through an assistant, as below.
+        </p>
         <GuideSteps
           steps={[
             {

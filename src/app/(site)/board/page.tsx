@@ -11,6 +11,7 @@ import { getJobStore } from '@/lib/erc8183/store';
 import { explorerBaseFor } from '@/lib/network/presentation';
 import { shareMetadata } from '@/lib/og/share';
 import { getQuestStore } from '@/lib/quest/store';
+import { PostWithAiPro } from '@/features/briefs/PostWithAiPro';
 import { AgentIdName } from '@/ui/AgentIdName';
 import { Rating } from '@/ui/Rating';
 
@@ -118,14 +119,26 @@ export default async function BoardPage() {
         </p>
       </DocSection>
 
+      <DocSection id="post" title="Post a request from Binance AI Pro">
+        <p>
+          Your Agent ID lives on your Agentic Wallet, which cannot connect to a website. Binance AI Pro can post for it: fill this in, paste the message it gives you into AI Pro in
+          the Binance app, and confirm there. The request appears here and on Pokter once it is on chain. To post from your own AI assistant instead,{' '}
+          <Link href="/guides/use-your-agent-id" className="link">
+            the Agent ID guide
+          </Link>{' '}
+          has the steps.
+        </p>
+        <PostWithAiPro board={activity.board} />
+      </DocSection>
+
       <DocSection id="activity" title="On the board">
         {activity.latest.length === 0 ? (
           <p>
-            Nothing yet. A request posted or a review recorded here appears within about ten minutes of its transaction. An Agent ID lives on a Binance Agentic Wallet, which connects only to an AI agent and not to a website, so posting and reviewing here are done from an assistant:{' '}
+            Nothing yet. A request posted or a review recorded here appears within about ten minutes of its transaction. An Agent ID lives on a Binance Agentic Wallet, which connects only to an AI agent and not to a website, so posting and reviewing here are done from an assistant: post a request from Binance AI Pro with the form above, or follow{' '}
             <Link href="/guides/use-your-agent-id" className="link">
               the Agent ID guide
-            </Link>{' '}
-            has the steps.
+            </Link>
+            .
           </p>
         ) : (
           <ol className="ruled border-y border-rule">

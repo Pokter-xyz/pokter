@@ -123,6 +123,8 @@ export default async function BriefPage({
                     : brief.proof === 'board'
                       ? ', posted on PokterBoard from their wallet with an Agent ID'
                       : `, signed with their wallet${brief.board ? ' and posted on PokterBoard with an Agent ID' : ''}`}
+                  {/* Posted from a request Pokter drafted (`/board/try`): the holder chose and posted it, in Pokter's words. */}
+                  {brief.boardRef ? ', in wording Pokter suggested' : null}
                 </>
               }
             />

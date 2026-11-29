@@ -103,8 +103,9 @@ export interface HouseBidBody {
 
 /**
  * What deciding whether a house agent can answer a request needs to know
- * about the agent, whatever form the answer takes: who it is, which chain
- * and category it answers, and how it reads what a request asks of it.
+ * about the agent, whether the answer is a proposal or a free check
+ * (`free-checks.ts`): who it is, which chain and category it answers, and
+ * how it reads what a request asks of it.
  */
 export type HouseRequestAgent = Pick<HouseProposer, 'definition' | 'wallet' | 'chainId' | 'category' | 'subject'>;
 
@@ -116,6 +117,10 @@ export interface HouseProposalDeps {
   agentId(proposer: HouseProposer): string | null;
   /** The proposals already on a request. */
   bidsFor(briefId: string): ReadonlyArray<Pick<Bid, 'agentChainId' | 'agentTokenId' | 'bidder'>>;
+  /** Whether Pokter has published this agent's free check on a request (`BriefStore.houseCheckPublished`). */
+  freeCheckRan(briefId: string, agent: string): boolean;
+  /** Whether free checks are on here and this agent runs them (`freeChecksOffered`), so requests posted on PokterBoard are left to them. */
+  freeChecksOffered(agent: string): boolean;
   /** Whether an address on BNB Chain is an ERC-20 token. Throws when the chain could not be read. */
   readToken(address: Address): Promise<TokenContractRead>;
   /** `askProposalQuote`: the agent's signed price for this request, checked and stored for the proposal route. */
@@ -132,8 +137,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 /**
  * The rules about the request itself that a house agent's answer to it
- * must meet, whatever form the answer takes: none of them reads the
- * chain. Null when every one holds; otherwise the first
+ * must meet, whether that answer is a proposal or a free check: none of
+ * them reads the chain. Null when every one holds; otherwise the first
  * that does not, which is final.
  *
  * - the request is open and taking proposals, on the agent's chain;
@@ -187,6 +192,9 @@ export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, de
  *
  * - the rules about the request itself (`houseRequestRules`);
  * - the agent has no proposal on it yet;
+ * - Pokter has not run the agent's free check on it (`free-checks.ts`),
+ *   and it is not a request the free checks are for while they are on:
+ *   the agent does not ask to be paid for what the poster gets free;
  * - and the agent can do the work (`houseSubjectFit`).
  *
  * Cheapest first: the chain is read only for a request every other rule
@@ -196,14 +204,21 @@ export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, de
 export async function houseProposalFit(
   brief: Brief,
   proposer: HouseProposer,
-  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken'> & { agentId: string },
+  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken' | 'freeCheckRan' | 'freeChecksOffered'> & { agentId: string },
 ): Promise<HouseFit> {
   const name = proposer.definition.name;
+  const slug = proposer.definition.slug;
   const ruled = houseRequestRules(brief, proposer, deps.now());
   if (ruled) return ruled;
   const mine = (bid: Pick<Bid, 'agentChainId' | 'agentTokenId' | 'bidder'>) =>
     (bid.agentChainId === proposer.chainId && bid.agentTokenId === deps.agentId) || bid.bidder.toLowerCase() === proposer.wallet.toLowerCase();
   if (deps.bidsFor(brief.id).some(mine)) return skip(`${name} already has a proposal on it.`);
+  if (deps.freeCheckRan(brief.id, slug)) {
+    return skip(`A free check by ${name} is already published on it, so ${name} does not also ask to be paid for the same check.`);
+  }
+  if (brief.proof === 'board' && deps.freeChecksOffered(slug)) {
+    return skip(`It was posted on PokterBoard from an Agent ID wallet, and Pokter runs the same check free on those when it can, so ${name} does not ask to be paid for it.`);
+  }
   return houseSubjectFit(brief, proposer, deps);
 }
 

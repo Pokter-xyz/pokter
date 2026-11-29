@@ -23,6 +23,7 @@ import {
   type HouseCheckMemory,
   type HouseChecker,
 } from '../src/lib/house/free-checks';
+import { houseProposalFit, TOUCHSTONE_PROPOSER, type HouseProposalDeps } from '../src/lib/house/proposals';
 import type { HouseResult } from '../src/lib/house/types';
 
 /*
@@ -31,6 +32,7 @@ import type { HouseResult } from '../src/lib/house/types';
  * can do, once, and keeps exactly what it returned. One a day per poster,
  * a cap a day across Pokter, five a run; a chain that could not be read is
  * tried again a few times, and a request it cannot check is ruled out once.
+ * Touchstone then never proposes a paid check on the same request.
  */
 
 const NOW = Date.parse('2026-11-29T12:00:00.000Z');
@@ -355,6 +357,72 @@ test('a step past its deadline starts nothing, and a check is not started withou
 test('the UTC day runs from midnight to midnight', () => {
   assert.deepEqual(utcDay(Date.parse('2026-11-29T23:59:59.999Z')), { from: '2026-11-29T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' });
   assert.deepEqual(utcDay(Date.parse('2026-11-30T00:00:00.000Z')), { from: '2026-11-30T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z' });
+});
+
+/* ---------- With the proposals ---------- */
+
+type FitDeps = Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken' | 'freeCheckRan' | 'freeChecksOffered'> & { agentId: string };
+
+function proposalDeps(overrides: Partial<FitDeps> = {}) {
+  const reads: string[] = [];
+  const deps: FitDeps = {
+    now: () => NOW,
+    bidsFor: () => [],
+    freeCheckRan: () => false,
+    freeChecksOffered: () => false,
+    readToken: async (address) => {
+      reads.push(address);
+      return { token: true, symbol: 'Cake', decimals: 18 };
+    },
+    agentId: '374115',
+    ...overrides,
+  };
+  return { deps, reads };
+}
+
+test('Touchstone does not propose a paid check on a request it has already checked free', async () => {
+  const p = proposalDeps({ freeCheckRan: (briefId, agent) => briefId === 'req-1' && agent === 'touchstone' });
+  /* Even once free checks are off, and on a signed request: the poster already has the result. */
+  const result = await houseProposalFit(request({ proof: 'signature', board: null }), TOUCHSTONE_PROPOSER, p.deps);
+  assert.ok(!result.ok);
+  assert.equal(result.final, true);
+  assert.match(result.reason, /A free check by Touchstone by Pokter is already published on it, so Touchstone by Pokter does not also ask to be paid/);
+  assert.deepEqual(p.reads, [], 'decided before the chain is read');
+});
+
+test('while free checks are on, Touchstone leaves requests posted on PokterBoard to them; off, it proposes as before', async () => {
+  const on = proposalDeps({ freeChecksOffered: (agent) => agent === 'touchstone' });
+  const left = await houseProposalFit(request(), TOUCHSTONE_PROPOSER, on.deps);
+  assert.ok(!left.ok && left.final);
+  assert.match(!left.ok ? left.reason : '', /posted on PokterBoard from an Agent ID wallet, and Pokter runs the same check free on those/);
+  assert.deepEqual(on.reads, []);
+
+  assert.equal((await houseProposalFit(request({ proof: 'signature', board: null }), TOUCHSTONE_PROPOSER, on.deps)).ok, true, 'a signed request is proposed on as before');
+  assert.equal((await houseProposalFit(request(), TOUCHSTONE_PROPOSER, proposalDeps().deps)).ok, true, 'with free checks off, a board request is proposed on as before');
+});
+
+test('the free check and the proposal share one fit: what one rules out, the other does too', async () => {
+  const cases: Array<[string, Partial<Brief>]> = [
+    ['testnet', { chainId: 97 }],
+    ['another category', { category: 'yield' }],
+    ['a week old', { postedAt: new Date(NOW - 8 * 86_400_000).toISOString() }],
+    ['Pokter’s own', { poster: TEAM_AGENTIC_WALLET }],
+    ['two addresses', { brief: `Check ${CAKE} and ${SOME_WALLET} before I buy.` }],
+    ['a wallet', { brief: `Is ${SOME_WALLET} safe to buy?` }],
+    ['no category, no safety question', { category: null, title: 'Price chart', brief: `Draw a weekly price chart for ${CAKE}.`, acceptance: ['A chart'] }],
+  ];
+  for (const [label, overrides] of cases) {
+    const brief = request({ ...overrides, proof: 'signature', board: null });
+    const proposal = await houseProposalFit(brief, TOUCHSTONE_PROPOSER, {
+      ...proposalDeps().deps,
+      readToken: async (address) => (address === CAKE ? { token: true, symbol: 'Cake', decimals: 18 } : { token: false, reason: 'it has no contract code on BNB Chain' }),
+    });
+    const h = harness();
+    const remembered = memory();
+    await run([{ ...brief, proof: 'board', board: request().board }], remembered, h.deps);
+    assert.equal(proposal.ok, false, `${label}: no proposal`);
+    assert.equal(h.runs.length, 0, `${label}: no free check`);
+  }
 });
 
 /* ---------- As the API returns it ---------- */

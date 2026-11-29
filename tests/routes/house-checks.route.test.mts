@@ -13,14 +13,16 @@ import type { HouseCheckDeps } from '../../src/lib/house/free-checks';
  * Free checks kept in the request store, so they survive between sweeps and
  * show on the request: exactly what Touchstone returned, one a day per
  * poster, a failed read tried again, a request it cannot check ruled out
- * once, and a published check never replaced. Run under the server
- * conditions because the store is `server-only`.
+ * once, and a published check never replaced. Then the proposals read
+ * the same rows. Run under the server conditions because
+ * the store is `server-only`.
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'pokter-house-checks-'));
 process.env.BRIEF_DB_PATH = join(dir, 'briefs.db');
 const { getBriefStore } = await import('../../src/lib/briefs/store');
 const { runHouseChecks, TOUCHSTONE_CHECKER } = await import('../../src/lib/house/free-checks');
+const { houseProposalFit, TOUCHSTONE_PROPOSER } = await import('../../src/lib/house/proposals');
 
 const NOW = Date.parse('2026-11-29T12:00:00.000Z');
 const USDT = getAddress('0x55d398326f99059fF775485246999027B3197955');
@@ -98,8 +100,8 @@ function deps(now: number, failing: Set<string>): HouseCheckDeps {
   };
 }
 
-test('free checks are kept in the request store', async () => {
-  post(ID.fits, `Check ${CAKE} before I buy: is it a honeypot?`, 30);
+test('free checks are kept in the request store, and the proposals read them', async () => {
+  const fits = post(ID.fits, `Check ${CAKE} before I buy: is it a honeypot?`, 30);
   post(ID.samePoster, `Is ${CAKE} safe to trade? What are its taxes? (second ask)`, 20);
   post(ID.wallet, `Check ${WALLET} before I buy: is it a honeypot?`, 15, { poster: OTHER });
   post(ID.slow, `Is ${CAKE} a honeypot? (slow node)`, 10, { poster: getAddress('0x00000000000000000000000000000000000000c1') });
@@ -148,4 +150,16 @@ test('free checks are kept in the request store', async () => {
   assert.equal(store.houseCheck(ID.slow, 'touchstone')?.attempts, 2);
   const tomorrow = await run(Date.parse('2026-11-30T00:05:00.000Z'));
   assert.deepEqual(tomorrow.tried.map((t) => [t.request, t.outcome]), [[ID.fits, 'checked']]);
+
+  /* Touchstone proposes no paid check where the store holds its free one. */
+  const proposal = await houseProposalFit(fits, TOUCHSTONE_PROPOSER, {
+    now: () => NOW,
+    agentId: '374115',
+    bidsFor: (briefId) => store.bidsFor(briefId),
+    freeCheckRan: (briefId, agent) => store.houseCheck(briefId, agent)?.outcome === 'checked',
+    freeChecksOffered: () => false,
+    readToken: async () => ({ token: true, symbol: 'Cake', decimals: 18 }),
+  });
+  assert.ok(!proposal.ok && proposal.final);
+  assert.match(!proposal.ok ? proposal.reason : '', /A free check by Touchstone by Pokter is already published on it/);
 });

@@ -43,10 +43,13 @@ export function CopyButton({
   label = 'Copy',
   className,
   children,
+  onCopied,
 }: {
   value: string;
   label?: string;
   className?: string;
+  /** Told once the value is on the clipboard, for a page that acts on the copy. */
+  onCopied?: () => void;
   /**
    * Visible text beside the icon. Without it the button stays the square
    * icon every table row and code block uses, where a word would be five
@@ -68,6 +71,7 @@ export function CopyButton({
           ok = false;
         }
         setState(ok ? 'copied' : 'failed');
+        if (ok) onCopied?.();
         window.setTimeout(() => setState('idle'), ok ? 1400 : 2400);
       }}
       className={cn(

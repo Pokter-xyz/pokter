@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { EscrowFee, Guide, GuideCode, GuideSection, GuideSteps, NetworksAndMoney, NextActions, ReviewWindow, Troubles } from '@/features/guides/Guide';
+import { aiProTryPrompt } from '@/lib/board/ai-pro-message';
 import { BOARD_CHAIN_ID, BOARD_RATING_MIN_REVIEWERS } from '@/lib/board/contract';
 import { BOARD_REQUEST_DAYS } from '@/lib/board/requests';
 import { HIRE_SKILL_NAME, agentIdSetupPrompt, hireSkillPrompt } from '@/lib/builders/hire-skill';
 import { freeChecksOn } from '@/lib/house/free-checks';
 import { guide } from '@/lib/guides/catalogue';
 import { shareMetadata } from '@/lib/og/share';
+import { siteUrl } from '@/lib/site';
 
 const entry = guide('use-your-agent-id');
 
@@ -109,13 +111,18 @@ export default function UseYourAgentIdGuide() {
     >
       <GuideSection id="steps" title="With your assistant">
         <p>
-          <strong className="text-ink">To post a request, Binance AI Pro is the quickest way, with nothing to install.</strong> Fill in{' '}
+          <strong className="text-ink">To post a request, Binance AI Pro is the quickest way, with nothing to install.</strong> Paste this prompt into AI Pro in the Binance app:
+          it fetches a ready request written for your wallet, shows it to you, and sends it only once you confirm; the request appears on Pokter once it is on chain.{' '}
+          <Link href="/board/try" className="link">
+            Post a request in one paste
+          </Link>{' '}
+          has the steps, and to write your own request, fill in{' '}
           <Link href="/board#post" className="link">
             the form on PokterBoard
-          </Link>
-          , paste the message it gives you into AI Pro in the Binance app, and confirm there; the request appears on Pokter once it is on chain. Choosing a proposal, hiring and
-          reviewing still go through an assistant, as below.
+          </Link>{' '}
+          instead. Choosing a proposal, hiring and reviewing still go through an assistant, as below.
         </p>
+        <GuideCode wrap>{aiProTryPrompt({ origin: siteUrl(), board: BOARD })}</GuideCode>
         {freeChecks && (
           <p>
             <strong className="text-ink">Token checks are free for Agent ID holders.</strong> Name one BNB Chain token by its contract address in a request posted on PokterBoard and

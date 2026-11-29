@@ -4,6 +4,7 @@ import { requestAmountLabel, requestTokenOf } from '@/lib/briefs/model';
 import { belowSignedPrice } from '@/lib/briefs/price-floor';
 import { aboveBudget } from '@/lib/briefs/proposal-price';
 import { formatQuotedPrice } from '@/lib/erc8183/pricing';
+import { isHouseAgent } from '@/lib/house/wallets';
 import { shortNetworkLabel } from '@/lib/network/presentation';
 import { formatAmount } from '@/lib/network/tokens';
 import { VERDICT_LABEL } from '@/lib/proof/engine';
@@ -95,6 +96,8 @@ export function ProposalList({
                   <span className="text-[12px] text-ink-3">
                     {row && row.category !== 'unclassified' ? `${row.categoryLabel} · ` : ''}
                     {shortNetworkLabel(bid.agentChainId)} #{bid.agentTokenId}
+                    {/* As on its catalogue card. The bidder is the owner the registry named when the proposal was placed, so a house wallet here is Pokter proposing its own agent. */}
+                    {isHouseAgent({ owner_address: bid.bidder }) ? <span className="whitespace-nowrap"> · Run by Pokter</span> : null}
                   </span>
                 </div>
                 {chosen && (

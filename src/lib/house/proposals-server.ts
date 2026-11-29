@@ -1,27 +1,16 @@
 import 'server-only';
 
-import { createPublicClient } from 'viem';
-import { bsc } from 'viem/chains';
-
 import { askProposalQuote } from '@/lib/briefs/proposal-quote';
 import { getBriefStore } from '@/lib/briefs/store';
-import { readTransport } from '@/lib/chain/rpc';
-import { publicReadUrls } from '@/lib/chain/transport';
 import { siteOrigin } from '@/lib/evidence/origin';
 
 import { houseAccount, HouseAgentNotConfigured } from './keys';
+import { readMainnetToken } from './mainnet-read';
 import { HOUSE_PROPOSERS, runHouseProposals, type HouseBidBody, type HouseProposalsReport } from './proposals';
 import { recordedRegistration } from './register';
-import { readTokenContract } from './token-contract';
 
 /** The proposal route's own handler (`POST /api/briefs/[id]/bids`). */
 export type PlaceBid = (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>;
-
-/* Mainnet, as the board and the agentic hire read it: public nodes first, NodeReal behind them when its key is set. */
-function makeClient() {
-  return createPublicClient({ chain: bsc, transport: readTransport(56, publicReadUrls(56, process.env.BSC_MAINNET_RPC_URL)) });
-}
-let mainnet: ReturnType<typeof makeClient> | null = null;
 
 /**
  * Place a proposal through the proposal route's own handler, in-process, as
@@ -84,7 +73,7 @@ export function sweepHouseProposals({ deadlineAt, placeBid }: { deadlineAt: numb
         }
       },
       bidsFor: (briefId) => store.bidsFor(briefId),
-      readToken: (address) => readTokenContract((mainnet ??= makeClient()), address),
+      readToken: readMainnetToken,
       askQuote: askProposalQuote,
       submit: (briefId, body) => submitThrough(placeBid, briefId, body),
     },

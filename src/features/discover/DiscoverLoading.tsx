@@ -8,8 +8,10 @@ import { LoadingRegion, Skeleton } from '@/ui/Feedback';
  * the price line. A skeleton that does not match what arrives is worse
  * than none — it promises one layout and delivers another, and the jump
  * reads as the page breaking.
+ *
+ * The page shows it to people, not to crawlers: see `DiscoverPage`.
  */
-export default function DiscoverLoading() {
+export function DiscoverLoading() {
   return (
     <LoadingRegion label="Loading agents">
       <div className="frame pb-24 pt-8 sm:pt-12">

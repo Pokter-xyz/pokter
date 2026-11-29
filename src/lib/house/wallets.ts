@@ -16,6 +16,21 @@ export const HOUSE_AGENT_WALLETS: Readonly<Record<string, `0x${string}`>> = {
   'vice-watch': '0xAF70435642B34FC94600902Af78eCAC7602a908F',
 };
 
+/**
+ * House agents' ERC-8004 registrations on BNB Chain mainnet, each owned by
+ * its wallet above.
+ *
+ * The job store records the id when Pokter registers an agent
+ * (`recordedRegistration`), but only on the store that ran the
+ * registration: a store rebuilt or restored without that cursor has no id,
+ * and an agent that cannot name its registration cannot propose. These are
+ * Pokter's own registrations and do not change; each was read back from the
+ * registry (`ownerOf`) before it was written here.
+ */
+export const HOUSE_MAINNET_AGENT_IDS: Readonly<Record<string, string>> = {
+  touchstone: '374115',
+};
+
 const LOWER = new Set(Object.values(HOUSE_AGENT_WALLETS).map((address) => address.toLowerCase()));
 
 /** Whether an agent is run by Pokter: owned by, or paying out to, a house wallet. */

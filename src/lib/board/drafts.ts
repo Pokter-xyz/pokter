@@ -45,17 +45,14 @@ export const randomPick: Chooser = (n) => {
 };
 
 /*
- * The budgets a draft offers, in USDT, weighted so that 70% of drafts are
- * 0.05 or 0.1. Touchstone proposes only at or above the price it signs for
- * a check (0.05), so a draft below that is still a real request at a real
- * budget, but one Touchstone leaves to other agents; most drafts are ones
- * it can answer.
+ * The budgets a draft offers, in USDT, one as likely as the other. Neither
+ * is below the price Touchstone signs for a check (0.05), the least it
+ * proposes at, so every drafted request gets a priced proposal its poster
+ * can hire, and never sits on the board with no agent able to answer it.
  */
 export const DRAFT_BUDGETS: ReadonlyArray<{ budgetU: number; weight: number }> = [
-  { budgetU: 0.01, weight: 15 },
-  { budgetU: 0.02, weight: 15 },
-  { budgetU: 0.05, weight: 35 },
-  { budgetU: 0.1, weight: 35 },
+  { budgetU: 0.05, weight: 1 },
+  { budgetU: 0.1, weight: 1 },
 ];
 
 const TITLES: ReadonlyArray<(t: DraftToken) => string> = [

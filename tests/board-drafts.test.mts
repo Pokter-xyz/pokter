@@ -18,6 +18,7 @@ import {
   type Chooser,
 } from '../src/lib/board/drafts';
 import { BOARD_REQUEST_DAYS } from '../src/lib/board/requests';
+import { touchstone } from '../src/lib/house/agents/touchstone';
 import { readTouchstoneBrief } from '../src/lib/house/agents/touchstone-math';
 import { boardDraftMessage, briefMessage, hireTaskFromRequest, parseBriefContent } from '../src/lib/briefs/model';
 import { enabledHireTokens } from '../src/lib/network/tokens';
@@ -106,18 +107,20 @@ test('every draft reads as a request the routes accept: a token-safety check in 
     const token = readTouchstoneBrief(task).token;
     assert.ok(token && DRAFT_TOKENS.some((t) => t.address.toLowerCase() === token.toLowerCase()));
   }
-  assert.deepEqual([...seen.keys()].sort(), [0.01, 0.02, 0.05, 0.1], 'every budget is offered');
+  assert.deepEqual([...seen.keys()].sort(), [0.05, 0.1], 'every budget is offered');
 });
 
-test('budgets are weighted so that seven drafts in ten are 0.05 or 0.1 USDT', () => {
-  const total = DRAFT_BUDGETS.reduce((sum, b) => sum + b.weight, 0);
-  const high = DRAFT_BUDGETS.filter((b) => b.budgetU >= 0.05).reduce((sum, b) => sum + b.weight, 0);
-  assert.equal(high / total, 0.7);
+test('no draft budget is below Touchstone’s price, so every drafted request can get its priced proposal', () => {
+  assert.ok(DRAFT_BUDGETS.every((b) => b.budgetU >= touchstone.priceU), `Touchstone signs at ${touchstone.priceU}`);
   const pick = seeded(42);
   const budgets = Array.from({ length: 10_000 }, () => composeDraftTerms({ address: USDT }, pick).budgetU);
-  const share = budgets.filter((b) => b >= 0.05).length / budgets.length;
-  assert.ok(share > 0.67 && share < 0.73, `share at 0.05 or 0.1: ${share}`);
-  assert.ok(budgets.every((b) => [0.01, 0.02, 0.05, 0.1].includes(b)));
+  assert.ok(budgets.every((b) => b >= touchstone.priceU));
+  const share = budgets.filter((b) => b === 0.1).length / budgets.length;
+  assert.ok(share > 0.47 && share < 0.53, `share at 0.1: ${share}`);
+  /* With free checks off, what a draft says about Touchstone is its proposal, never "open to other agents". */
+  for (const budgetU of new Set(budgets)) {
+    assert.equal(draftAnswerer({ budgetU, chainId: 56, paymentToken: USDT }, touchstone.priceU).touchstone, true);
+  }
 });
 
 test('the call posts exactly the draft’s hash, with an expiry past the draft’s own lifetime, and no value', () => {

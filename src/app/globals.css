@@ -1009,21 +1009,9 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   height: 100%;
 }
 
-/* The activity row's loop. */
-.ticker-run {
-  animation-name: ticker-run;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-@keyframes ticker-run {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-100%, 0, 0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .call-cell { animation: none; }
   .call-cell[data-answered] { opacity: 1; }
-  .ticker-run { animation: none; }
 }
 
 /* A check being run: lit in the signal colour as it is reached, then back. */

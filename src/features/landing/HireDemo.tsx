@@ -167,20 +167,70 @@ export function HireDemo({ caption }: { caption: FilmCaption | null }) {
       {/* ── the window ── */}
       <motion.figure className="mx-auto w-full max-w-[66rem] will-change-transform" style={still ? undefined : { scale, y: lift }}>
         <div className="overflow-hidden rounded-[14px] border border-rule-strong bg-raised shadow-[0_1px_0_rgb(0_0_0/0.04),0_24px_48px_-28px_rgb(0_0_0/0.28)]">
-          {/* The window's own bar: where it is, and which chapter of seven is on screen. */}
-          <div className="flex items-center gap-3 border-b border-rule bg-paper px-3.5 py-2.5">
-            <span aria-hidden className="flex gap-1.5">
+          {/*
+            The window's own bar, with the seven chapters along it. The step
+            you are on is also the control that moves you, so it belongs at
+            the head of the frame: under the film it read as a caption of
+            what had happened rather than a way through it.
+          */}
+          <div className="flex items-center gap-2.5 border-b border-rule bg-paper px-3.5 py-2">
+            <span aria-hidden className="hidden shrink-0 gap-1.5 sm:flex">
               <span className="size-[9px] rounded-full bg-rule-strong" />
               <span className="size-[9px] rounded-full bg-rule-strong" />
               <span className="size-[9px] rounded-full bg-rule-strong" />
             </span>
-            <span className="mx-auto inline-flex h-6 min-w-0 items-center gap-1.5 rounded-md border border-rule bg-raised px-2.5 text-[11.5px] text-ink-3">
-              <Icon.Lock size={11} aria-hidden />
-              <span className="truncate">pokter.xyz</span>
-            </span>
-            <span className="t-readout w-[52px] shrink-0 text-right text-[11px] text-ink-3">
-              {String(at + 1).padStart(2, '0')} / {String(FILM_CHAPTERS.length).padStart(2, '0')}
-            </span>
+            <div
+              role="tablist"
+              aria-label="Chapters"
+              onKeyDown={onKey}
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {FILM_CHAPTERS.map((c, i) => {
+                const on = i === at;
+                return (
+                  <button
+                    key={c.key}
+                    ref={(node) => {
+                      tabs.current[i] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`chapter-${c.key}`}
+                    aria-selected={on}
+                    aria-controls={`film-${c.key}`}
+                    tabIndex={on ? 0 : -1}
+                    onClick={() => seek(i)}
+                    className={cn(
+                      'relative shrink-0 overflow-hidden rounded-full px-3 py-[5px] text-[12.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                      on ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink',
+                    )}
+                  >
+                    {on && playing && !still && (
+                      <span aria-hidden className="absolute inset-y-0 left-0 bg-paper/15" style={{ width: `${through * 100}%`, transition: FILL }} />
+                    )}
+                    <span className="relative">{c.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {!still && (
+              <button
+                type="button"
+                onClick={toggle}
+                aria-pressed={playing}
+                className="grid size-[26px] shrink-0 place-items-center rounded-full border border-rule bg-paper text-ink-3 transition-colors duration-200 hover:border-rule-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                <span className="sr-only">{playing ? 'Pause the recording' : 'Play the recording'}</span>
+                {playing ? (
+                  <span aria-hidden className="flex gap-[2px]">
+                    <span className="block h-2 w-[2px] bg-current" />
+                    <span className="block h-2 w-[2px] bg-current" />
+                  </span>
+                ) : (
+                  <Icon.Play size={11} />
+                )}
+              </button>
+            )}
           </div>
           <div
             id={`film-${key}`}
@@ -252,63 +302,8 @@ export function HireDemo({ caption }: { caption: FilmCaption | null }) {
         </div>
       </motion.figure>
 
-      {/* ── the chapters ── */}
-      <div
-        role="tablist"
-        aria-label="Chapters"
-        onKeyDown={onKey}
-        className="mx-auto mt-6 flex w-full max-w-[66rem] items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:justify-center sm:overflow-visible [&::-webkit-scrollbar]:hidden"
-      >
-        {FILM_CHAPTERS.map((c, i) => {
-          const on = i === at;
-          return (
-            <button
-              key={c.key}
-              ref={(node) => {
-                tabs.current[i] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`chapter-${c.key}`}
-              aria-selected={on}
-              aria-controls={`film-${c.key}`}
-              tabIndex={on ? 0 : -1}
-              onClick={() => seek(i)}
-              className={cn(
-                'relative shrink-0 overflow-hidden rounded-full border px-4 py-[6px] text-[13px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                on ? 'border-ink bg-ink text-paper' : 'border-rule bg-paper text-ink-3 hover:border-rule-strong hover:text-ink',
-              )}
-            >
-              {on && playing && !still && (
-                <span aria-hidden className="absolute inset-y-0 left-0 bg-paper/15" style={{ width: `${through * 100}%`, transition: FILL }} />
-              )}
-              <span className="relative">{c.label}</span>
-            </button>
-          );
-        })}
-
-        {!still && (
-          <button
-            type="button"
-            onClick={toggle}
-            aria-pressed={playing}
-            className="relative ml-1 grid size-[34px] shrink-0 place-items-center rounded-full border border-rule bg-paper text-ink-3 transition-colors duration-200 hover:border-rule-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            <span className="sr-only">{playing ? 'Pause the recording' : 'Play the recording'}</span>
-            {playing ? (
-              <span aria-hidden className="flex gap-[2px]">
-                <span className="block h-2.5 w-[2px] bg-current" />
-                <span className="block h-2.5 w-[2px] bg-current" />
-              </span>
-            ) : (
-              <Icon.Play size={12} />
-            )}
-          </button>
-        )}
-      </div>
-
       {/* ── what the chapter on screen is ── */}
-      <div className="mx-auto mt-6 min-h-[3.25rem] w-full max-w-[40rem] text-center" aria-live="polite">
+      <div className="mx-auto mt-7 min-h-[3.25rem] w-full max-w-[40rem] text-center" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           <motion.p
             key={key}

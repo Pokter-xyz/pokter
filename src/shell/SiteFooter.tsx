@@ -74,25 +74,26 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
  * A ledger, not a second hero: five columns, closed by a line that states
  * the relationship to BNB Chain exactly as far as it goes and no further.
  *
- * The page closes on one block of brand colour, the index and the name,
- * which the paper above breaks up into square by square. The yellow is the
- * footer's alone: the ask above it stays on paper with the evidence. It does
- * not change with the theme, so neither does this.
+ * The page closes on the dark band, the index and the name, which the paper
+ * above breaks up into square by square. Dark rather than the signal colour:
+ * the signal marks what is live and what was measured, and it only reads as
+ * that while it stays scarce, so the largest block on the page is the one
+ * place it cannot be spent. Here it is left to the glow where the page ends.
  */
 export function SiteFooter() {
   return (
     <footer className="pb-16 md:pb-0">
-      {/* The page's paper breaking up into the yellow, square by square, rather than a rule drawn across it. */}
+      {/* The page's paper breaking up into the band, square by square, rather than a rule drawn across it. */}
       <PixelEdge />
       {/*
-        The yellow is paper too, ruled in the ink on the same 24px lattice as
-        the edge above it: faint at the top where the index is read, firmer
-        toward the name at the foot, with a soft light where the page ends.
-        It holds still; the edge is what moves.
+        The band is paper too, ruled in light on the same 24px lattice as the
+        edge above it: faint at the top where the index is read, firmer toward
+        the name at the foot, and the signal held back to one glow where the
+        page ends. It holds still; the edge is what moves.
       */}
-      <div className="relative overflow-hidden bg-[var(--signal)] text-[var(--signal-ink)]" style={{ ['--graph-line' as string]: 'rgb(22 23 26 / 0.075)' }}>
+      <div className="relative overflow-hidden bg-[var(--band)] text-[var(--band-ink)]" style={{ ['--graph-line' as string]: 'rgb(238 236 229 / 0.055)' }}>
         <div aria-hidden className="graph-paper pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent_8%,black_70%)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_85%_110%,rgb(255_253_245/0.28),transparent_60%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_85%_110%,rgb(240_185_11/0.10),transparent_60%)]" />
         <div className="frame relative">
           {/*
             The index at a size meant to be read from, under labels set small:
@@ -102,7 +103,7 @@ export function SiteFooter() {
           <div className="grid grid-cols-2 gap-x-6 gap-y-12 pt-20 sm:grid-cols-3 sm:pt-24 lg:grid-cols-5">
             {GROUPS.map((group) => (
               <div key={group.title} className="flex flex-col gap-5">
-                <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--signal-ink)]/60">{group.title}</h2>
+                <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--band-ink-2)]">{group.title}</h2>
                 <ul className="flex flex-col gap-3 text-[16px] leading-snug sm:text-[17px]">
                   {group.links.map((link) => (
                     <li key={link.href}>
@@ -127,7 +128,7 @@ export function SiteFooter() {
             large, where the page runs out.
           */}
           <div className="mt-20 grid gap-12 pb-14 lg:mt-28 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <div className="flex max-w-md flex-col gap-4 text-[13px] leading-relaxed text-[var(--signal-ink)]/72">
+            <div className="flex max-w-md flex-col gap-4 text-[13px] leading-relaxed text-[var(--band-ink-2)]">
               <p>
                 {/*
                   Not the hero's line. "These do" points at a catalogue, and
@@ -143,7 +144,7 @@ export function SiteFooter() {
               <p>An independent agent marketplace built on BNB Chain. Not operated or endorsed by BNB Chain.</p>
             </div>
             <div className="flex flex-col items-start gap-6 lg:items-end">
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--signal-ink)]/60">ERC-8004 · ERC-8183 · A2A · MCP</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--band-ink-2)]">ERC-8004 · ERC-8183 · A2A · MCP</p>
               <Link
                 href="/"
                 aria-label="Pokter home"

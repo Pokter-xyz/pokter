@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { withoutClaimedIds } from './claimed-ids';
+import { readHiresByMonth, type HireMonth } from '@/lib/census/history-query';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -106,6 +107,8 @@ export interface JobStore {
   /** One line per job the currency backfill read, written or not: its audit trail. */
   auditCurrencyBackfill(entry: { runId: string; chainId: number; jobId: string; token: string | null; outcome: string; detail: string | null; at: string }): void;
   all(): HiredJob[];
+  /** How many escrows were funded each month, and how many were delivered. */
+  hiresByMonth(): HireMonth[];
   byId(id: string): HiredJob | null;
   byAgent(chainId: number, tokenId: string): HiredJob[];
   /** Whether the index holds this escrow job, for any agent. */
@@ -556,6 +559,10 @@ class SqliteJobStore implements JobStore {
 
   withoutPaymentToken(after: string | null = null, limit = 100_000): HiredJob[] {
     return (this.db.prepare('SELECT * FROM jobs WHERE payment_token IS NULL AND id > ? ORDER BY id ASC LIMIT ?').all(after ?? '', limit) as unknown as JobRow[]).map(toJob);
+  }
+
+  hiresByMonth(): HireMonth[] {
+    return readHiresByMonth(this.db);
   }
 
   all(): HiredJob[] {

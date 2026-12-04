@@ -1,21 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 
 import { CountUp } from '@/features/landing/CountUp';
 import type { TickerItem } from '@/lib/landing/sheet';
 import { cn } from '@/lib/ui/cn';
 
 /**
- * What happened recently, as one row that moves.
+ * What happened recently, as one row.
  *
- * Carried over from the landing rebuild (feat/landing-rebuild). Calls that
- * went out and whether they came back, escrows funded, delivered, settled or
- * returned — misses included, because they are most of the record. Two
- * figures sit in the row as cells of their own. It moves only where moving
- * is welcome: a hover or focus holds it, the button stops it, and on a touch
- * screen or under reduced motion it is a row to swipe instead.
+ * Calls that went out and whether they came back, escrows funded, delivered,
+ * settled or returned — misses included, because they are most of the
+ * record. Two figures sit in the row as cells of their own.
+ *
+ * The row holds still. It is the first thing on the page that could move,
+ * and a page that starts moving reads as a pitch, which is the one thing
+ * this record is not. It scrolls sideways for whoever wants the rest.
  */
 
 const DOT = {
@@ -26,9 +26,6 @@ const DOT = {
   bad: 'bg-bad',
   none: 'bg-rule-strong',
 } as const;
-
-/** Seconds each entry is on screen; the row's speed is set by its length. */
-const PER_ITEM = 5.5;
 
 function when(at: string) {
   const mins = Math.round((Date.now() - Date.parse(at)) / 60000);
@@ -76,22 +73,6 @@ function Stat({ value, label }: { value: number; label: string }) {
 }
 
 export function LiveTicker({ items, registered, delivered }: { items: TickerItem[]; registered: number | null; delivered: number }) {
-  const [held, setHeld] = useState(false);
-  /* Touch screens and reduced motion get a row to swipe; everyone else a row that moves. */
-  const [push, setPush] = useState(true);
-  useEffect(() => {
-    const coarse = window.matchMedia?.('(pointer: coarse)');
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const read = () => setPush(Boolean(coarse?.matches) || Boolean(still?.matches));
-    read();
-    coarse?.addEventListener('change', read);
-    still?.addEventListener('change', read);
-    return () => {
-      coarse?.removeEventListener('change', read);
-      still?.removeEventListener('change', read);
-    };
-  }, []);
-
   if (items.length === 0) return null;
 
   const row: Array<{ kind: 'item'; item: TickerItem } | { kind: 'stat'; value: number; label: string }> = [];
@@ -101,57 +82,17 @@ export function LiveTicker({ items, registered, delivered }: { items: TickerItem
     if (i === 12) row.push({ kind: 'stat', value: delivered, label: 'paid jobs answered for outside buyers' });
   });
 
-  const seconds = row.length * PER_ITEM;
-  const moving = !push;
-
-  const list = (hidden = false) => (
-    <ul
-      aria-hidden={hidden || undefined}
-      aria-label={hidden ? undefined : 'Recent calls and escrow activity'}
-      className={cn('flex', moving && 'ticker-run')}
-      style={moving ? { animationDuration: `${seconds}s`, animationPlayState: held ? 'paused' : 'running' } : undefined}
-    >
-      {row.map((entry, i) =>
-        entry.kind === 'item' ? (
-          <Item key={hidden ? `c-${entry.item.key}` : entry.item.key} item={entry.item} />
-        ) : (
-          <Stat key={`${hidden ? 'c-' : ''}stat-${i}`} value={entry.value} label={entry.label} />
-        ),
-      )}
-    </ul>
-  );
-
   return (
     <section className="relative z-[1] border-y border-rule bg-raised/60" aria-label="Recent activity">
       <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-paper to-transparent sm:w-24" />
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-paper to-transparent sm:w-24" />
-      <div
-        onMouseEnter={() => setHeld(true)}
-        onMouseLeave={() => setHeld(false)}
-        onFocusCapture={() => setHeld(true)}
-        onBlurCapture={() => setHeld(false)}
-        className={cn(moving ? 'overflow-hidden' : 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')}
-      >
-        <div className="flex w-max">
-          {list()}
-          {/* A second copy so the loop has somewhere to go; hidden, so nothing is announced twice. */}
-          {moving && list(true)}
-        </div>
+      <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul aria-label="Recent calls and escrow activity" className="flex w-max">
+          {row.map((entry, i) =>
+            entry.kind === 'item' ? <Item key={entry.item.key} item={entry.item} /> : <Stat key={`stat-${i}`} value={entry.value} label={entry.label} />,
+          )}
+        </ul>
       </div>
-      {moving && (
-        <button
-          type="button"
-          onClick={() => setHeld((was) => !was)}
-          aria-pressed={held}
-          className="absolute right-3 top-1/2 z-20 grid size-7 -translate-y-1/2 place-items-center rounded-full border border-rule bg-paper text-ink-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          <span className="sr-only">{held ? 'Let the row move again' : 'Stop the row'}</span>
-          <span aria-hidden className="flex gap-[2px]">
-            <span className="block h-2.5 w-[2px] bg-current" />
-            <span className="block h-2.5 w-[2px] bg-current" />
-          </span>
-        </button>
-      )}
     </section>
   );
 }

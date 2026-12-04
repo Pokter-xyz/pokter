@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 import { catalogueChanged } from '@/lib/catalogue-version';
 import { readBriefQuote, writeBriefQuote } from '@/lib/history/brief-quote-query';
+import { readCoverageByMonth, type CoverageMonth } from '@/lib/census/history-query';
 import { readLastProbedAt, readProbeTotals } from '@/lib/history/stats-query';
 import type { CorrectableProbe, ProbeCorrection } from './corrections';
 
@@ -189,6 +190,8 @@ export interface ProbeStore {
    * size of the gap between registered and answering.
    */
   stats(chainId?: number): StoreStats;
+  /** How many agents were called each month, and how many of them answered. */
+  coverageByMonth(): CoverageMonth[];
   /** The most recent probes taken, newest first, across all agents. */
   recent(limit: number): ProbeRecord[];
 }
@@ -860,6 +863,10 @@ class SqliteProbeStore implements ProbeStore {
       .prepare('SELECT * FROM probes WHERE id NOT IN (SELECT probe_id FROM probe_corrections) ORDER BY probed_at DESC LIMIT ?')
       .all(limit) as unknown as ProbeRow[];
     return rows.map(rowToProbe);
+  }
+
+  coverageByMonth(): CoverageMonth[] {
+    return readCoverageByMonth(this.db);
   }
 
   stats(chainId?: number): StoreStats {

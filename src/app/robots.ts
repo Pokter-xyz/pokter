@@ -14,7 +14,13 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      /*
+       * The public API and the MCP server are the record an assistant reads,
+       * and `llms.txt` sends it to both, so they are crawlable even though
+       * the rest of /api is not. Rules match by prefix and the longest match
+       * decides, so these two outrank the '/api/' below.
+       */
+      allow: ['/', '/api/v1/', '/api/mcp'],
       /*
        * Rules match by prefix, so a bare '/builder' (an old address that now
        * redirects to /build) also shut out every /builders/0x… profile. The

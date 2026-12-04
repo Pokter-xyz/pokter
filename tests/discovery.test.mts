@@ -3,6 +3,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import type { MetadataRoute } from 'next';
+
+import * as robotsModule from '../src/app/robots';
 import { apiEndpoints } from '../src/lib/api/endpoints';
 import { GUIDES } from '../src/lib/guides/catalogue';
 
@@ -73,8 +76,25 @@ test('every endpoint the API index and the developer page describe has a route, 
   assert.match(developers, /GUIDES\.map\(/, 'and it points newcomers at the guides');
 });
 
-test('crawlers may read every page, and the API stays out of the crawl', () => {
-  const robots = source('app/robots.ts');
-  assert.match(robots, /allow: '\/'/);
-  assert.match(robots, /disallow: \['\/api\/'/, 'the API is for callers, not for indexing');
+/*
+ * Transpiled to CommonJS for the test runner, a default export arrives
+ * wrapped, sometimes twice. Take whichever layer is the function.
+ */
+const unwrapDefault = (value: unknown): (() => MetadataRoute.Robots) =>
+  typeof value === 'function' ? (value as () => MetadataRoute.Robots) : unwrapDefault((value as { default: unknown }).default);
+
+test('crawlers may read every page, and the part of the API llms.txt sends them to', () => {
+  const rules = unwrapDefault(robotsModule.default)().rules;
+  const rule = Array.isArray(rules) ? rules[0]! : rules;
+  const allow = [rule.allow ?? []].flat();
+  const disallow = [rule.disallow ?? []].flat();
+  assert.ok(allow.includes('/'), 'every page is crawlable');
+  assert.ok(disallow.includes('/api/'), 'the API is for callers, not for indexing');
+  /*
+   * Except the two llms.txt names as the machine-readable record. Telling an
+   * assistant to read a path and telling its crawler to stay out of it is a
+   * contradiction, and the blanket rule above is the one that caused it.
+   */
+  for (const path of ['/api/v1/', '/api/mcp']) assert.ok(allow.includes(path), `${path} is crawlable`);
+  for (const path of ['/activity', '/my-agents']) assert.ok(disallow.includes(path), `${path} says nothing without a wallet`);
 });

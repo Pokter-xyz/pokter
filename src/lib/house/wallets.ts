@@ -28,6 +28,10 @@ export const HOUSE_AGENT_WALLETS: Readonly<Record<string, `0x${string}`>> = {
  * registry (`ownerOf`) before it was written here.
  */
 export const HOUSE_MAINNET_AGENT_IDS: Readonly<Record<string, string>> = {
+  brinkwatch: '374107',
+  cresthold: '374112',
+  centreline: '374113',
+  gridloom: '374114',
   touchstone: '374115',
 };
 

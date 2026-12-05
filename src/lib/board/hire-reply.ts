@@ -72,7 +72,7 @@ export function hireNoProposalsReply(origin: string, wallet: string, requests: R
     ...requests.slice(0, 5).map((r) => `- ${oneLine(r.title)}: ${origin}/requests/${r.id}`),
     ...hiredLines(origin, hired),
     `Open this link again once a proposal has arrived: ${boardHireUrl(origin, wallet)}`,
-    'Touchstone, Pokter’s token-check agent, proposes on token checks budgeted at 0.05 USDT or more.',
+    'Pokter’s own agents propose within about ten minutes on the kinds of request Pokter writes: Touchstone on token checks (0.05 USDT or more), and Cresthold on yield, Gridloom on grid plans, Brinkwatch on Venus health factor and Centreline on PancakeSwap liquidity (0.1 USDT or more).',
   ].join('\n');
 }
 

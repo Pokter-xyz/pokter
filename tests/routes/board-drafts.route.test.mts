@@ -201,7 +201,7 @@ test('a fetch with a wallet gets a request prepared for it, the same one when it
   assert.equal(draft.postedAt, new Date(NOW).toISOString());
   assert.match(draft.text, new RegExp(`^Pokter posted brief\\nPosted by: ${ALICE.toLowerCase()}\\nAt: ${draft.postedAt}\\n`), 'the ordinary request text, naming the wallet');
   assert.equal(draft.briefHash, keccak256(stringToBytes(draft.text)));
-  assert.equal(draft.content.category, 'token-safety');
+  assert.ok(['token-safety', 'yield', 'grid-trading'].includes(draft.content.category ?? ''), 'one of the kinds written for any wallet');
 
   /* The exact call to the board, with no value. */
   assert.equal(call.to, BOARD);
@@ -280,4 +280,48 @@ test('a fetch again finds a post the sweep has not read yet, and publishes it th
   assert.equal(found.kind, 'posted');
   assert.deepEqual(asked, [{ poster: dave, postedAt: ready.draft.postedAt, content: ready.draft.content }], 'checked as the record step checks a post');
   assert.equal(store.boardDraft(ready.draft.id)?.status, 'posted');
+});
+
+test('a wallet can ask for a kind, gets a request about its own loan when it has one, and never about one it lacks', async () => {
+  const CAROL: Address = getAddress('0x31729550b2a8f1e0b1c0a1f2e3d4c5b6a7980123');
+  const DAVE: Address = getAddress('0x40371407c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6');
+  const none = async () => false;
+
+  const yieldOne = await boardTryFor(CAROL, BOARD, false, { ...holder, store, now: NOW, kind: 'yield', hasPosition: none });
+  assert.ok(yieldOne.kind === 'ready');
+  assert.equal(yieldOne.draft.content.category, 'yield');
+  assert.deepEqual(yieldOne.eligible, ['token-safety', 'yield', 'grid-trading'], 'no position, so only the kinds open to anyone');
+
+  const asked = await boardTryFor(CAROL, BOARD, false, { ...holder, store, now: NOW + 60_000, kind: 'grid-trading', hasPosition: none });
+  assert.ok(asked.kind === 'ready' && !asked.reused, 'asking for another kind prepares a new request');
+  assert.equal(asked.draft.content.category, 'grid-trading');
+
+  const refusedKind = await boardTryFor(CAROL, BOARD, true, { ...holder, store, now: NOW + 2 * 60_000, kind: 'health-factor', hasPosition: none });
+  assert.ok(refusedKind.kind === 'ready');
+  assert.notEqual(refusedKind.draft.content.category, 'health-factor', 'no Venus loan, so no request about one');
+
+  const failing = async () => {
+    throw new Error('rpc down');
+  };
+  const unread = await boardTryFor(DAVE, BOARD, false, { ...holder, store, now: NOW, hasPosition: failing });
+  assert.ok(unread.kind === 'ready' && !['health-factor', 'rebalancing'].includes(unread.draft.content.category ?? ''), 'a failed read counts as no position');
+
+  const loan = await boardTryFor(DAVE, BOARD, true, { ...holder, store, now: NOW + 60_000, hasPosition: async (kind) => kind === 'venus' });
+  assert.ok(loan.kind === 'ready');
+  assert.equal(loan.draft.content.category, 'health-factor', 'a holder with a Venus loan is asked about it');
+  assert.ok(loan.draft.content.brief.includes(DAVE), 'about the poster’s own wallet');
+  assert.ok(loan.eligible?.includes('health-factor') && !loan.eligible.includes('rebalancing'));
+
+  const off = await boardTryFor(DAVE, BOARD, true, { ...holder, store, now: NOW + 2 * 60_000, categories: ['token-safety'], hasPosition: async () => true });
+  assert.ok(off.kind === 'ready');
+  assert.equal(off.draft.content.category, 'token-safety', 'a kind switched off is never written, position or not');
+});
+
+test('page drafts rotate through the kinds open to anyone, and token checks do not repeat a token handed out lately', () => {
+  const drafts = createBoardDrafts(6, { store, now: NOW + 3_600_000, categories: ['token-safety', 'yield', 'grid-trading', 'health-factor'] })!;
+  const kinds = drafts.map((d) => d.content.category);
+  assert.ok(!kinds.includes('health-factor'), 'a draft names no poster, so it is never about a poster’s position');
+  for (const kind of ['token-safety', 'yield', 'grid-trading']) assert.ok(kinds.includes(kind), `${kind} is written`);
+  const tokens = drafts.filter((d) => d.content.category === 'token-safety').map((d) => d.content.brief.match(/0x[0-9a-fA-F]{40}/)?.[0]);
+  assert.equal(new Set(tokens).size, tokens.length, 'no token given twice');
 });

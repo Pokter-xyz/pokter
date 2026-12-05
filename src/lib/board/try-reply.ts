@@ -1,6 +1,6 @@
 import { requestAmountLabel } from '@/lib/briefs/model';
 import { boardHireUrl, boardTryUrl } from './ai-pro-message';
-import type { BoardDraft } from './drafts';
+import { DRAFT_ANSWERERS, type BoardDraft, type DraftCategory } from './drafts';
 
 /**
  * What `/board/try.txt` answers, in plain text written for an AI assistant
@@ -13,17 +13,33 @@ import type { BoardDraft } from './drafts';
  * preview cannot name PokterBoard's function from the call data alone.
  */
 
+/**
+ * The other kinds of request this wallet can be given, each as a link that
+ * prepares one, for the holder who would rather ask something else. Nothing
+ * is posted by opening one; it replaces the request offered.
+ */
+export function otherKindsLines(origin: string, wallet: string, kinds: readonly DraftCategory[]): string[] {
+  if (kinds.length === 0) return [];
+  return [
+    'If the holder would rather post a different kind of request, open one of these instead (it replaces this one; nothing is posted until they confirm):',
+    ...kinds.map((kind) => `- ${DRAFT_ANSWERERS[kind].kind}, answered by ${DRAFT_ANSWERERS[kind].name}: ${boardTryUrl(origin, wallet)}&new=1&kind=${kind}`),
+  ];
+}
+
 /** A request ready to post from this wallet. */
 export function tryReadyReply({
   origin,
   draft,
   call,
   answerer,
+  otherKinds = [],
 }: {
   origin: string;
   draft: Pick<BoardDraft, 'poster' | 'content' | 'requestId'>;
   call: { to: string; data: string };
   answerer: { sentence: string };
+  /** Kinds this wallet can be given other than this request's. */
+  otherKinds?: readonly DraftCategory[];
 }): string {
   const { content } = draft;
   const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -39,16 +55,28 @@ export function tryReadyReply({
     'It calls postRequest(briefHash, expiry) on PokterBoard. It sends no tokens and approves nothing; the network fee is a fraction of a cent in BNB.',
     `Once it is sent, the request appears at ${origin}/requests/${draft.requestId} and on ${origin}/board within about 10 minutes. ${answerer.sentence}`,
     `To see the proposals and hire one from this wallet later, open ${boardHireUrl(origin, draft.poster ?? '')}`,
+    ...otherKindsLines(origin, draft.poster ?? '', otherKinds),
   ].join('\n');
 }
 
 /** The wallet already posted the request it was given. */
-export function tryPostedReply({ origin, draft }: { origin: string; draft: Pick<BoardDraft, 'poster' | 'content' | 'requestId'> }): string {
+export function tryPostedReply({
+  origin,
+  draft,
+  otherKinds = [],
+}: {
+  origin: string;
+  draft: Pick<BoardDraft, 'poster' | 'content' | 'requestId'>;
+  otherKinds?: readonly DraftCategory[];
+}): string {
   return [
     `${draft.poster} already posted its PokterBoard request: ${draft.content.title}`,
     `It is at ${origin}/requests/${draft.requestId}, listed there within about 10 minutes of the post.`,
     `To see its proposals and hire one, open ${boardHireUrl(origin, draft.poster ?? '')}`,
     `For another request, open ${boardTryUrl(origin, draft.poster ?? '')}&new=1`,
+    ...(otherKinds.length > 0
+      ? ['Or ask for a particular kind:', ...otherKinds.map((kind) => `- ${DRAFT_ANSWERERS[kind].kind}: ${boardTryUrl(origin, draft.poster ?? '')}&new=1&kind=${kind}`)]
+      : []),
   ].join('\n');
 }
 

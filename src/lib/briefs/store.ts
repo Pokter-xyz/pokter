@@ -605,6 +605,12 @@ class BriefStore {
     return (rows as Record<string, unknown>[]).map(BriefStore.toBoardDraft);
   }
 
+  /** Every draft and prepared request since a time, newest first: what kinds and tokens were handed out lately. */
+  recentBoardDrafts(since: string, limit = 1000): BoardDraft[] {
+    const rows = this.db.prepare('SELECT * FROM board_drafts WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?').all(since, limit);
+    return (rows as Record<string, unknown>[]).map(BriefStore.toBoardDraft);
+  }
+
   /** The newest request prepared for this wallet since a time, posted or not. */
   latestBoardDraftFor(poster: string, since: string): BoardDraft | null {
     const row = this.db.prepare('SELECT * FROM board_drafts WHERE poster = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1').get(poster.toLowerCase(), since);

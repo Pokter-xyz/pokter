@@ -2,8 +2,9 @@ import { getAddress, isAddress } from 'viem';
 
 import { freeChecksOn } from '@/lib/house/free-checks';
 import { logAndPublic } from '@/lib/api/public-error';
-import { boardTryFor, TOUCHSTONE_PRICE_U, type TryOutcome } from '@/lib/board/drafts-server';
-import { draftAnswerer } from '@/lib/board/drafts';
+import { boardTryFor, type TryOutcome } from '@/lib/board/drafts-server';
+import { categoryAnswerer, enabledDraftCategories, isDraftCategory, OPEN_DRAFT_CATEGORIES } from '@/lib/board/drafts';
+import { hasMainnetPosition } from '@/lib/house/position-read';
 import { boardContract } from '@/lib/board/server';
 import { tryLimitedReply, tryNoAgentIdReply, tryPostedReply, tryReadyReply, tryRefusedReply, tryUsageReply } from '@/lib/board/try-reply';
 import { siteUrl } from '@/lib/site';
@@ -51,6 +52,9 @@ export async function GET(request: Request): Promise<Response> {
   if (!given || !isAddress(given, { strict: false })) return reply(tryUsageReply(origin, given), 'usage');
   const wallet = getAddress(given);
   const fresh = ['1', 'true', 'yes'].includes((url.searchParams.get('new') ?? '').toLowerCase());
+  const askedKind = url.searchParams.get('kind')?.trim().toLowerCase() ?? null;
+  const kind = isDraftCategory(askedKind) ? askedKind : null;
+  const categories = enabledDraftCategories(process.env.BOARD_DRAFT_CATEGORIES);
 
   const perWallet = consumeRateLimit(`board-try-wallet:${wallet.toLowerCase()}`, { limit: 10, windowMs: 60_000 });
   if (!perWallet.allowed) return reply('Too many requests for this wallet. Try again in a minute. Nothing was posted.', 'limited', 429, { 'retry-after': String(perWallet.retryAfterSeconds) });
@@ -62,19 +66,35 @@ export async function GET(request: Request): Promise<Response> {
   try {
     outcome = await boardTryFor(wallet, board.address, fresh, {
       allowFresh: () => consumeRateLimit(`board-try-fresh:${wallet.toLowerCase()}`, { limit: 5, windowMs: 3_600_000 }).allowed,
+      categories,
+      kind,
+      hasPosition: hasMainnetPosition,
     });
   } catch (error) {
     return reply(`Pokter could not prepare a request just now: ${logAndPublic('board/try', error)} Try again in a minute. Nothing was posted.`, 'error', 502);
   }
 
+  /*
+   * The kinds this wallet could be given instead, offered as links: those
+   * found when its request was written, or for a request prepared earlier,
+   * the kinds open to anyone (its position is not read again just to list them).
+   */
+  const others = (current: string | null | undefined, eligible?: readonly string[]) =>
+    categories.filter((c) => c !== current && (eligible ? eligible.includes(c) : OPEN_DRAFT_CATEGORIES.includes(c)));
   switch (outcome.kind) {
     case 'ready':
       return reply(
-        tryReadyReply({ origin, draft: outcome.draft, call: outcome.call, answerer: draftAnswerer(outcome.draft.content, TOUCHSTONE_PRICE_U, freeChecksOn(process.env.HOUSE_FREE_CHECKS)) }),
+        tryReadyReply({
+          origin,
+          draft: outcome.draft,
+          call: outcome.call,
+          answerer: categoryAnswerer(outcome.draft.content, freeChecksOn(process.env.HOUSE_FREE_CHECKS)),
+          otherKinds: others(outcome.draft.content.category, outcome.eligible),
+        }),
         outcome.reused ? 'ready-again' : 'ready',
       );
     case 'posted':
-      return reply(tryPostedReply({ origin, draft: outcome.draft }), 'posted');
+      return reply(tryPostedReply({ origin, draft: outcome.draft, otherKinds: others(outcome.draft.content.category) }), 'posted');
     case 'no-agent-id':
       return reply(tryNoAgentIdReply(origin, wallet), 'no-agent-id');
     case 'refused':

@@ -10,8 +10,16 @@ import type { HireTokenSet } from '@/lib/network/tokens';
 import type { BoardEvent } from './activity';
 import {
   boardDraftCall,
+  chooseDraftCategory,
   composeBoardDraft,
-  composeDraftTerms,
+  composeCategoryTerms,
+  DRAFT_CATEGORIES,
+  draftTokenOf,
+  enabledDraftCategories,
+  OPEN_DRAFT_CATEGORIES,
+  POSITION_DRAFT_CATEGORIES,
+  type DraftCategory,
+  type PositionKind,
   draftLive,
   draftPaymentToken,
   DRAFT_LIFETIME_MS,
@@ -51,7 +59,17 @@ export const TOUCHSTONE_PRICE_U = touchstone.priceU;
 export const WALLET_REUSE_MS = RECORD_WINDOW_MS;
 
 export type DraftStore = RecordStore &
-  Pick<ReturnType<typeof getBriefStore>, 'addBoardDraft' | 'boardDraft' | 'openBoardDraftsByHash' | 'latestBoardDraftFor' | 'markBoardDraftPosted'>;
+  Pick<ReturnType<typeof getBriefStore>, 'addBoardDraft' | 'boardDraft' | 'openBoardDraftsByHash' | 'latestBoardDraftFor' | 'markBoardDraftPosted'> &
+  Partial<Pick<ReturnType<typeof getBriefStore>, 'recentBoardDrafts'>>;
+
+/** What was handed out over the draft lifetime: each kind written, and the token checks' tokens, so neither repeats sooner than it must. */
+function lately(store: DraftStore, now: number): { categories: Array<string | null | undefined>; tokens: Set<string> } {
+  const recent = store.recentBoardDrafts?.(iso(now - DRAFT_LIFETIME_MS)) ?? [];
+  return {
+    categories: recent.map((d) => d.content.category),
+    tokens: new Set(recent.map((d) => draftTokenOf(d.content)).filter((t): t is string => !!t)),
+  };
+}
 
 const iso = (at: number) => new Date(at).toISOString();
 const prunedBefore = (now: number) => iso(now - DRAFT_LIFETIME_MS - DRAFT_PRUNE_GRACE_MS);
@@ -64,18 +82,28 @@ const isConflict = (error: unknown) => error instanceof Error && /UNIQUE constra
  * reference and so its own hash. Null when no draft can be priced: USDT is
  * not offered for hiring on BNB Chain here.
  */
-export function createBoardDrafts(count: number, deps: { store?: DraftStore; now?: number; pick?: Chooser; enabled?: HireTokenSet } = {}): BoardDraft[] | null {
+export function createBoardDrafts(
+  count: number,
+  deps: { store?: DraftStore; now?: number; pick?: Chooser; enabled?: HireTokenSet; categories?: readonly DraftCategory[] } = {},
+): BoardDraft[] | null {
   const store = deps.store ?? getBriefStore();
   const now = deps.now ?? Date.now();
+  const pick = deps.pick ?? randomPick;
+  const open = (deps.categories ?? enabledDraftCategories(process.env.BOARD_DRAFT_CATEGORIES)).filter((c) => OPEN_DRAFT_CATEGORIES.includes(c));
+  const seen = lately(store, now);
   const drafts: BoardDraft[] = [];
   for (let i = 0; i < count; i += 1) {
+    const category = chooseDraftCategory({ eligible: open.length > 0 ? open : ['token-safety'], recent: seen.categories, pick }) ?? 'token-safety';
     for (let attempt = 0; ; attempt += 1) {
-      const composed = composeBoardDraft({ now, pick: deps.pick ?? randomPick, enabled: deps.enabled });
+      const composed = composeBoardDraft({ now, pick, enabled: deps.enabled, category, avoidTokens: seen.tokens });
       if (!composed) return null;
       const draft: BoardDraft = { ...composed, id: crypto.randomUUID(), status: 'open', requestId: briefIdFor(composed.text) };
       try {
         store.addBoardDraft(draft, prunedBefore(now));
         drafts.push(draft);
+        seen.categories.push(category);
+        const handed = draftTokenOf(draft.content);
+        if (handed) seen.tokens.add(handed);
         break;
       } catch (error) {
         if (!isConflict(error) || attempt >= 4) throw error;
@@ -211,8 +239,12 @@ export async function publishBoardDraftPosts(
 }
 
 export type TryOutcome =
-  /** A request ready to post from this wallet: the same one as last time when `reused`. */
-  | { kind: 'ready'; draft: BoardDraft; call: ReturnType<typeof boardDraftCall>; reused: boolean }
+  /**
+   * A request ready to post from this wallet: the same one as last time when
+   * `reused`. `eligible` is every kind that could be written for it, read
+   * when this one was; absent for a reused request, which read nothing.
+   */
+  | { kind: 'ready'; draft: BoardDraft; call: ReturnType<typeof boardDraftCall>; reused: boolean; eligible?: DraftCategory[] }
   /** The wallet already posted the one it was given. */
   | { kind: 'posted'; draft: BoardDraft }
   /** The wallet holds no Agent ID, so the board would refuse its post. */
@@ -227,6 +259,12 @@ export interface TryDeps {
   now?: number;
   pick?: Chooser;
   enabled?: HireTokenSet;
+  /** The kinds this deployment writes (`enabledDraftCategories`). */
+  categories?: readonly DraftCategory[];
+  /** The kind the holder asked for (`&kind=`), written when it can be for them. */
+  kind?: DraftCategory | null;
+  /** Whether the wallet holds a Venus loan or PancakeSwap v3 liquidity: only then is a request about it written. A read that fails counts as no. */
+  hasPosition?: (kind: PositionKind, wallet: Address) => Promise<boolean>;
   /** Asked only before a fresh request is prepared: false when this wallet has had too many lately. */
   allowFresh?: () => boolean;
   holds?: (wallet: Address) => Promise<boolean>;
@@ -251,12 +289,15 @@ export interface TryDeps {
  * whether it was posted meanwhile, and if it was, it is published now and
  * said to be posted. `fresh` asks for a new one regardless.
  */
-export async function boardTryFor(wallet: Address, board: Address, fresh: boolean, deps: TryDeps = {}): Promise<TryOutcome> {
+export async function boardTryFor(wallet: Address, board: Address, askedFresh: boolean, deps: TryDeps = {}): Promise<TryOutcome> {
+  let fresh = askedFresh;
   const store = deps.store ?? getBriefStore();
   const now = deps.now ?? Date.now();
   const poster = getAddress(wallet);
 
   const latest = store.latestBoardDraftFor(poster, iso(now - DRAFT_LIFETIME_MS));
+  /* Asking for a kind other than the one prepared is asking for a new request. */
+  if (latest && deps.kind && latest.content.category !== deps.kind && latest.status !== 'posted') fresh = true;
   if (latest && !fresh) {
     if (latest.status === 'posted') return { kind: 'posted', draft: latest };
     if (latest.postedAt && now - Date.parse(latest.createdAt) < WALLET_REUSE_MS) {
@@ -277,8 +318,14 @@ export async function boardTryFor(wallet: Address, board: Address, fresh: boolea
   if (deps.allowFresh && !deps.allowFresh()) return { kind: 'limited' };
   const token = draftPaymentToken(deps.enabled);
   if (!token) return { kind: 'refused', reason: 'USDT is not offered for hiring on BNB Chain here, so Pokter has no request to give.' };
+  const pick = deps.pick ?? randomPick;
+  const eligible = await eligibleCategories(poster, deps);
+  const seen = lately(store, now);
+  const category = chooseDraftCategory({ asked: deps.kind, eligible, recent: seen.categories, pick }) ?? 'token-safety';
+  const terms = composeCategoryTerms(category, token, { pick, wallet: poster, avoidTokens: seen.tokens });
+  if (!terms) return { kind: 'refused', reason: 'Pokter could not write that kind of request for this wallet.' };
   let held: boolean | null = null;
-  const prepared = await prepareBoardRequest({ poster, content: composeDraftTerms(token, deps.pick ?? randomPick) }, board, {
+  const prepared = await prepareBoardRequest({ poster, content: terms }, board, {
     holds: async (address) => (held = await (deps.holds ?? holdsAgentId)(address)),
     simulate: deps.simulate,
     targetProblem: async () => null,
@@ -302,5 +349,26 @@ export async function boardTryFor(wallet: Address, board: Address, fresh: boolea
     requestId: prepared.id,
   };
   store.addBoardDraft(draft, prunedBefore(now));
-  return { kind: 'ready', draft, call: boardDraftCall(draft, board), reused: false };
+  return { kind: 'ready', draft, call: boardDraftCall(draft, board), reused: false, eligible };
+}
+
+/**
+ * The kinds that can be written for this wallet: every enabled kind open to
+ * anyone, and a position kind only when the wallet holds that position. A
+ * position is read only when its kind is enabled, and a failed read counts
+ * as none: a request about a loan Pokter could not see is not written.
+ */
+export async function eligibleCategories(wallet: Address, deps: Pick<TryDeps, 'categories' | 'hasPosition'>): Promise<DraftCategory[]> {
+  const enabled = deps.categories ?? enabledDraftCategories(process.env.BOARD_DRAFT_CATEGORIES);
+  const open = DRAFT_CATEGORIES.filter((c) => enabled.includes(c) && OPEN_DRAFT_CATEGORIES.includes(c));
+  const owned: DraftCategory[] = [];
+  if (deps.hasPosition) {
+    const kinds = (Object.entries(POSITION_DRAFT_CATEGORIES) as Array<[DraftCategory, PositionKind]>).filter(([c]) => enabled.includes(c));
+    const held = await Promise.all(kinds.map(([, kind]) => deps.hasPosition!(kind, wallet).catch(() => false)));
+    kinds.forEach(([category], i) => {
+      if (held[i]) owned.push(category);
+    });
+  }
+  const all = [...open, ...owned];
+  return all.length > 0 ? all : ['token-safety'];
 }

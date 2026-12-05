@@ -7,6 +7,7 @@ import { siteOrigin } from '@/lib/evidence/origin';
 import { freeChecksOffered } from './free-checks';
 import { houseAccount, HouseAgentNotConfigured } from './keys';
 import { readMainnetToken } from './mainnet-read';
+import { hasMainnetPosition } from './position-read';
 import { HOUSE_PROPOSERS, runHouseProposals, type HouseBidBody, type HouseProposalsReport } from './proposals';
 import { recordedRegistration } from './register';
 
@@ -78,6 +79,7 @@ export function sweepHouseProposals({ deadlineAt, placeBid }: { deadlineAt: numb
       freeCheckRan: (briefId, agent) => store.houseCheck(briefId, agent)?.outcome === 'checked',
       freeChecksOffered: (agent) => freeChecksOffered(agent, process.env.HOUSE_FREE_CHECKS),
       readToken: readMainnetToken,
+      hasPosition: hasMainnetPosition,
       askQuote: askProposalQuote,
       submit: (briefId, body) => submitThrough(placeBid, briefId, body),
     },

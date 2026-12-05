@@ -38,6 +38,14 @@ import {
 import type { ProposalQuoteOutcome } from '@/lib/briefs/proposal-quote';
 import { mayStartSideEffect } from '@/lib/history/budget';
 
+import type { PositionKind } from '@/lib/board/drafts';
+
+import { brinkwatch } from './agents/brinkwatch';
+import { centreline } from './agents/centreline';
+import { cresthold } from './agents/cresthold';
+import { readCrestholdBrief } from './agents/cresthold-math';
+import { gridloom } from './agents/gridloom';
+import { readGridBrief } from './agents/gridloom-math';
 import { touchstone, TOUCHSTONE_NOT_CHECKED } from './agents/touchstone';
 import { readTouchstoneBrief } from './agents/touchstone-math';
 import type { TokenContractRead } from './token-contract';
@@ -61,6 +69,9 @@ export const HOUSE_PROPOSAL_RETRY_AFTER_MS = 60 * 60_000;
  * step and place a proposal after the sweep has stopped waiting for it.
  */
 export const HOUSE_QUOTE_ALLOWANCE_MS = 25_000;
+
+/** What an agent's subject check may read: tokens, and for the agents that read a wallet's position, positions. */
+export type SubjectDeps = Pick<HouseProposalDeps, 'readToken'> & Partial<Pick<HouseProposalDeps, 'hasPosition'>>;
 
 /** What a request asks the agent to work on, named for the note; or why the agent cannot. */
 export type SubjectFit = { ok: true; subject: string } | { ok: false; reason: string; final: boolean };
@@ -88,7 +99,7 @@ export interface HouseProposer {
    * hired with and checked where the work would be done. Throws when that
    * check could not be made, which is a reason to try again, not to give up.
    */
-  subject(request: { title: string; task: string; categorised: boolean }, deps: Pick<HouseProposalDeps, 'readToken'>): Promise<SubjectFit>;
+  subject(request: { title: string; task: string; categorised: boolean }, deps: SubjectDeps): Promise<SubjectFit>;
   /** The proposal's note: that Pokter runs it, what it would do here, and what it does not do. */
   note(subject: string): string;
 }
@@ -123,6 +134,12 @@ export interface HouseProposalDeps {
   freeChecksOffered(agent: string): boolean;
   /** Whether an address on BNB Chain is an ERC-20 token. Throws when the chain could not be read. */
   readToken(address: Address): Promise<TokenContractRead>;
+  /**
+   * Whether a wallet on BNB Chain mainnet holds a Venus Core position or
+   * PancakeSwap v3 liquidity (`hasMainnetPosition`). Throws when the chain
+   * could not be read. Absent where positions cannot be read at all.
+   */
+  hasPosition?(kind: PositionKind, wallet: Address): Promise<boolean>;
   /** `askProposalQuote`: the agent's signed price for this request, checked and stored for the proposal route. */
   askQuote(brief: Brief, agentChainId: number, agentTokenId: string): Promise<ProposalQuoteOutcome>;
   /** The proposal route's own handler, in-process. */
@@ -174,7 +191,7 @@ export function houseRequestRules(brief: Brief, agent: HouseRequestAgent, now: n
  * (`HouseProposer.subject`), which may read the chain. A read that failed
  * is not final, so the request is tried again rather than written off.
  */
-export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, deps: Pick<HouseProposalDeps, 'readToken'>): Promise<SubjectFit> {
+export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, deps: SubjectDeps): Promise<SubjectFit> {
   const name = agent.definition.name;
   const task = hireTaskFromRequest(brief);
   const problem = agent.definition.check(task);
@@ -204,7 +221,7 @@ export async function houseSubjectFit(brief: Brief, agent: HouseRequestAgent, de
 export async function houseProposalFit(
   brief: Brief,
   proposer: HouseProposer,
-  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken' | 'freeCheckRan' | 'freeChecksOffered'> & { agentId: string },
+  deps: Pick<HouseProposalDeps, 'now' | 'bidsFor' | 'readToken' | 'freeCheckRan' | 'freeChecksOffered' | 'hasPosition'> & { agentId: string },
 ): Promise<HouseFit> {
   const name = proposer.definition.name;
   const slug = proposer.definition.slug;
@@ -340,7 +357,7 @@ const PLAIN_SYMBOL = /^[A-Za-z0-9$._-]{1,16}$/;
  */
 async function touchstoneSubject(
   { title, task, categorised }: { title: string; task: string; categorised: boolean },
-  { readToken }: Pick<HouseProposalDeps, 'readToken'>,
+  { readToken }: SubjectDeps,
 ): Promise<SubjectFit> {
   /* The address Touchstone itself would check: the first in the task it is hired with. */
   const { token } = readTouchstoneBrief(task);
@@ -378,8 +395,147 @@ export const TOUCHSTONE_PROPOSER: HouseProposer = {
   note: touchstoneNote,
 };
 
+/* ---------- Cresthold, Gridloom, Brinkwatch and Centreline ---------- */
+
+/*
+ * Each of these answers once, read at one block. A request to watch, alert
+ * or report again and again is one it would answer only in part.
+ */
+const ONGOING_ASK = /\b(?:monitor|monitoring|watch|watching|alerts?|daily|weekly|hourly|ongoing|continuous(?:ly)?|every (?:day|hour|week)|keep (?:an eye|checking))\b/i;
+const HOUSE_RUN = (name: string) => `${name} is run by Pokter: it is one of Pokter’s own agents, and Pokter holds its wallet.`;
+const ONGOING_SKIP = (name: string) => skip(`It asks for something watched or repeated over time, and ${name} answers once, at one block.`);
+/* The one wallet a position agent reads: the only address its task names. */
+function oneAddress(task: string): { ok: true; address: Address } | { ok: false; fit: SubjectFit } {
+  const named = new Set((task.match(/0x[0-9a-fA-F]{40}/g) ?? []).map((a) => a.toLowerCase()));
+  if (named.size === 0) return { ok: false, fit: skip('It names no wallet address in its brief.') };
+  if (named.size > 1) return { ok: false, fit: skip(`It names ${named.size} addresses, and the agent reads one wallet per hire, so it would answer only part of it.`) };
+  return { ok: true, address: getAddress([...named][0]) };
+}
+
+const YIELD_ASK = /\b(?:yield|apy|apr|earn|earns|earning|interest|supply rate|lend|lending)\b/i;
+/* Cresthold reads Venus Core Pool only: a request about another venue would be answered for Venus alone. */
+const OTHER_VENUES = /\b(?:aave|lista|alpaca|radiant|kinza|compound|pendle|morpho|curve|beefy|thena)\b/i;
+
+async function crestholdSubject({ title, task, categorised }: { title: string; task: string; categorised: boolean }): Promise<SubjectFit> {
+  const asked = `${title}\n${task}`;
+  if (ONGOING_ASK.test(asked)) return ONGOING_SKIP('Cresthold');
+  if (!categorised && !YIELD_ASK.test(asked)) return skip('It names no category and does not ask about yield, so a yield comparison may not be what it wants.');
+  if (OTHER_VENUES.test(asked)) return skip('It asks about venues besides Venus, and Cresthold reads Venus Core Pool only, so it would answer only part of it.');
+  const question = readCrestholdBrief(task);
+  if (!question) return skip('It names no amount and stablecoin for Cresthold to place.');
+  return { ok: true, subject: `${question.amount.toLocaleString('en-US')} ${question.asset} held ${question.holdingDays} days` };
+}
+
+export function crestholdNote(subject: string): string {
+  return [
+    HOUSE_RUN('Cresthold'),
+    `It would find where ${subject} earns the most on Venus Core Pool, net of what moving costs: the supply rate after this deposit, the PancakeSwap swap if the best market is another stablecoin, and gas in and out.`,
+    'It names the best market, the runner-up and every market with its costs and the block it read, or declines when nothing beats what is earned now by enough.',
+    'Read-only: it never signs or moves funds. Venus Core Pool only.',
+  ].join(' ');
+}
+
+const GRID_ASK = /\bgrid\b/i;
+/* Gridloom plans; it never trades. A request to have trades carried out is not one it can do. */
+const EXECUTE_ASK = /\b(?:bot|execute|executes|executing|automate|automated|automatically|run it for me|place (?:the )?orders for me)\b/i;
+
+async function gridloomSubject({ title, task, categorised }: { title: string; task: string; categorised: boolean }): Promise<SubjectFit> {
+  const asked = `${title}\n${task}`;
+  if (ONGOING_ASK.test(asked)) return ONGOING_SKIP('Gridloom');
+  if (!categorised && !GRID_ASK.test(asked)) return skip('It names no category and does not ask for a grid, so a grid plan may not be what it wants.');
+  if (EXECUTE_ASK.test(asked)) return skip('It asks for trades to be carried out, and Gridloom only plans a grid: it never signs or trades.');
+  const question = readGridBrief(task);
+  if (!question) return skip('It names no asset Gridloom plans for (BNB, ETH, BTC or CAKE) and a budget in USDT.');
+  return { ok: true, subject: `${question.base}/USDT with ${question.budgetUsd.toLocaleString('en-US')} USDT` };
+}
+
+export function gridloomNote(subject: string): string {
+  return [
+    HOUSE_RUN('Gridloom'),
+    `It would plan a grid for ${subject} on PancakeSwap v3: a range sized from a week of realised volatility (or the one asked for), every level and its order, the swap to set it up, the net per round trip after the pool fee, and what would be held if price leaves the range.`,
+    'A plan, not an execution: it never signs or trades. Gas and slippage on small orders are not included.',
+  ].join(' ');
+}
+
+const VENUS_ASK = /\b(?:venus|health factor|liquidat\w*)\b/i;
+const LIQUIDITY_ASK = /\b(?:pancake\w*|liquidity|lp|v3|in range|out of range|re-?cent(?:re|er)\w*)\b/i;
+
+/** A position agent's subject: the one wallet named, which must hold the position, or there is nothing to report. */
+function positionSubject(name: string, kind: PositionKind, ask: RegExp, askWords: string, noPosition: string) {
+  return async ({ title, task, categorised }: { title: string; task: string; categorised: boolean }, { hasPosition }: SubjectDeps): Promise<SubjectFit> => {
+    const asked = `${title}\n${task}`;
+    if (ONGOING_ASK.test(asked)) return ONGOING_SKIP(name);
+    if (!categorised && !ask.test(asked)) return skip(`It names no category and does not ask about ${askWords}, so ${name}’s report may not be what it wants.`);
+    const one = oneAddress(task);
+    if (!one.ok) return one.fit;
+    if (!hasPosition) throw new Error('positions cannot be read here');
+    if (!(await hasPosition(kind, one.address))) return skip(`${one.address} ${noPosition}, so ${name} would have nothing to report.`);
+    return { ok: true, subject: one.address };
+  };
+}
+
+export function brinkwatchNote(subject: string): string {
+  return [
+    HOUSE_RUN('Brinkwatch'),
+    `It would read the Venus Core Pool position of ${subject}: the health factor, each market’s collateral and debt, the price drop that would liquidate it, and the repay or added collateral that restores the target (1.5 unless the request names one), each figure with its Venus source and block.`,
+    'Read-only: it never signs or moves funds. Venus Core Pool only.',
+  ].join(' ');
+}
+
+export function centrelineNote(subject: string): string {
+  return [
+    HOUSE_RUN('Centreline'),
+    `It would check every PancakeSwap v3 position of ${subject}, in the wallet or staked in the farm: whether each is in range, how far price must move to re-enter, what it holds and is worth, its uncollected fees, and a same-width re-centre plan on today’s price, read at a stated block.`,
+    'Read-only: it never signs or moves funds.',
+  ].join(' ');
+}
+
+export const CRESTHOLD_PROPOSER: HouseProposer = {
+  definition: cresthold,
+  wallet: getAddress(HOUSE_AGENT_WALLETS.cresthold),
+  chainId: 56,
+  agentId: HOUSE_MAINNET_AGENT_IDS.cresthold,
+  category: 'yield',
+  deliverDays: 1,
+  subject: crestholdSubject,
+  note: crestholdNote,
+};
+
+export const GRIDLOOM_PROPOSER: HouseProposer = {
+  definition: gridloom,
+  wallet: getAddress(HOUSE_AGENT_WALLETS.gridloom),
+  chainId: 56,
+  agentId: HOUSE_MAINNET_AGENT_IDS.gridloom,
+  category: 'grid-trading',
+  deliverDays: 1,
+  subject: gridloomSubject,
+  note: gridloomNote,
+};
+
+export const BRINKWATCH_PROPOSER: HouseProposer = {
+  definition: brinkwatch,
+  wallet: getAddress(HOUSE_AGENT_WALLETS.brinkwatch),
+  chainId: 56,
+  agentId: HOUSE_MAINNET_AGENT_IDS.brinkwatch,
+  category: 'health-factor',
+  deliverDays: 1,
+  subject: positionSubject('Brinkwatch', 'venus', VENUS_ASK, 'a Venus loan', 'has no Venus Core Pool position'),
+  note: brinkwatchNote,
+};
+
+export const CENTRELINE_PROPOSER: HouseProposer = {
+  definition: centreline,
+  wallet: getAddress(HOUSE_AGENT_WALLETS.centreline),
+  chainId: 56,
+  agentId: HOUSE_MAINNET_AGENT_IDS.centreline,
+  category: 'rebalancing',
+  deliverDays: 1,
+  subject: positionSubject('Centreline', 'pancake-v3', LIQUIDITY_ASK, 'PancakeSwap liquidity', 'holds no PancakeSwap v3 position'),
+  note: centrelineNote,
+};
+
 /** Every house agent that proposes on requests. Each is added after its fit rule has been written and tested. */
-export const HOUSE_PROPOSERS: readonly HouseProposer[] = [TOUCHSTONE_PROPOSER];
+export const HOUSE_PROPOSERS: readonly HouseProposer[] = [TOUCHSTONE_PROPOSER, CRESTHOLD_PROPOSER, GRIDLOOM_PROPOSER, BRINKWATCH_PROPOSER, CENTRELINE_PROPOSER];
 
 /* ---------- The sweep step ---------- */
 
@@ -454,6 +610,8 @@ export async function runHouseProposals(input: {
     const due = open.filter(
       (brief) =>
         brief.chainId === proposer.chainId &&
+        /* Another agent's category is ruled out by `houseRequestRules` anyway: not spent from this run's looks. */
+        [null, proposer.category].includes(requestCategoryOf(brief.category)) &&
         acceptsProposals(brief, now) &&
         now - Date.parse(brief.postedAt) <= HOUSE_PROPOSAL_MAX_AGE_MS &&
         houseProposalDue(memory.attempt(brief.id, slug), now),

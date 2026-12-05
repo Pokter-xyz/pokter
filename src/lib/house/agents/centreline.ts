@@ -5,8 +5,8 @@ import { settledBlockNumber, venusClient } from '@/lib/assay/venus';
 import type { HouseAgentDefinition } from '../types';
 import { positionReport, readCentrelineBrief, type PositionInput } from './centreline-math';
 
-const POSITION_MANAGER: Address = '0x46A15B0b27311cedF172AB29E4f4766fbE7F4364';
-const FARM: Address = '0x556B9306565093C855AEA9AE92A594704c2Cd59e';
+export const POSITION_MANAGER: Address = '0x46A15B0b27311cedF172AB29E4f4766fbE7F4364';
+export const FARM: Address = '0x556B9306565093C855AEA9AE92A594704c2Cd59e';
 const FACTORY: Address = '0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865';
 const MAX_POSITIONS = 20;
 const MAX128 = 2n ** 128n - 1n;

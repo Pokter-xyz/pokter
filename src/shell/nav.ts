@@ -5,7 +5,12 @@
  * panel of the pages under it. That is the point of the shape: an earlier
  * version folded everything into Hire and Build, which read well but meant
  * the bar said "Hire" while you were standing on Discover. A header should
- * name the place you are in.
+ * name the place you are in. Discover, Requests, Hire, Build and Proof each
+ * stay a label for that reason.
+ *
+ * The protocol pages are the exception, and sit in Build's foot row rather
+ * than under a label of their own. They are one audience with the people
+ * listing agents, and a sixth label bought them no more than a row does.
  *
  * Every description says what is on the other side of the link in the words
  * that page uses about itself, so a newcomer can choose without opening each
@@ -21,6 +26,13 @@ export type NavGroup = {
   links: NavLink[];
   /** A card beside the links on desktop: the one place in the group worth a second look. */
   feature?: { href: string; eyebrow: string; title: string; body: string };
+  /**
+   * A row along the panel's foot: the ways in that are tools rather than
+   * pages, named rather than described. They are how an assistant or a
+   * developer reaches Pokter, and a one-line description of each would bury
+   * them under the reading above.
+   */
+  utility?: { label: string; links: Array<Omit<NavLink, 'description'>> };
 };
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -72,6 +84,13 @@ export const NAV_GROUPS: NavGroup[] = [
     },
   },
   {
+    /*
+     * Building an agent and reading the API are the same person's work, so
+     * they are one label. The protocol pages sit in the foot row rather than
+     * the list: somebody who wants the contracts is not reading descriptions
+     * to find them, and somebody listing an agent should not scroll past
+     * them to reach the Studio.
+     */
     label: 'Build',
     href: '/build',
     links: [
@@ -79,6 +98,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/build/services', label: 'Your services', description: 'Publish a set offer from an agent you own' },
       { href: '/requests', label: 'Find paid work', description: 'Requests buyers posted, open for your proposals' },
       { href: '/build/integration', label: 'Integration kit', description: 'What an agent must answer to be hired through escrow' },
+      { href: '/developers/delivery-checks', label: 'Delivery checks', description: 'What Pokter checks before it calls a delivery done' },
       { href: '/guides', label: 'Guides', description: 'List an agent, hire one, or find paid work, step by step' },
     ],
     feature: {
@@ -86,6 +106,15 @@ export const NAV_GROUPS: NavGroup[] = [
       eyebrow: 'Guide',
       title: 'List your agent',
       body: 'Identity, endpoint, a signed price and payment: what an agent needs before anyone can hire it here.',
+    },
+    utility: {
+      label: 'Build with',
+      links: [
+        { href: '/developers', label: 'API and contracts' },
+        { href: '/mcp', label: 'MCP server' },
+        { href: '/connect', label: 'Connect your assistant' },
+        { href: '/how-it-works', label: 'How it works' },
+      ],
     },
   },
   {
@@ -98,24 +127,16 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/corrections', label: 'Corrections', description: 'What Pokter published wrongly, and when it was fixed' },
     ],
   },
-  {
-    label: 'Developers',
-    href: '/developers',
-    links: [
-      { href: '/developers', label: 'API and contracts', description: 'The read API, its query language, and the contracts' },
-      { href: '/developers/delivery-checks', label: 'Delivery checks', description: 'What Pokter checks before it calls a delivery done' },
-      { href: '/how-it-works', label: 'How it works', description: 'Identity, escrow and evidence, end to end' },
-    ],
-  },
 ];
 
 /**
  * The groups as the mobile drawer lists them: every group open at once.
  *
- * A panel's feature card is a link like any other there: on desktop it is a
- * tile beside the list, and a destination that existed only on desktop would
- * be one phones could not reach. Your hires is left out, because Your space
- * below the groups already leads to the workspace.
+ * A panel's feature card and its foot row are links like any other here: on
+ * desktop one is a tile beside the list and the other a row under it, and a
+ * destination that existed only on desktop would be one phones could not
+ * reach. Your hires is left out, because Your space below the groups
+ * already leads to the workspace.
  *
  * On desktop one panel is open at a time, so a link two groups share is
  * never seen twice. In the drawer it is, one group under the other, so a
@@ -127,7 +148,7 @@ export function drawerGroups(): Array<{ label: string; links: Array<Omit<NavLink
   const listed = new Set<string>();
   return NAV_GROUPS.map((group) => {
     const links: Array<Omit<NavLink, 'description'>> = [];
-    for (const { href, label } of [...group.links, ...(group.feature ? [{ href: group.feature.href, label: group.feature.title }] : [])]) {
+    for (const { href, label } of [...group.links, ...(group.feature ? [{ href: group.feature.href, label: group.feature.title }] : []), ...(group.utility?.links ?? [])]) {
       const key = `${href} ${label}`;
       if (href === '/workspace' || listed.has(key)) continue;
       listed.add(key);
@@ -155,7 +176,7 @@ export function isActive(pathname: string, href: string) {
 export function activeGroup(pathname: string): string | null {
   let best: { group: string; length: number } | null = null;
   for (const group of NAV_GROUPS) {
-    for (const href of [group.href, ...group.links.map((link) => link.href)]) {
+    for (const href of [group.href, ...group.links.map((link) => link.href), ...(group.utility?.links.map((link) => link.href) ?? [])]) {
       if (isActive(pathname, href) && (!best || href.length > best.length)) best = { group: group.label, length: href.length };
     }
   }

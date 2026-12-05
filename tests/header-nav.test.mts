@@ -48,9 +48,25 @@ test('a request page lights Requests, not Build', () => {
 });
 
 test('every link in the header leads to a page', () => {
-  const missing = NAV_GROUPS.flatMap((group) => [group.href, ...group.links.map((link) => link.href), ...(group.feature ? [group.feature.href] : [])])
-    .filter((href) => !pageExists(site, href.split('/').filter(Boolean)));
+  const missing = NAV_GROUPS.flatMap((group) => [
+    group.href,
+    ...group.links.map((link) => link.href),
+    ...(group.feature ? [group.feature.href] : []),
+    ...(group.utility?.links.map((link) => link.href) ?? []),
+  ]).filter((href) => !pageExists(site, href.split('/').filter(Boolean)));
   assert.deepEqual(missing, []);
+});
+
+test('the ways in for an assistant are in the header, and light the group they sit under', () => {
+  const foot = NAV_GROUPS.flatMap((group) => group.utility?.links.map((link) => `${group.label} ${link.href}`) ?? []);
+  /* The MCP server and the page that sets it up are what an assistant arrives through; neither may fall out of the bar. */
+  for (const href of ['/mcp', '/connect', '/developers']) assert.ok(foot.some((entry) => entry.endsWith(` ${href}`)), `${href} is in a panel's foot row`);
+  assert.equal(activeGroup('/developers'), 'Build', 'reading the API is building, and the bar should say so');
+  assert.equal(activeGroup('/developers/delivery-checks'), 'Build');
+  assert.ok(
+    drawerGroups().some((group) => group.links.some((link) => link.href === '/connect')),
+    'a phone can reach it too',
+  );
 });
 
 test('every link says where it goes', () => {

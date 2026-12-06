@@ -165,27 +165,48 @@ contradict a classification, so these are safe to add where a label is not.
 granted by default. An agent we have barely called has not earned silence
 either way.
 
-### The distribution, and the one risk in it
+### The distribution, measured against production
 
-Measured against the local probe copy — 295 agents, August to October, so
-indicative only:
+`/api/v1/agents`, the 98 agents in the catalogue, read 6 December:
 
-- **79% have fewer than 40 probes.** They would all read `TOO NEW TO CALL`.
-- Answer rate ≥ 0.9: **46%**. Between 0.5 and 0.9: **11%**. At or under 0.5:
-  **43%**.
+| | Local copy (stale) | Production catalogue |
+|---|---|---|
+| 40 probes or more | 21% | **88%** |
+| answer rate ≥ 0.9 | 46% | **82%** |
+| between 0.5 and 0.9 | 11% | **3%** |
+| at or under 0.5 | 43% | **14%** |
 
-The population is bimodal, which is good: agents mostly either answer nearly
-everything or nearly nothing, so `ALWAYS ON` and `MOSTLY SILENT` both have
-real populations and the labels mean something.
+Verdicts: `reliable` 65, `failing` 14, `observed` 11, `emerging` 7,
+`unproven` 1, **`proven` 0**. 83 of the 98 are hireable.
 
-The risk is the 79%. A Wrapped that tells four visitors in five that there
-is nothing to say is not worth shipping. Two things to do before launch:
+**The thinness risk is gone, and a different one replaces it.** Only about
+one agent in nine reads `TOO NEW TO CALL`, so the cards have numbers. But
+two thirds read `ALWAYS ON`, which means the label is not telling anyone
+apart. A word that two in three visitors share is not worth posting.
 
-1. **Re-measure against production.** The local copy is stale and shallow;
-   production has called 1,375 agents far more often. The real share under
-   40 probes may be much smaller.
-2. If it is still high, lean on the builder stack. A bench pools probes
-   across agents, so a builder clears 40 when no single agent of theirs does.
+So on the catalogue the **badges carry the differentiation, not the label**.
+Give `PAID`, `NEVER DARK` and `FAST` the same weight as the word on card 10,
+rather than the footnote they have there now, and consider a fourth drawn
+from the figure the agent is actually unusual on — its best month, its
+speed, its longest run.
+
+**`PROVEN` cannot currently be awarded to anybody.** It needs two
+independent measurers and Pokter never counts itself, and 96% of published
+receipts are ratings with no method block. Keep the label: it is the only
+one on the page that says what the ecosystem is missing, and an unreachable
+top rung is more honest than a reachable one nobody earned. But do not build
+a stack whose best card is empty for every visitor.
+
+### Which population the picker searches
+
+The catalogue is 98 agents. Pokter has called about 1,375, because the sweep
+goes wider than the categories it classifies.
+
+Search everything called, not just the catalogue. Ninety-eight agents is too
+small a pool for a page whose whole point is that someone looks up their own
+agent and finds it there. The catalogue agents will be the rich cards; the
+rest get the honest thin ones in **When an agent is thin** below, which are
+worth posting for a different reason.
 
 ### Before the Speed card ships
 

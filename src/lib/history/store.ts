@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
 import { catalogueChanged } from '@/lib/catalogue-version';
 import { readBriefQuote, writeBriefQuote } from '@/lib/history/brief-quote-query';
 import { readLastProbedAt, readProbeTotals } from '@/lib/history/stats-query';
+import { readAgentDays, readAgentYear, readMedianLatency, readRateDistribution, type AgentDay, type AgentYear } from '@/lib/wrapped/query';
 import type { CorrectableProbe, ProbeCorrection } from './corrections';
 
 /** One recorded probe of one agent at one moment. */
@@ -189,6 +190,13 @@ export interface ProbeStore {
    * size of the gap between registered and answering.
    */
   stats(chainId?: number): StoreStats;
+  /**
+   * One agent's calls over a span of the caller's choosing, past the
+   * thirty days every other read of this store is capped at.
+   */
+  yearFor(chainId: number, tokenId: string, since: string): { year: AgentYear; days: AgentDay[] };
+  /** What the rest of a chain did over the same span, for a rank and a comparison. */
+  chainBaseline(chainId: number, since: string, minProbes: number): { rates: number[]; medianMs: number | null };
   /** The most recent probes taken, newest first, across all agents. */
   recent(limit: number): ProbeRecord[];
 }
@@ -860,6 +868,14 @@ class SqliteProbeStore implements ProbeStore {
       .prepare('SELECT * FROM probes WHERE id NOT IN (SELECT probe_id FROM probe_corrections) ORDER BY probed_at DESC LIMIT ?')
       .all(limit) as unknown as ProbeRow[];
     return rows.map(rowToProbe);
+  }
+
+  yearFor(chainId: number, tokenId: string, since: string): { year: AgentYear; days: AgentDay[] } {
+    return { year: readAgentYear(this.db, chainId, tokenId, since), days: readAgentDays(this.db, chainId, tokenId, since) };
+  }
+
+  chainBaseline(chainId: number, since: string, minProbes: number): { rates: number[]; medianMs: number | null } {
+    return { rates: readRateDistribution(this.db, chainId, since, minProbes), medianMs: readMedianLatency(this.db, chainId, since) };
   }
 
   stats(chainId?: number): StoreStats {

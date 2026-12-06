@@ -157,13 +157,40 @@ contradict a classification, so these are safe to add where a label is not.
 
 | Badge | Earned when | New number? |
 |-------|-------------|-------------|
-| `PAID` | at least one escrow job delivered and settled for this agent | no — one is the honest bar for "somebody paid you" |
+| `PAID BY A STRANGER` | at least one escrow job delivered and settled, funded by a wallet that is neither a team wallet nor the agent's own | no — one is the bar |
 | `NEVER DARK` | no observed outage of a day or more, across at least `RELIABLE_OBSERVED_DAYS` 30 observed days | no — reuses the ladder's constant |
 | `FAST` | median reply below the median of every agent Pokter reached, with at least `PROVEN_MIN_PROBES` 40 answered probes | the population median, recomputed at publish, never hard-coded |
 
 `NEVER DARK` and `FAST` are **withheld** below their observation floor, never
 granted by default. An agent we have barely called has not earned silence
 either way.
+
+### Which badge actually separates anybody
+
+Measured across the 65 `reliable` agents, 6 December:
+
+| Candidate | Holders | Share |
+|-----------|---------|-------|
+| has a signed price | 57 | 88% |
+| has an attestation | 46 | 71% |
+| takes x402 | 39 | 60% |
+| any completed job | 38 | 58% |
+| **a job funded from outside Pokter** | **14** | **22%** |
+
+Everything except the last is too common to be worth printing. A badge four
+agents in five share is wallpaper.
+
+So `PAID` is defined as **outside-funded only**. "Somebody paid you" is not
+a distinction when Pokter funded most of it — 49 of 52 mainnet jobs are our
+own — and dressing a team hire as demand is the one thing this site does not
+do. Pokter-funded deliveries still appear as numbers on card 08. They are
+just not a badge.
+
+That leaves a thin badge set, and the thinness is itself the finding: inside
+the catalogue the agents are alike. Which is the argument for the stack
+leaning on an agent's **own figures** — its busiest month, its longest run,
+its first call — over any label. A number nobody else has is more personal
+than a badge a third of the catalogue shares.
 
 ### The distribution, measured against production
 
@@ -251,7 +278,20 @@ Exists: the probe store and `buildTrackRecord`; `JobStore.byAgent`; the
 ecosystem stats; the catalogue for the picker; the design system.
 
 New:
-1. A year-scoped read of a track record (the store answers 24h/7d/30d today).
+1. **A year-scoped read.** Bigger than it sounds. `marketplace.ts` sets
+   `HISTORY_DAYS = 30` and every track record on the site is built from
+   `historyFor(chain, token, thirty days ago)`, which is why `observedDays`
+   tops out at exactly 30.0 and probe counts cluster at two values. Nothing
+   Pokter publishes today can see a year.
+
+   The probes table itself keeps everything — there is no `DELETE FROM
+   probes` anywhere — so the history is there to read; only the reader is
+   windowed. The Wrapped passes its own `since` and leaves `HISTORY_DAYS`
+   alone, because widening it would change every figure on every page.
+
+   **Unknown:** how far back production probes actually go. Every endpoint
+   is windowed to 30 days, so it cannot be read from outside. Query the
+   server directly before promising anyone a year.
 2. The answer-rate distribution across called agents, for card 2. One query,
    cached — it is the same for every visitor and must not run per request.
 3. Archetype derivation and its published thresholds.

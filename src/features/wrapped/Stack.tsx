@@ -27,11 +27,16 @@ export function Stack({ agent, shareUrl }: { agent: WrappedAgent; shareUrl: stri
   const [held, setHeld] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const go = useCallback((next: number) => setAt((next + cards.length) % cards.length), [cards.length]);
+  /*
+   * A step, not a destination. Computing the next index from the one this
+   * render closed over meant several presses in quick succession all asked
+   * for the same card, so holding an arrow key moved one place.
+   */
+  const go = useCallback((delta: number) => setAt((was) => (was + delta + cards.length) % cards.length), [cards.length]);
 
   useEffect(() => {
     if (held || still) return;
-    timer.current = setTimeout(() => go(at + 1), DWELL);
+    timer.current = setTimeout(() => go(1), DWELL);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
@@ -39,12 +44,12 @@ export function Stack({ agent, shareUrl }: { agent: WrappedAgent; shareUrl: stri
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight') go(at + 1);
-      if (event.key === 'ArrowLeft') go(at - 1);
+      if (event.key === 'ArrowRight') go(1);
+      if (event.key === 'ArrowLeft') go(-1);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [at, go]);
+  }, [go]);
 
   const card = cards[at] ?? cards[0]!;
 
@@ -114,8 +119,8 @@ export function Stack({ agent, shareUrl }: { agent: WrappedAgent; shareUrl: stri
 
       {/* Tap zones sit under the header and footer so Share and the chip stay clickable. */}
       <div aria-hidden className="absolute inset-x-0 bottom-16 top-16 z-0 flex">
-        <button type="button" aria-label="Previous" className="flex-1 cursor-default" onClick={() => go(at - 1)} />
-        <button type="button" aria-label="Next" className="flex-[2] cursor-default" onClick={() => go(at + 1)} />
+        <button type="button" aria-label="Previous" className="flex-1 cursor-default" onClick={() => go(-1)} />
+        <button type="button" aria-label="Next" className="flex-[2] cursor-default" onClick={() => go(1)} />
       </div>
     </div>
   );

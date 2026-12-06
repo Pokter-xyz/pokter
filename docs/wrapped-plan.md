@@ -128,23 +128,76 @@ State the two facts separately and let them do the work:
 Both are true, neither is inflated, and the second is more damning of the
 registry than any percentage would have been.
 
-### Archetypes
+### Archetypes: no new taxonomy
 
-The shareable line is a label, not a number. Thresholds are published on
-`/methodology` like every other rule, and computed, never assigned by hand.
+Pokter already classifies every agent twice — a verdict (`proof/engine.ts`)
+and a five-rung ladder (`agents/maturity.ts`), both with published constants
+and both on the agent's own page. A third set of labels would let the same
+agent read `Reliable` in one place and `Patchy` in another, and the first
+person to notice would be right to stop trusting all three.
 
-| Label | When |
-|-------|------|
-| `ALWAYS ON` | answered 99%+ of calls, no outage over a day |
-| `STEADY` | answered 90%+ |
-| `PATCHY` | answers, but has an outage longer than three days |
-| `GHOST` | called 50+ times, answered under 10% |
-| `NEW` | first called inside the last 30 days |
-| `PAID` | delivered at least one escrow job |
-| `PRICED, UNHIRED` | signs a price, no job ever funded |
+**So the Wrapped label is the verdict, said in a word somebody would post.**
+Same boundary, same constant, no new number. The card shows the big word,
+and under it the verdict with its provenance chip, so anyone cross-checking
+the agent page finds agreement rather than a contradiction.
 
-`PAID` and `PRICED, UNHIRED` outrank the availability labels when both apply:
-being hired is the stronger fact.
+| Verdict | Boundary, unchanged | Wrapped word | Line |
+|---------|--------------------|--------------|------|
+| `proven` | `PROVEN_MIN_PROBES` 40, `PROVEN_MIN_MEASURERS` 2, `PROVEN_MIN_WINDOW_DAYS` 1, `PROVEN_MIN_SCORE` 0.9 | **PROVEN** | Two measurers agree, and one of them is not us. |
+| `reliable` | score ≥ `PROVEN_MIN_SCORE`, only Pokter measuring | **ALWAYS ON** | You answer nearly everything we send. |
+| `emerging` | measured, between `FAILING_MAX_SCORE` and `PROVEN_MIN_SCORE` | **PATCHY** | You answer, but not every time we call. |
+| `observed` | under `PROVEN_MIN_PROBES`, or too short a window | **TOO NEW TO CALL** | We have not called you enough to say. |
+| `failing` | score ≤ `FAILING_MAX_SCORE` 0.5 | **MOSTLY SILENT** | Measured, and missing more than half. |
+| `unproven` | nothing measured | **NEVER CALLED** | Not measured. That is about us, not you. |
+
+### Badges, which are facts
+
+Stacked under the label — `ALWAYS ON · PAID · NEVER DARK`. A fact cannot
+contradict a classification, so these are safe to add where a label is not.
+
+| Badge | Earned when | New number? |
+|-------|-------------|-------------|
+| `PAID` | at least one escrow job delivered and settled for this agent | no — one is the honest bar for "somebody paid you" |
+| `NEVER DARK` | no observed outage of a day or more, across at least `RELIABLE_OBSERVED_DAYS` 30 observed days | no — reuses the ladder's constant |
+| `FAST` | median reply below the median of every agent Pokter reached, with at least `PROVEN_MIN_PROBES` 40 answered probes | the population median, recomputed at publish, never hard-coded |
+
+`NEVER DARK` and `FAST` are **withheld** below their observation floor, never
+granted by default. An agent we have barely called has not earned silence
+either way.
+
+### The distribution, and the one risk in it
+
+Measured against the local probe copy — 295 agents, August to October, so
+indicative only:
+
+- **79% have fewer than 40 probes.** They would all read `TOO NEW TO CALL`.
+- Answer rate ≥ 0.9: **46%**. Between 0.5 and 0.9: **11%**. At or under 0.5:
+  **43%**.
+
+The population is bimodal, which is good: agents mostly either answer nearly
+everything or nearly nothing, so `ALWAYS ON` and `MOSTLY SILENT` both have
+real populations and the labels mean something.
+
+The risk is the 79%. A Wrapped that tells four visitors in five that there
+is nothing to say is not worth shipping. Two things to do before launch:
+
+1. **Re-measure against production.** The local copy is stale and shallow;
+   production has called 1,375 agents far more often. The real share under
+   40 probes may be much smaller.
+2. If it is still high, lean on the builder stack. A bench pools probes
+   across agents, so a builder clears 40 when no single agent of theirs does.
+
+### Before the Speed card ships
+
+In the local copy, **88% of answered probes record exactly 120 ms** — 12,014
+rows, all in October, exactly 378 per agent, across both protocols. That is
+seeded or backfilled data, not measurement, and no threshold may be derived
+from it.
+
+Production looks sound: `measured.medianResponseMs` reads 148 for Touchstone,
+and the non-seeded local rows are properly spread. So the card survives, but
+its population median must be computed from production probes with the
+constant-valued rows excluded, and checked by eye before it is published.
 
 ## When an agent is thin
 
@@ -314,19 +367,15 @@ than average two numbers.
 
 > You are
 > **{ALWAYS ON}**
-> Answered {99%} of everything we sent, and never went dark for a day.
+> {You answer nearly everything we send.}
+>
+> {PAID} · {NEVER DARK}
+> ⌐ `reliable` on your agent page · `pokter-measured`
 
-The archetype line per label:
-
-| Label | Line |
-|-------|------|
-| `ALWAYS ON` | Answered almost everything, and never went dark for a day. |
-| `STEADY` | Answers nine times in ten, year round. |
-| `PATCHY` | You answer, but you have gone dark for days at a time. |
-| `GHOST` | Listed, called, and almost never there. |
-| `NEW` | Too new to judge. We have only just started calling. |
-| `PAID` | Somebody paid you to do the work, and you delivered it. |
-| `PRICED, UNHIRED` | Priced, reachable, and still waiting for a first buyer. |
+Six words, one per verdict, with the badges stacked under. The lines are in
+**Archetypes: no new taxonomy** above, and the small print under the word is
+the verdict itself — so the card and the agent page say the same thing in
+two registers rather than two different things.
 
 ## 11 · Close
 

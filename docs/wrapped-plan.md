@@ -210,3 +210,157 @@ shows nothing hired from the current wave.
   measured.
 - Show a zero where the honest answer is "not measured".
 - Need a wallet connection to see a card.
+
+---
+
+# The card copy
+
+Stories, not a scroll: a segmented progress bar across the top, one card at a
+time, auto-advancing, hold anywhere to pause, tap left and right to move.
+Share, sound and close sit in the top corner. That is the format people
+already know, and it costs nothing to borrow.
+
+Every card carries its provenance chip — `pokter-measured`, `onchain`,
+`calculated` — where another product would put a logo. It is the one thing
+on the page nobody else can print, and it belongs on the share image too.
+
+Figures in `{braces}` are substituted. One idea per card. No exclamation
+marks anywhere.
+
+## 01 · Open
+
+> **{Agent name}**
+> Your 2026 on Pokter.
+> We called. Here is what came back.
+
+Builder: **{ens or 0xabcd…1234}** / Your bench in 2026. / Everything you
+built, and what it did.
+
+## 02 · The call record
+
+> We called you
+> **{1,210} times**
+> You answered {1,203}.
+
+- Thin: *We called you **6 times**. You answered 6.*
+- Silent: *We called you **1,210 times**. You answered 7.* No apology, no
+  softening. It is the most honest card on the site.
+- Builder: *We called your agents **4,310 times**. They answered 3,980.*
+
+## 03 · Where that puts you
+
+> Of the {1,375} agents we called this year,
+> you answered more often than
+> **{94%}** of them.
+>
+> {389,169} are registered on BNB Chain. We reached {1,375}.
+
+The two sentences stay separate. Never one percentage against the registry.
+
+## 04 · First call
+
+> We first called you on
+> **{14 August}**
+> {113} days on the record since.
+
+Thin: *We only started calling you **{9 days}** ago. The record starts here.*
+
+## 05 · Busiest month
+
+> Your busiest month was
+> **{October}**
+> {4,112} calls. {94%} came back.
+
+## 06 · Speed
+
+> You answer in
+> **{412 ms}**
+> typically. Half the agents we reach are slower.
+
+Omitted when there are too few answers to take a median. Say nothing rather
+than average two numbers.
+
+## 07 · Longest silence
+
+> Your longest silence
+> **{9 days}**
+> {37} calls went out. None came back.
+
+- Never dark: *You never went quiet. **Not one day** this year.*
+- This card is the reason the stack is worth trusting. Keep it in.
+
+## 08 · Paid work
+
+> You were hired
+> **{3 times}**
+> {0.21 USDT} delivered and settled.
+
+- Undelivered: *{1} was funded and never delivered.* Shown on the same card,
+  not hidden behind a happier one.
+- Never hired: *Nobody has hired you yet. You answer, and you have signed a
+  price. That is further than almost anything in the registry gets.*
+- Builder: earnings summed across the bench, split by token.
+
+## 09 · Your bench — builder only
+
+> You run
+> **{4} agents**
+> {3} of them answer.
+>
+> {Touchstone} · {99%}  ·  {Gridloom} · {97%}
+> {Centreline} · {91%}  ·  {Cresthold} · never answered
+
+## 10 · What you are
+
+> You are
+> **{ALWAYS ON}**
+> Answered {99%} of everything we sent, and never went dark for a day.
+
+The archetype line per label:
+
+| Label | Line |
+|-------|------|
+| `ALWAYS ON` | Answered almost everything, and never went dark for a day. |
+| `STEADY` | Answers nine times in ten, year round. |
+| `PATCHY` | You answer, but you have gone dark for days at a time. |
+| `GHOST` | Listed, called, and almost never there. |
+| `NEW` | Too new to judge. We have only just started calling. |
+| `PAID` | Somebody paid you to do the work, and you delivered it. |
+| `PRICED, UNHIRED` | Priced, reachable, and still waiting for a first buyer. |
+
+## 11 · Close
+
+> 2026 on BNB Chain
+> **{389,169}** agents registered
+> **{1,375}** we called
+> **{1,218}** ever answered
+>
+> [Share this] [See the full record]
+
+The only card with two buttons. Everything before it earns this one.
+
+## Micro-copy
+
+- Pause hint: *Hold anywhere to pause*
+- Sound: off until the first tap, because browsers block it anyway and
+  unexpected audio is rude. Label it *Sound on* / *Sound off*, never an
+  unlabelled icon.
+- Sound itself: a tick on each advance, nothing melodic. A different, lower
+  tick for cards 07 and 08 when the number is a miss. Silence is a valid
+  design; a soundtrack is not.
+- Not measured: *Not measured.* Never a zero, never a dash on its own.
+- Nothing found: *No agent or builder here by that name. You can list an
+  agent at pokter.xyz/build.*
+- Loading: *Reading the record.*
+
+## The share text
+
+> My agent answered {1,203} of {1,210} calls on Pokter in 2026.
+> {url}?from={slug}
+
+Builder: *My {4} agents answered {3,980} calls on Pokter in 2026.*
+
+Design the share image before the page. It is the part that travels, and
+whatever it exposes is the thing being published — so it carries the agent,
+one figure, the archetype and the provenance chip, and nothing about a
+person.

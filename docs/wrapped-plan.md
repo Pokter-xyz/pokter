@@ -289,9 +289,9 @@ New:
    windowed. The Wrapped passes its own `since` and leaves `HISTORY_DAYS`
    alone, because widening it would change every figure on every page.
 
-   **Unknown:** how far back production probes actually go. Every endpoint
-   is windowed to 30 days, so it cannot be read from outside. Query the
-   server directly before promising anyone a year.
+   **Measured on the machine, 6 December:** production holds **512,234
+   probes** net of 970 corrections, the first on **2026-08-30**. So there
+   is a record to read — 99 days of it, not twelve months.
 2. The answer-rate distribution across called agents, for card 2. One query,
    cached — it is the same for every visitor and must not run per request.
 3. Archetype derivation and its published thresholds.
@@ -306,6 +306,23 @@ New:
 Put every query in a module a test can run against a real database, as
 `census/history-query.ts` and `history/stats-query.ts` do. The SQL is the part
 that passes typecheck, lint and build while being wrong.
+
+## What "2026" can honestly mean
+
+The record starts **30 August 2026**. Eight months of the year have nothing
+in them, and most agents have far less than that: 20 agents were probed in
+August, 210 in September, 492 in October, then 1,550 in November when the
+sweep widened. The typical agent's history is about five weeks.
+
+"2026 on Pokter" still works as a title — it is their 2026 as Pokter saw it,
+and the platform did not exist before. But card 01 states the start date in
+the same breath, every time, so nobody infers a year that was never watched:
+
+> We first called you on {14 November}.
+> Our own record starts 30 August 2026.
+
+Say it on the share image too, in small type. A figure that travels without
+its window is a figure that will be quoted wrongly.
 
 ## Timing
 
@@ -379,11 +396,22 @@ The two sentences stay separate. Never one percentage against the registry.
 
 Thin: *We only started calling you **{9 days}** ago. The record starts here.*
 
-## 05 · Busiest month
+## 05 · Best stretch
 
-> Your busiest month was
-> **{October}**
-> {4,112} calls. {94%} came back.
+> Your longest run of answering
+> **{23 days}**
+> {Not one call missed.}
+
+**This replaces "busiest month", which cannot be honest.** Probes per month
+on the machine: August 240, September 17,384, October 222,680, November
+244,764. Agents touched per month: 20, 210, 492, 1,550. The sweep scaled in
+November, so almost every agent's "busiest month" is November or December
+and the card would report Pokter's own scheduling rather than anything the
+agent did.
+
+**The rule it stands for: normalise anything the sweep controls.** Volume is
+ours. Rates, streaks and latency are the agent's. Any card built on a raw
+count across time is a card about our infrastructure.
 
 ## 06 · Speed
 

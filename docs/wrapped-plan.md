@@ -289,9 +289,16 @@ New:
    windowed. The Wrapped passes its own `since` and leaves `HISTORY_DAYS`
    alone, because widening it would change every figure on every page.
 
-   **Measured on the machine, 6 December:** production holds **512,234
-   probes** net of 970 corrections, the first on **2026-08-30**. So there
-   is a record to read — 99 days of it, not twelve months.
+   **Measured on the machine, 6 December**, net of 970 corrections:
+
+   | Chain | Probes | Agents | First probe |
+   |-------|--------|--------|-------------|
+   | 56 mainnet | 417,830 | 1,389 | 2026-08-30 |
+   | 97 testnet | 94,404 | 186 | 2026-10-02 |
+
+   So there is a record to read, but it is 99 days on mainnet and 65 on
+   testnet, not twelve months. Read and state the span **per chain**: a
+   testnet agent's year is two months long.
 2. The answer-rate distribution across called agents, for card 2. One query,
    cached — it is the same for every visitor and must not run per request.
 3. Archetype derivation and its published thresholds.
@@ -309,10 +316,11 @@ that passes typecheck, lint and build while being wrong.
 
 ## What "2026" can honestly mean
 
-The record starts **30 August 2026**. Eight months of the year have nothing
-in them, and most agents have far less than that: 20 agents were probed in
-August, 210 in September, 492 in October, then 1,550 in November when the
-sweep widened. The typical agent's history is about five weeks.
+The record starts **30 August 2026** on mainnet and **2 October** on
+testnet. Most of the year has nothing in it, and most agents have far less
+than that: 20 agents were probed in August, 210 in September, 492 in
+October, then 1,550 in November when the sweep widened. The typical agent's
+history is about five weeks.
 
 "2026 on Pokter" still works as a title — it is their 2026 as Pokter saw it,
 and the platform did not exist before. But card 01 states the start date in

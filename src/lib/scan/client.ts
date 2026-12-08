@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { createBreaker } from './breaker';
 import { boundedFetch } from '@/lib/net/bounded';
 
 import type {
@@ -60,6 +61,15 @@ const MAX_RATE_LIMIT_RETRIES = 2;
  */
 const MAX_BACKOFF_MS = 8_000;
 
+/** Count a failure, and say so the first time it stops the calls. */
+function trip(path: string): void {
+  const was = breaker.state();
+  breaker.failed();
+  if (was === 'closed' && breaker.state() === 'open') {
+    console.warn(`[8004scan] failing repeatedly (last: ${path}); pausing registry reads, pages will render without them.`);
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -96,6 +106,14 @@ function sleep(ms: number): Promise<void> {
  */
 const inFlight = new Map<string, Promise<unknown>>();
 
+/*
+ * Shared by every read, because the thing it protects against is the
+ * number of reads: one page builds the catalogue from hundreds of them.
+ * Only a 5xx or a dead connection counts as the registry being down — a
+ * 404 for one agent, or a 429, says nothing about the next call.
+ */
+const breaker = createBreaker();
+
 async function scanFetch<T>(
   path: string,
   params: Record<string, string | number | boolean | undefined>,
@@ -111,6 +129,10 @@ async function scanFetch<T>(
   if (existing) return existing as Promise<T>;
 
   const request = (async (): Promise<T> => {
+    if (breaker.blocked()) {
+      throw new ScanError(503, path, `8004scan ${path} not called: the registry is failing and the breaker is open`);
+    }
+
     for (let attempt = 0; ; attempt += 1) {
       /*
        * A deadline, which this call did not have. 8004scan answering
@@ -120,16 +142,28 @@ async function scanFetch<T>(
        * cannot be answered in time is treated as a query that failed,
        * which callers already handle by rendering fewer results.
        */
-      const response = await boundedFetch(url, {
-        headers: {
-          accept: 'application/json',
-          ...(API_KEY ? { 'x-api-key': API_KEY } : {}),
-        },
-        next: { revalidate },
-        timeoutMs: SCAN_TIMEOUT_MS,
-      } as RequestInit & { next: { revalidate: number }; timeoutMs: number });
+      let response: Response;
+      try {
+        response = await boundedFetch(url, {
+          headers: {
+            accept: 'application/json',
+            ...(API_KEY ? { 'x-api-key': API_KEY } : {}),
+          },
+          next: { revalidate },
+          timeoutMs: SCAN_TIMEOUT_MS,
+        } as RequestInit & { next: { revalidate: number }; timeoutMs: number });
+      } catch (error) {
+        /* A dead connection or the deadline: the registry did not answer. */
+        trip(path);
+        throw error;
+      }
 
-      if (response.ok) return (await response.json()) as T;
+      if (response.ok) {
+        breaker.succeeded();
+        return (await response.json()) as T;
+      }
+
+      if (response.status >= 500) trip(path);
 
       // The response reports when the limit window resets, so a retry waits —
       // but only briefly. See MAX_BACKOFF_MS for why waiting out the full

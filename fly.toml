@@ -52,6 +52,7 @@ primary_region = 'iad'
   X402_DB_PATH = '/data/x402.db'
   SCOUT_DB_PATH = '/data/scout.db'
   MCP_USAGE_DB_PATH = '/data/mcp-usage.db'
+  REGISTRY_DB_PATH = '/data/registry.db'
   # The server schedules its own probe sweeps (src/lib/history/scheduler.ts);
   # GitHub's cron is the backup. Set only here, so no other host sweeps.
   SWEEP_SCHEDULER = 'on'

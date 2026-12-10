@@ -85,6 +85,7 @@ ENV MCP_USAGE_DB_PATH=/data/mcp-usage.db
 ENV HIRE_ATTEMPT_DB_PATH=/data/hire-attempts.db
 ENV PROVIDER_DB_PATH=/data/provider.db
 ENV X402_DB_PATH=/data/x402.db
+ENV REGISTRY_DB_PATH=/data/registry.db
 
 RUN groupadd --system --gid 1001 nodejs \
  && useradd --system --uid 1001 --gid nodejs nextjs

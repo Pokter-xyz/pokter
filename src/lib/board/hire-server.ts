@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { getAddress, type Address } from 'viem';
+import { getAddress, parseUnits, type Address } from 'viem';
 
 import type { CardRating } from '@/lib/board/card-rating';
 import { hireForChosenProposal } from '@/lib/briefs/hired';
@@ -11,6 +11,7 @@ import type { AgenticAnswer } from '@/lib/hire/agentic-server';
 import { AGENTIC_CHAIN_ID, type AgenticNext } from '@/lib/hire/agentic';
 import { agentNote, displayName } from '@/lib/assistant/mandate';
 import { requestToken } from '@/lib/network/tokens';
+import { fundsVerdict, type FundsHeld, type FundsVerdict } from './hire-funds';
 import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply';
 
 /**
@@ -39,6 +40,18 @@ import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply'
  * proposal chosen on it.
  */
 
+/**
+ * The price the agent signed, in the token's smallest unit.
+ *
+ * `priceRaw` is what the bidder signed and is exact. `priceU` is the same
+ * number as a float for display, so it is only the fallback, for proposals
+ * stored before the raw price was kept.
+ */
+function signedPrice(bid: Pick<Bid, 'priceRaw' | 'priceU'>, decimals: number): bigint {
+  if (/^\d+$/.test(bid.priceRaw ?? '')) return BigInt(bid.priceRaw);
+  return parseUnits(String(bid.priceU), decimals);
+}
+
 /** How long after the create call was handed out an empty search is read as "not landed yet" rather than "not sent". */
 export const CREATE_WAIT_MS = 90_000;
 
@@ -51,6 +64,8 @@ export interface HireDeps {
   prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string }>;
   /** The next call, read from the chain (`agenticNextFor`). */
   next: (input: { requestKey: string; wallet: Address; searchFrom: string | null; deliverDays: number }) => Promise<AgenticAnswer>;
+  /** What the wallet holds of the proposal's token and of BNB, and what gas costs now. */
+  funds?: (wallet: Address, token: Address) => Promise<FundsHeld>;
   now?: number;
 }
 
@@ -64,6 +79,7 @@ export type HireStepOutcome =
   | { kind: 'call'; choice: HireChoice; next: Extract<AgenticNext, { state: 'call' }> }
   | { kind: 'waiting'; choice: HireChoice; givenAt: string }
   | { kind: 'funded'; choice: HireChoice; jobId: string }
+  | { kind: 'short'; choice: HireChoice; verdict: Extract<FundsVerdict, { ok: false }> }
   | { kind: 'stopped'; choice: HireChoice; reason: string; lapsed: boolean };
 
 /* Requests a wallet posted on PokterBoard, on the chain an Agentic Wallet hires on, and not withdrawn. */
@@ -153,8 +169,25 @@ export async function boardHireStep(wallet: Address, bidId: string, options: { a
   const already = hireForChosenProposal((deps.jobsOf ?? ((w) => getJobStore().byClient(w)))(wallet), request, bid);
   if (already && !already.returned) return funded(already.jobId);
 
+  /*
+   * Before the first call, and before each later one, because every call
+   * before funding succeeds on a balance of zero. See `hire-funds.ts`:
+   * stopping here costs the holder one fetch, and not stopping costs them
+   * four confirmed transactions and a job nobody can fund.
+   *
+   * A read that fails is not a shortfall. The holder keeps the hire they
+   * would have had before this check existed, which is the behaviour this
+   * only ever improves on.
+   */
   let row = store.boardHire(wallet, bid.id);
   if (row?.jobId) return funded(row.jobId);
+  if (deps.funds) {
+    const held = await deps.funds(wallet, token.address).catch(() => null);
+    if (held) {
+      const verdict = fundsVerdict(held, { price: signedPrice(bid, token.decimals), decimals: token.decimals, symbol: token.symbol });
+      if (!verdict.ok) return { kind: 'short', choice, verdict };
+    }
+  }
   if (!row) {
     const prepared = await deps.prepare({
       chainId: bid.agentChainId,

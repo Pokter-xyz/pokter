@@ -6,6 +6,7 @@ import { POST as jobsIndexRoute } from '@/app/api/jobs/index/route';
 import { POST as notifyFundedRoute } from '@/app/api/notify-funded/route';
 import { proposalCards } from '@/features/briefs/proposal-cards';
 import { logAndPublic } from '@/lib/api/public-error';
+import { readHireFunds } from '@/lib/board/hire-funds-read';
 import { boardHireChoices, boardHireStep, type HireDeps } from '@/lib/board/hire-server';
 import {
   hireCallReply,
@@ -14,6 +15,7 @@ import {
   hireNoProposalsReply,
   hireNoRequestsReply,
   hireRefusedReply,
+  hireShortReply,
   hireStoppedReply,
   hireUsageReply,
   hireWaitingReply,
@@ -77,6 +79,7 @@ export async function GET(request: Request): Promise<Response> {
     },
     next: ({ requestKey, wallet: from, searchFrom, deliverDays }) =>
       agenticNextFor({ requestKey, wallet: from, jobId: null, searchFrom, deliverDays, inner, routes: { quote: quoteForBriefRoute, index: jobsIndexRoute, notify: notifyFundedRoute } }),
+    funds: readHireFunds,
   };
   const window = () =>
     disputeWindowSeconds(AGENTIC_CHAIN_ID)
@@ -93,6 +96,8 @@ export async function GET(request: Request): Promise<Response> {
         return reply(hireRefusedReply(outcome.reason), 'refused');
       case 'waiting':
         return reply(hireWaitingReply(origin, wallet, outcome.choice.bidId, outcome.givenAt), 'waiting');
+      case 'short':
+        return reply(hireShortReply({ origin, wallet, choice: outcome.choice, verdict: outcome.verdict }), 'short');
       case 'stopped':
         return reply(hireStoppedReply({ origin, wallet, bidId: outcome.choice.bidId, reason: outcome.reason, lapsed: outcome.lapsed }), outcome.lapsed ? 'lapsed' : 'stopped');
       case 'funded':

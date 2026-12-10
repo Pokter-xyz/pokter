@@ -192,6 +192,45 @@ export function hireStoppedReply({ origin, wallet, bidId, reason, lapsed }: { or
   ].join('\n');
 }
 
+/**
+ * The wallet cannot pay for this hire yet, said before any call goes out.
+ *
+ * Both amounts, and in the terms the holder acts on: what they hold, what
+ * the agent asked, and the difference. The swap is left to the wallet's own
+ * skill, which quotes and previews it itself — Pokter names no router and
+ * builds no trade, so the only addresses this flow ever asks a holder to
+ * trust remain the escrow and its dispute router.
+ */
+export function hireShortReply({
+  origin,
+  wallet,
+  choice,
+  verdict,
+}: {
+  origin: string;
+  wallet: string;
+  choice: Pick<HireChoice, 'bidId' | 'agentName' | 'price'>;
+  verdict: { gasBudget: string; token?: { short: string; held: string; price: string; symbol: string }; gas?: { short: string; held: string; need: string } };
+}): string {
+  const lines = [`${wallet} cannot pay for this hire yet, so Pokter has given out no calls. Nothing was sent.`];
+  if (verdict.token) {
+    const t = verdict.token;
+    lines.push(
+      `${choice.agentName} signed ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`,
+      `Ask the holder whether to swap about ${t.short} ${t.symbol} worth of their BNB into ${t.symbol} using this wallet's own swap, which quotes and previews the trade itself. Never swap without asking, and never swap more than the hire needs.`,
+      /* Otherwise the swap turns a token shortfall into a gas one, and the holder is sent away a second time. */
+      `The wallet must still hold ${verdict.gasBudget} BNB after the swap, for gas on the five calls. If it cannot both buy ${t.short} ${t.symbol} and keep that, say so: the holder needs to put more into the wallet rather than swap.`,
+    );
+  }
+  if (verdict.gas) {
+    lines.push(
+      `The five calls need about ${verdict.gas.need} BNB for gas and the wallet holds ${verdict.gas.held} BNB, so it is ${verdict.gas.short} BNB short. Gas is paid in BNB and cannot be paid in the token.`,
+    );
+  }
+  lines.push(`Once the wallet holds enough, open this link again for the first call: ${boardHireUrl(origin, wallet, choice.bidId)}`);
+  return lines.join('\n');
+}
+
 /** Pokter would not hire this proposal for this wallet. */
 export function hireRefusedReply(reason: string): string {
   return /Nothing was (sent|prepared)\.?$/.test(reason.trim()) ? reason.trim() : `${reason.trim()} Nothing was sent.`;

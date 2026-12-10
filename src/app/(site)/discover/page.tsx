@@ -12,6 +12,7 @@ import { AgentCard, AgentRow, MiniAgentCard } from '@/features/agents/AgentCard'
 import { CompareToggle, CompareTray } from '@/features/compare/CompareControls';
 import { DiscoverSearch, SortSelect } from '@/features/discover/DiscoverControls';
 import { ManyQuotes } from '@/features/discover/ManyQuotes';
+import { ago } from '@/lib/compare/rows';
 import { comparisonCandidates } from '@/lib/hire/compare-quotes';
 import { discoverHref, PAGE_SIZE, parseDiscoverParams } from '@/features/discover/params';
 import { discover } from '@/features/discover/search';
@@ -293,8 +294,14 @@ async function DiscoverView({ searchParams }: { searchParams: SearchParams }) {
         </Notice>
       )}
       {result.unreachable && (
-        <Notice tone="watch" className="mt-6" title="The agent registry is not answering">
-          Showing only what Pokter could read. Results may be incomplete; nothing has been filled in to hide the gap.
+        <Notice tone="watch" className="mt-6" title="The registry index is not answering">
+          {result.lastReadAt ? (
+            <>
+              These are the agents as Pokter last read them, {ago(result.lastReadAt).toLowerCase()} — not a live reading, so a price or a description may have moved since, and an agent Pokter has never read is missing entirely. BNB Chain and the registry contract are unaffected; what is down is the index Pokter reads registrations from.
+            </>
+          ) : (
+            <>Showing only what Pokter could read. Results may be incomplete; nothing has been filled in to hide the gap.</>
+          )}
         </Notice>
       )}
       {!result.unreachable && result.incomplete.length > 0 && (

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createBreaker } from './breaker';
+import { getRegistryMirror } from './mirror';
 import { boundedFetch } from '@/lib/net/bounded';
 
 import type {
@@ -262,11 +263,27 @@ export function countAgents(chainId: ChainId): Promise<ScanPage<ScanAgent>> {
   );
 }
 
-export function getAgent(
+/*
+ * Kept as it is read, so the catalogue has something of its own to fall
+ * back on when the list routes fail. Write-through rather than a job of
+ * its own: the sweep already reads every agent on its roster one by one,
+ * and that roster comes from Pokter's store rather than from a list query,
+ * so the fallback fills without a single extra request.
+ *
+ * A store that will not write must not cost a reader their page, so the
+ * failure is swallowed — the only consequence is a thinner fallback.
+ */
+export async function getAgent(
   chainId: ChainId,
   tokenId: string,
 ): Promise<ScanAgentDetail> {
-  return scanFetch<ScanAgentDetail>(`/agents/${chainId}/${tokenId}`, {});
+  const agent = await scanFetch<ScanAgentDetail>(`/agents/${chainId}/${tokenId}`, {});
+  try {
+    getRegistryMirror().remember(agent);
+  } catch (error) {
+    console.warn(`[8004scan] could not keep the reading of ${chainId}/${tokenId}: ${String(error)}`);
+  }
+  return agent;
 }
 
 /**

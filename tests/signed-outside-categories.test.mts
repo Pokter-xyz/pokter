@@ -12,7 +12,7 @@ test('a signed agent outside the five categories is listed and counted, as uncla
   const market = code('lib/marketplace.ts');
   assert.match(market, /\.quotedAgents\(\)\s*\.filter\(\(a\) => !listed\.has\(`\$\{a\.chainId\}:\$\{a\.tokenId\}`\)/);
   assert.match(market, /const extra = searchableFrom\(\(await signedAgentRows\(signedElsewhere\)\)\.filter\(\(agent\) => isPromotableAgent\(agent\)\)\);/, 'classified by the same rule as a name search, and only ones Pokter would promote');
-  assert.match(market, /return \{ entries: \[\.\.\.entries, \.\.\.extra\], unreachable, incomplete \};/);
+  assert.match(market, /return \{ entries: \[\.\.\.entries, \.\.\.extra\], unreachable, incomplete, lastReadAt \};/);
   assert.match(market, /const SIGNED_ROW_LIMIT = 60;/, 'bounded');
   const counts = code('lib/agents/catalogue-counts.ts');
   assert.match(counts, /pricedInCategories: distinctAgentCount\(priced\.filter\(\(entry\) => entry\.listing\.category !== 'unclassified'\)/);

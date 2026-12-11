@@ -235,6 +235,64 @@ export function hireShortReply({
   return lines.join('\n');
 }
 
+/** One field an agent declares and the brief does not supply. */
+export interface HireQuestion {
+  key: string;
+  label: string;
+  question: string;
+  hint: string | null;
+  suggestion: string | null;
+}
+
+/** `KEY` as the placeholder a holder's answer replaces, in the style the review link uses. */
+function placeholder(key: string): string {
+  return (key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase() || 'ANSWER').slice(0, 40);
+}
+
+/**
+ * The agent declares inputs this request does not state, so there is
+ * nothing to quote yet.
+ *
+ * The refusal from `/api/hire/prepare` carries the questions precisely so
+ * that a buyer is not left to re-read a sentence to find the fix, and this
+ * surface printed the sentence without them: "Answer these and prepare
+ * again" followed by nothing to answer. A holder was stopped mid-hire with
+ * the money already in their wallet, and their assistant — correctly
+ * refusing to invent field values — offered to switch to another agent
+ * instead.
+ *
+ * So each question is printed with the key it answers, and the link that
+ * carries the answers back is written out with a placeholder per field,
+ * the way the review link is.
+ */
+export function hireNeedsInputsReply({
+  origin,
+  wallet,
+  choice,
+  message,
+  questions,
+}: {
+  origin: string;
+  wallet: string;
+  choice: Pick<HireChoice, 'bidId' | 'agentName'>;
+  message: string;
+  questions: HireQuestion[];
+}): string {
+  const link = `${boardHireUrl(origin, wallet, choice.bidId)}${questions.map((q) => `&a.${encodeURIComponent(q.key)}=${placeholder(q.key)}`).join('')}`;
+  const lines = [`${message.trim()} Nothing was sent.`, '', `${choice.agentName} needs ${questions.length === 1 ? 'one thing' : `${questions.length} things`} before it will quote:`];
+  questions.forEach((q, i) => {
+    lines.push(`${i + 1}. ${q.label} (${q.key}): ${q.question}`);
+    if (q.hint) lines.push(`   ${q.hint}`);
+    if (q.suggestion) lines.push(`   Suggested: ${q.suggestion}`);
+  });
+  lines.push(
+    '',
+    'Ask the holder each of these and use only their answers; never answer for them, and never invent a value.',
+    `Then open this link with each answer URL-encoded in place of the word in capitals: ${link}`,
+  );
+  return lines.join('\n');
+}
+
 /** Pokter would not hire this proposal for this wallet. */
 export function hireRefusedReply(reason: string): string {
   return /Nothing was (sent|prepared)\.?$/.test(reason.trim()) ? reason.trim() : `${reason.trim()} Nothing was sent.`;

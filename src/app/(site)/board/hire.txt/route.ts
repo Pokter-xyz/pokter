@@ -70,7 +70,14 @@ export async function GET(request: Request): Promise<Response> {
 
   const inner = innerRequestFor(request);
   const deps: HireDeps = {
-    cards: async (bids) => (await proposalCards(bids)).map((card) => ({ bid: card.bid, name: card.name, board: card.board })),
+    cards: async (bids) =>
+      (await proposalCards(bids)).map((card) => ({
+        bid: card.bid,
+        name: card.name,
+        board: card.board,
+        /* The row was already read for the card; dropping it here is what left a Failing agent looking like a price. */
+        evidence: card.row ? { verdict: card.row.verdict, rate: card.row.rate, probes: card.row.probes, sinceAnswer: card.row.sinceAnswer, awaitingAgent: card.row.awaitingAgent } : null,
+      })),
     prepare: async (body) => {
       const response = await prepareHireRoute(inner('/api/hire/prepare', body));
       const answer = (await response.json().catch(() => ({}))) as { requestKey?: string; state?: string; error?: string; message?: string; questions?: unknown };

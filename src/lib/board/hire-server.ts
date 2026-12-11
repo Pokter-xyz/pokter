@@ -12,6 +12,7 @@ import { AGENTIC_CHAIN_ID, type AgenticNext } from '@/lib/hire/agentic';
 import { agentNote, displayName } from '@/lib/assistant/mandate';
 import { requestToken } from '@/lib/network/tokens';
 import { fundsVerdict, type FundsHeld, type FundsVerdict } from './hire-funds';
+import { hireEvidenceLine, type AgentEvidence } from './hire-evidence';
 import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply';
 
 /**
@@ -59,7 +60,7 @@ export interface HireDeps {
   store?: ReturnType<typeof getBriefStore>;
   jobsOf?: (wallet: Address) => ReturnType<ReturnType<typeof getJobStore>['byClient']>;
   /** Each proposal's agent, its name and its PokterBoard rating, as the request page's cards read them. */
-  cards: (bids: Bid[]) => Promise<Array<{ bid: Bid; name: string; board: CardRating | null }>>;
+  cards: (bids: Bid[]) => Promise<Array<{ bid: Bid; name: string; board: CardRating | null; evidence?: AgentEvidence | null }>>;
   /** Prepare the hire through `prepare_hire`'s route; its key, or the refusal in its words. */
   prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string }>;
   /** The next call, read from the chain (`agenticNextFor`). */
@@ -93,7 +94,7 @@ function hireable(request: Brief, bids: readonly Bid[]): Bid[] {
   return request.state === 'open' ? [...bids] : [];
 }
 
-function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRating | null } | undefined): HireChoice {
+function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRating | null; evidence?: AgentEvidence | null } | undefined): HireChoice {
   return {
     bidId: bid.id,
     requestId: request.id,
@@ -104,6 +105,7 @@ function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRat
     deliverDays: bid.deliverDays,
     note: agentNote(bid.note, 240),
     rating: card?.board ? hireRatingLine(card.board) : 'PokterBoard cannot rate this agent.',
+    evidence: hireEvidenceLine(card?.evidence ?? null),
   };
 }
 

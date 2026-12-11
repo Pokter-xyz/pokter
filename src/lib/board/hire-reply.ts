@@ -26,6 +26,8 @@ export interface HireChoice {
   note: string | null;
   /** What Agent ID holders who paid it said on PokterBoard, in words (`hireRatingLine`). */
   rating: string;
+  /** What Pokter's own probes found (`hireEvidenceLine`); null when the agent is not in the catalogue. */
+  evidence: string | null;
 }
 
 /** A proposal already hired: its job. */
@@ -107,6 +109,8 @@ export function hireChoicesReply({
     for (const choice of group) {
       n += 1;
       lines.push(`${n}. ${choice.agentName}: ${choice.price}, delivered within ${days(choice.deliverDays)}. ${choice.rating} Its record: ${origin}${choice.agentPath}`);
+      /* Before the agent's own words, because this is the part the agent did not write. */
+      if (choice.evidence) lines.push(`   ${choice.evidence}`);
       if (choice.note) lines.push(`   Note: ${quoted(choice.note)}`);
       lines.push(`   To hire it, open: ${boardHireUrl(origin, wallet, choice.bidId)}`);
     }

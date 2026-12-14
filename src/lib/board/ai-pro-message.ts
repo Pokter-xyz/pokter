@@ -75,6 +75,7 @@ export function aiProHirePrompt({ origin, commerce, router }: { origin: string; 
     `Look up my Agentic Wallet address on BNB Chain, then open ${boardHireUrl(origin, '<that address>')} and read it.`,
     'Show me the proposals it lists and let me choose one; never choose for me.',
     'Then open the link it gives for the one I choose. If it says my wallet cannot pay yet, tell me what it is short of and ask me before swapping anything, then open the link again.',
+    'If it says the agent needs inputs the request did not give, ask me each question it lists and open the link it gives with my answers; never answer for me and never invent a value.',
     'It gives one contract call at a time: preview each from my Agentic Wallet on BNB Chain (chain 56), tell me what it does and what the preview shows, and send it only after I confirm that call.',
     'Once a call is confirmed on chain, open the same link again for the next one, until it says the job is funded.',
     `Only continue if a call goes to the ERC-8183 escrow ${commerce}, the escrow's dispute router ${router}, or, to approve the payment, the token it pays in, always with a value of 0, and an approval is for exactly the price.`,

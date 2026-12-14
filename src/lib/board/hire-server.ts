@@ -13,7 +13,7 @@ import { agentNote, displayName } from '@/lib/assistant/mandate';
 import { requestToken } from '@/lib/network/tokens';
 import { fundsVerdict, type FundsHeld, type FundsVerdict } from './hire-funds';
 import { hireEvidenceLine, type AgentEvidence } from './hire-evidence';
-import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply';
+import { hireRatingLine, type HireChoice, type HireQuestion, type HiredChoice } from './hire-reply';
 
 /**
  * Hiring a proposal on a PokterBoard request from Binance AI Pro, one
@@ -61,8 +61,13 @@ export interface HireDeps {
   jobsOf?: (wallet: Address) => ReturnType<ReturnType<typeof getJobStore>['byClient']>;
   /** Each proposal's agent, its name and its PokterBoard rating, as the request page's cards read them. */
   cards: (bids: Bid[]) => Promise<Array<{ bid: Bid; name: string; board: CardRating | null; evidence?: AgentEvidence | null }>>;
-  /** Prepare the hire through `prepare_hire`'s route; its key, or the refusal in its words. */
-  prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string }>;
+  /**
+   * Prepare the hire through `prepare_hire`'s route; its key, or the
+   * refusal in its words. A refusal that names the fields the agent
+   * declares carries them, so the holder can be asked rather than told to
+   * find them.
+   */
+  prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string; questions?: HireQuestion[] }>;
   /** The next call, read from the chain (`agenticNextFor`). */
   next: (input: { requestKey: string; wallet: Address; searchFrom: string | null; deliverDays: number }) => Promise<AgenticAnswer>;
   /** What the wallet holds of the proposal's token and of BNB, and what gas costs now. */
@@ -81,6 +86,7 @@ export type HireStepOutcome =
   | { kind: 'waiting'; choice: HireChoice; givenAt: string }
   | { kind: 'funded'; choice: HireChoice; jobId: string }
   | { kind: 'short'; choice: HireChoice; verdict: Extract<FundsVerdict, { ok: false }> }
+  | { kind: 'needs-inputs'; choice: HireChoice; reason: string; questions: HireQuestion[] }
   | { kind: 'stopped'; choice: HireChoice; reason: string; lapsed: boolean };
 
 /* Requests a wallet posted on PokterBoard, on the chain an Agentic Wallet hires on, and not withdrawn. */
@@ -144,7 +150,7 @@ export async function boardHireChoices(wallet: Address, deps: HireDeps): Promise
  * time, then whatever the chain says comes next. `again` forgets the job a
  * create call made, for a hire whose signed price lapsed before funding.
  */
-export async function boardHireStep(wallet: Address, bidId: string, options: { again?: boolean }, deps: HireDeps): Promise<HireStepOutcome> {
+export async function boardHireStep(wallet: Address, bidId: string, options: { again?: boolean; answers?: Record<string, string> }, deps: HireDeps): Promise<HireStepOutcome> {
   const store = deps.store ?? getBriefStore();
   const now = deps.now ?? Date.now();
   const bid = /^[0-9a-f-]{36}$/i.test(bidId) ? store.bid(bidId) : null;
@@ -201,8 +207,14 @@ export async function boardHireStep(wallet: Address, bidId: string, options: { a
       paymentToken: token.address,
       /* A proposal chosen by signature is hired as that choice, so the prepared hire names it. */
       ...(request.awardedBidId === bid.id ? { proposalId: bid.id } : {}),
+      /* The holder's answers to the agent's own declared inputs, bound to the keys they were asked for. */
+      ...(options.answers && Object.keys(options.answers).length > 0 ? { answers: options.answers } : {}),
     });
-    if (!prepared.ok) return { kind: 'refused', reason: prepared.reason };
+    if (!prepared.ok) {
+      /* A refusal that names fields is a question, not a dead end: it is answerable and the hire resumes. */
+      if (prepared.questions && prepared.questions.length > 0) return { kind: 'needs-inputs', choice, reason: prepared.reason, questions: prepared.questions };
+      return { kind: 'refused', reason: prepared.reason };
+    }
     store.startBoardHire(wallet, bid.id, prepared.requestKey, new Date(now).toISOString());
     row = store.boardHire(wallet, bid.id)!;
   }

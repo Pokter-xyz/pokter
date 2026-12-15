@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 import { catalogueChanged } from '@/lib/catalogue-version';
 import { readBriefQuote, writeBriefQuote } from '@/lib/history/brief-quote-query';
+import { readCoverageByMonth, type CoverageMonth } from '@/lib/census/history-query';
 import { readLastProbedAt, readProbeTotals } from '@/lib/history/stats-query';
 import { readAgentDays, readAgentYear, readMedianLatency, readRateDistribution, type AgentDay, type AgentYear } from '@/lib/wrapped/query';
 import type { CorrectableProbe, ProbeCorrection } from './corrections';
@@ -197,6 +198,8 @@ export interface ProbeStore {
   yearFor(chainId: number, tokenId: string, since: string): { year: AgentYear; days: AgentDay[] };
   /** What the rest of a chain did over the same span, for a rank and a comparison. */
   chainBaseline(chainId: number, since: string, minProbes: number): { rates: number[]; medianMs: number | null };
+  /** How many agents were called each month, and how many of them answered. */
+  coverageByMonth(): CoverageMonth[];
   /** The most recent probes taken, newest first, across all agents. */
   recent(limit: number): ProbeRecord[];
 }
@@ -876,6 +879,10 @@ class SqliteProbeStore implements ProbeStore {
 
   chainBaseline(chainId: number, since: string, minProbes: number): { rates: number[]; medianMs: number | null } {
     return { rates: readRateDistribution(this.db, chainId, since, minProbes), medianMs: readMedianLatency(this.db, chainId, since) };
+  }
+
+  coverageByMonth(): CoverageMonth[] {
+    return readCoverageByMonth(this.db);
   }
 
   stats(chainId?: number): StoreStats {

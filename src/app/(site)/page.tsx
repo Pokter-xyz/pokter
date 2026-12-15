@@ -6,7 +6,9 @@ import { FLAGSHIP_CATEGORY_ORDER } from '@/lib/agents/flagship-playbooks';
 import { CAMPAIGN_END_LABEL, isCampaignLive } from '@/lib/campaign/window';
 import { ESCROW_NETWORKS_LABEL, escrowAvailabilityLine, IS_TESTNET, MAINNET_ESCROW } from '@/lib/network/presentation';
 import { moneyWords } from '@/lib/integration/currencies';
+import { measuredRecord } from '@/lib/census/history';
 import { loadHome } from '@/features/home/data';
+import { MeasuredOverTime } from '@/features/landing/MeasuredOverTime';
 import { Inspection } from '@/features/home/Inspection';
 import { TaskSearch } from '@/features/home/TaskSearch';
 import { OUTCOMES } from '@/features/home/outcomes';
@@ -63,6 +65,8 @@ function count(value: number | null | undefined) {
 export default async function HomePage() {
   const [home, film] = await Promise.all([loadHome(), filmRecordFor(FILM_JOB.chainId, FILM_JOB.jobId).catch(() => null)]);
   const checkedAt = lastCheckAt();
+  /* The same record over months: whether the gap is closing, which no count of today can say. */
+  const trend = measuredRecord();
   /*
    * Four counts, not one funnel.
    *
@@ -349,6 +353,18 @@ export default async function HomePage() {
             ))}
           </dl>
         </details>
+
+        {/*
+          The counts above are today. This is the same record by month, and
+          it answers the one question a snapshot cannot: whether the gap
+          between called and answered is closing. Left out entirely when
+          there is not enough of a record to read a direction from.
+        */}
+        {trend.length > 1 && (
+          <Reveal className="mt-14">
+            <MeasuredOverTime months={trend} />
+          </Reveal>
+        )}
 
         <div className="mt-14 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-14">
           <Reveal className="flex flex-col gap-8">

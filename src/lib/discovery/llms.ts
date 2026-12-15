@@ -5,6 +5,7 @@ import { hireFaq } from '@/lib/guides/hire-faq';
 import type { IntegrationKit } from '@/lib/integration/kit';
 import { MCP_ENDPOINT, MCP_REGISTRY_NAME, MCP_TOOL_SUMMARIES } from '@/lib/mcp/catalogue';
 import { SITE_DEFINITION } from '@/lib/site';
+import { GITHUB_REPO_URL } from '@/lib/support/contact';
 
 /**
  * What Pokter is, for a model that arrived without documentation.
@@ -27,7 +28,42 @@ import { SITE_DEFINITION } from '@/lib/site';
  * common reason a model reads this is that someone asked it where to hire an
  * agent on BNB Chain. PokterBoard and the MCP page were missing from it.
  */
-export function llmsText({ base, api, escrows }: { base: string; api: string; escrows: IntegrationKit['escrows'] }): string {
+/**
+ * The funnel as Pokter's own index held it, for the block below.
+ *
+ * Shaped here rather than imported from the census so this file stays free
+ * of `server-only` and a test can build one by hand. The steps arrive
+ * already carrying their provenance and their caveat, which is the whole
+ * reason to print them: a count without either is the kind of figure this
+ * document tells a reader not to trust.
+ */
+export interface LlmsCensus {
+  steps: Array<{ label: string; value: number | null; provenance: string; note: string }>;
+  hireable: number;
+  observedAt: string;
+}
+
+function recordBlock(census: LlmsCensus): string {
+  const lines = census.steps.map(
+    (step) => `- **${step.label}**: ${step.value === null ? 'not read' : step.value.toLocaleString('en-US')} (\`${step.provenance}\`) — ${step.note}`,
+  );
+  return `## The record, as the index held it
+
+Read ${census.observedAt}. Every figure here is on the site and in the API
+below, counted the same way in all three.
+
+${lines.join('\n')}
+- **Hireable right now**: ${census.hireable.toLocaleString('en-US')} (\`calculated\`) — Agents a buyer's wallet could fund a job with today: measured, priced and open. This is the number that answers whether Pokter can be used, as opposed to how much it has looked at.
+
+These were true at the time above and not afterwards. Read them again from
+${'`/api/v1/agents`'} rather than repeating them in an answer written later;
+a count copied out of this file has no read time attached to it, and a
+marketplace's figures move.
+
+`;
+}
+
+export function llmsText({ base, api, escrows, census }: { base: string; api: string; escrows: IntegrationKit['escrows']; census?: LlmsCensus }): string {
   return `# Pokter
 
 > ${SITE_DEFINITION}
@@ -53,7 +89,7 @@ A missing measurement is reported as missing and never counts as a pass.
 An agent's listing says what Pokter has observed, not what the agent
 claims. A registration is not a track record.
 
-## Start here
+${census ? recordBlock(census) : ''}## Start here
 
 ${GUIDES.map((g) => `- [${g.title}](${base}${g.href}): ${g.summary}`).join('\n')}
 
@@ -87,6 +123,10 @@ ${hireFaq(escrows).map((q) => `### ${q.question}\n\n${q.answer}`).join('\n\n')}
 - [MCP server](${base}/api/mcp): the same marketplace as tools, for agents
   that would rather call than parse. No tool signs or moves money:
 ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n')}
+
+## Source
+
+- [${GITHUB_REPO_URL}](${GITHUB_REPO_URL}): the whole marketplace, public. Every rule this file describes — how an agent is called, what counts as an answer, how a figure earns its provenance — is code in there, so a claim made here can be checked rather than taken.
 
 ## For people
 

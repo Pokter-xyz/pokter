@@ -7,6 +7,8 @@ import {
   listFeedbacks,
   searchAgents,
 } from '@/lib/scan/client';
+import { withLastReading } from '@/lib/scan/last-reading';
+import { getRegistryMirror } from '@/lib/scan/mirror';
 import type { ChainId, ScanAgent, ScanAgentDetail } from '@/lib/scan/types';
 import { BSC_MAINNET, BSC_TESTNET } from '@/lib/scan/types';
 import { classify, scoreCategories, CATEGORIES } from '@/lib/agents/categories';
@@ -252,12 +254,18 @@ function rank(listing: Listing): number {
  * whose every read failed came back as an empty list, indistinguishable
  * from a category with no agents in it, so an outage reached the reader as
  * "nothing matches".
+ *
+ * When reads do fail, the candidates are topped up from Pokter's own last
+ * reading of each agent, which the single-agent reads keep. Those rows go
+ * through the same classifier and ranking as live ones, so nothing is
+ * listed here that a live read would not have listed; what changes is only
+ * how recently it was read, which `readAt` carries out to the reader.
  */
 const readCategory = cache(async function readCategory(
   category: Category,
   chainId: ChainId,
   limit: number,
-): Promise<{ listings: Listing[]; failed: number; total: number }> {
+): Promise<{ listings: Listing[]; failed: number; total: number; fromLastReading: number; readAt: string | null }> {
   const queries = DISCOVERY_QUERIES[category];
 
   const empty = { items: [] as ScanAgent[], total: 0, limit: 0, offset: 0 };
@@ -281,7 +289,11 @@ const readCategory = cache(async function readCategory(
     }),
   );
 
-  const candidates = dedupe(pages.flatMap((p) => p.items));
+  const { candidates, fromLastReading, readAt } = withLastReading(
+    dedupe(pages.flatMap((p) => p.items)),
+    failed,
+    () => KEYWORD_TERMS[category].flatMap((term) => getRegistryMirror().search(chainId, term, limit * 3)),
+  );
 
   const scored: Listing[] = candidates
     .map((agent) => {
@@ -305,16 +317,19 @@ const readCategory = cache(async function readCategory(
     collapseClones(scored).sort((a, b) => rank(b) - rank(a)),
     MAX_LISTINGS_PER_OWNER_PER_CATEGORY,
   ).slice(0, limit);
-  return { listings, failed, total: lookups.length };
+  return { listings, failed, total: lookups.length, fromLastReading, readAt };
 });
 
-/** Throws when every registry read for the category failed: that is an outage, not an empty category. */
+/**
+ * Throws when every registry read for the category failed and the last
+ * reading held nothing either: that is an outage, not an empty category.
+ */
 export async function listCategory(
   category: Category,
   { chainId = BSC_MAINNET, limit = 8 }: { chainId?: ChainId; limit?: number } = {},
 ): Promise<Listing[]> {
   const read = await readCategory(category, chainId, limit);
-  if (read.total > 0 && read.failed === read.total) {
+  if (read.total > 0 && read.failed === read.total && read.listings.length === 0) {
     throw new Error(`The registry did not answer any read for ${category} on chain ${chainId}.`);
   }
   return read.listings;
@@ -367,10 +382,18 @@ export async function listMarketplaceWithStatus(
   unreachable: boolean;
   /** Categories where some or all registry reads failed, so listings may be missing. */
   incomplete: Array<{ category: Category; chainId: ChainId }>;
+  /**
+   * When the newest listing that came from Pokter's own last reading was
+   * read, or null if every listing here came from a live read. A reader
+   * told the registry is not answering needs to know how old the answer
+   * they are looking at is.
+   */
+  lastReadAt: string | null;
 }> {
   const chains = options.chainId ? [options.chainId] : LISTED_CHAINS;
   let attempts = 0;
   let failures = 0;
+  let lastReadAt: string | null = null;
   const incomplete: Array<{ category: Category; chainId: ChainId }> = [];
 
   // All categories at once. The inner fan-out is what used to trip the
@@ -379,9 +402,10 @@ export async function listMarketplaceWithStatus(
   const sections = await mapWithConcurrency(CATEGORIES, 4, async ({ id }) => {
     const perChain = await mapWithConcurrency(chains, 2, async (chainId) => {
       attempts += 1;
-      const read = await readCategory(id, chainId, options.limit ?? 8).catch(() => ({ listings: [] as Listing[], failed: 1, total: 1 }));
+      const read = await readCategory(id, chainId, options.limit ?? 8).catch(() => ({ listings: [] as Listing[], failed: 1, total: 1, fromLastReading: 0, readAt: null }));
       if (read.failed > 0) incomplete.push({ category: id, chainId });
       if (read.total > 0 && read.failed === read.total) failures += 1;
+      if (read.fromLastReading > 0 && read.readAt && (lastReadAt === null || read.readAt > lastReadAt)) lastReadAt = read.readAt;
       return read.listings;
     });
     return { category: id, listings: perChain.flat() };
@@ -389,7 +413,7 @@ export async function listMarketplaceWithStatus(
 
   await addEnrolledMisses(sections, chains);
 
-  return { sections, unreachable: attempts > 0 && failures === attempts, incomplete };
+  return { sections, unreachable: attempts > 0 && failures === attempts, incomplete, lastReadAt };
 }
 
 /**
@@ -798,13 +822,27 @@ export async function searchByName(
   const term = query.trim();
   if (term.length < 3) return [];
 
+  /*
+   * A failed read falls back to Pokter's own last reading of the agents it
+   * has met. A name search is where this matters most: someone typing an
+   * agent's name has been told it exists, and "no such agent" is the one
+   * answer that is certainly wrong.
+   */
+  let failed = 0;
   const pages = await Promise.all(
     LISTED_CHAINS.map((chainId) =>
-      listAgents({ chainId, search: term, limit }).catch(() => ({ items: [] as ScanAgent[] })),
+      listAgents({ chainId, search: term, limit }).catch(() => {
+        failed += 1;
+        return { items: [] as ScanAgent[] };
+      }),
     ),
   );
-  const found = dedupe(pages.flatMap((page) => page.items)).slice(0, limit);
-  return searchableFrom(found);
+  const { candidates } = withLastReading(
+    dedupe(pages.flatMap((page) => page.items)),
+    failed,
+    () => LISTED_CHAINS.flatMap((chainId) => getRegistryMirror().search(chainId, term, limit)),
+  );
+  return searchableFrom(candidates.slice(0, limit));
 }
 
 /**
@@ -858,6 +896,8 @@ type SearchableWithStatus = {
   entries: SearchableWithHistory[];
   unreachable: boolean;
   incomplete: Array<{ category: Category; chainId: ChainId }>;
+  /** See `listMarketplaceWithStatus`: when the oldest-sourced listing here was read. */
+  lastReadAt: string | null;
 };
 
 /** How long one built catalogue serves every request. Its stores change when the sweep runs, about every ten minutes. */
@@ -946,7 +986,7 @@ async function buildSearchableWithStatus(
    * 20 October put the probe history at roughly 16ms of a request, so if the
    * remainder is also small the cost is in the registry read and not here.
    */
-  const { sections, unreachable, incomplete } = await timed('catalogue.registry', () =>
+  const { sections, unreachable, incomplete, lastReadAt } = await timed('catalogue.registry', () =>
     listMarketplaceWithStatus(options),
   );
   const store = getProbeStore();
@@ -1013,7 +1053,7 @@ async function buildSearchableWithStatus(
   /* Only ones Pokter would promote: this path exists to surface agents for hire, so an identity that says it is a test stays findable by its name or ID and is not added here (`isPromotableAgent`). */
   const extra = searchableFrom((await signedAgentRows(signedElsewhere)).filter((agent) => isPromotableAgent(agent)));
 
-  return { entries: [...entries, ...extra], unreachable, incomplete };
+  return { entries: [...entries, ...extra], unreachable, incomplete, lastReadAt };
 }
 
 /*

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { getAddress, type Address } from 'viem';
+import { getAddress, parseUnits, type Address } from 'viem';
 
 import type { CardRating } from '@/lib/board/card-rating';
 import { hireForChosenProposal } from '@/lib/briefs/hired';
@@ -11,7 +11,9 @@ import type { AgenticAnswer } from '@/lib/hire/agentic-server';
 import { AGENTIC_CHAIN_ID, type AgenticNext } from '@/lib/hire/agentic';
 import { agentNote, displayName } from '@/lib/assistant/mandate';
 import { requestToken } from '@/lib/network/tokens';
-import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply';
+import { fundsVerdict, type FundsHeld, type FundsVerdict } from './hire-funds';
+import { hireEvidenceLine, type AgentEvidence } from './hire-evidence';
+import { hireRatingLine, type HireChoice, type HireQuestion, type HiredChoice } from './hire-reply';
 
 /**
  * Hiring a proposal on a PokterBoard request from Binance AI Pro, one
@@ -39,6 +41,18 @@ import { hireRatingLine, type HireChoice, type HiredChoice } from './hire-reply'
  * proposal chosen on it.
  */
 
+/**
+ * The price the agent signed, in the token's smallest unit.
+ *
+ * `priceRaw` is what the bidder signed and is exact. `priceU` is the same
+ * number as a float for display, so it is only the fallback, for proposals
+ * stored before the raw price was kept.
+ */
+function signedPrice(bid: Pick<Bid, 'priceRaw' | 'priceU'>, decimals: number): bigint {
+  if (/^\d+$/.test(bid.priceRaw ?? '')) return BigInt(bid.priceRaw);
+  return parseUnits(String(bid.priceU), decimals);
+}
+
 /** How long after the create call was handed out an empty search is read as "not landed yet" rather than "not sent". */
 export const CREATE_WAIT_MS = 90_000;
 
@@ -46,11 +60,18 @@ export interface HireDeps {
   store?: ReturnType<typeof getBriefStore>;
   jobsOf?: (wallet: Address) => ReturnType<ReturnType<typeof getJobStore>['byClient']>;
   /** Each proposal's agent, its name and its PokterBoard rating, as the request page's cards read them. */
-  cards: (bids: Bid[]) => Promise<Array<{ bid: Bid; name: string; board: CardRating | null }>>;
-  /** Prepare the hire through `prepare_hire`'s route; its key, or the refusal in its words. */
-  prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string }>;
+  cards: (bids: Bid[]) => Promise<Array<{ bid: Bid; name: string; board: CardRating | null; evidence?: AgentEvidence | null }>>;
+  /**
+   * Prepare the hire through `prepare_hire`'s route; its key, or the
+   * refusal in its words. A refusal that names the fields the agent
+   * declares carries them, so the holder can be asked rather than told to
+   * find them.
+   */
+  prepare: (body: Record<string, unknown>) => Promise<{ ok: true; requestKey: string } | { ok: false; reason: string; questions?: HireQuestion[] }>;
   /** The next call, read from the chain (`agenticNextFor`). */
   next: (input: { requestKey: string; wallet: Address; searchFrom: string | null; deliverDays: number }) => Promise<AgenticAnswer>;
+  /** What the wallet holds of the proposal's token and of BNB, and what gas costs now. */
+  funds?: (wallet: Address, token: Address) => Promise<FundsHeld>;
   now?: number;
 }
 
@@ -64,6 +85,8 @@ export type HireStepOutcome =
   | { kind: 'call'; choice: HireChoice; next: Extract<AgenticNext, { state: 'call' }> }
   | { kind: 'waiting'; choice: HireChoice; givenAt: string }
   | { kind: 'funded'; choice: HireChoice; jobId: string }
+  | { kind: 'short'; choice: HireChoice; verdict: Extract<FundsVerdict, { ok: false }> }
+  | { kind: 'needs-inputs'; choice: HireChoice; reason: string; questions: HireQuestion[] }
   | { kind: 'stopped'; choice: HireChoice; reason: string; lapsed: boolean };
 
 /* Requests a wallet posted on PokterBoard, on the chain an Agentic Wallet hires on, and not withdrawn. */
@@ -77,7 +100,7 @@ function hireable(request: Brief, bids: readonly Bid[]): Bid[] {
   return request.state === 'open' ? [...bids] : [];
 }
 
-function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRating | null } | undefined): HireChoice {
+function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRating | null; evidence?: AgentEvidence | null } | undefined): HireChoice {
   return {
     bidId: bid.id,
     requestId: request.id,
@@ -88,6 +111,7 @@ function choiceOf(request: Brief, bid: Bid, card: { name: string; board: CardRat
     deliverDays: bid.deliverDays,
     note: agentNote(bid.note, 240),
     rating: card?.board ? hireRatingLine(card.board) : 'PokterBoard cannot rate this agent.',
+    evidence: hireEvidenceLine(card?.evidence ?? null),
   };
 }
 
@@ -126,7 +150,7 @@ export async function boardHireChoices(wallet: Address, deps: HireDeps): Promise
  * time, then whatever the chain says comes next. `again` forgets the job a
  * create call made, for a hire whose signed price lapsed before funding.
  */
-export async function boardHireStep(wallet: Address, bidId: string, options: { again?: boolean }, deps: HireDeps): Promise<HireStepOutcome> {
+export async function boardHireStep(wallet: Address, bidId: string, options: { again?: boolean; answers?: Record<string, string> }, deps: HireDeps): Promise<HireStepOutcome> {
   const store = deps.store ?? getBriefStore();
   const now = deps.now ?? Date.now();
   const bid = /^[0-9a-f-]{36}$/i.test(bidId) ? store.bid(bidId) : null;
@@ -153,8 +177,25 @@ export async function boardHireStep(wallet: Address, bidId: string, options: { a
   const already = hireForChosenProposal((deps.jobsOf ?? ((w) => getJobStore().byClient(w)))(wallet), request, bid);
   if (already && !already.returned) return funded(already.jobId);
 
+  /*
+   * Before the first call, and before each later one, because every call
+   * before funding succeeds on a balance of zero. See `hire-funds.ts`:
+   * stopping here costs the holder one fetch, and not stopping costs them
+   * four confirmed transactions and a job nobody can fund.
+   *
+   * A read that fails is not a shortfall. The holder keeps the hire they
+   * would have had before this check existed, which is the behaviour this
+   * only ever improves on.
+   */
   let row = store.boardHire(wallet, bid.id);
   if (row?.jobId) return funded(row.jobId);
+  if (deps.funds) {
+    const held = await deps.funds(wallet, token.address).catch(() => null);
+    if (held) {
+      const verdict = fundsVerdict(held, { price: signedPrice(bid, token.decimals), decimals: token.decimals, symbol: token.symbol });
+      if (!verdict.ok) return { kind: 'short', choice, verdict };
+    }
+  }
   if (!row) {
     const prepared = await deps.prepare({
       chainId: bid.agentChainId,
@@ -166,8 +207,14 @@ export async function boardHireStep(wallet: Address, bidId: string, options: { a
       paymentToken: token.address,
       /* A proposal chosen by signature is hired as that choice, so the prepared hire names it. */
       ...(request.awardedBidId === bid.id ? { proposalId: bid.id } : {}),
+      /* The holder's answers to the agent's own declared inputs, bound to the keys they were asked for. */
+      ...(options.answers && Object.keys(options.answers).length > 0 ? { answers: options.answers } : {}),
     });
-    if (!prepared.ok) return { kind: 'refused', reason: prepared.reason };
+    if (!prepared.ok) {
+      /* A refusal that names fields is a question, not a dead end: it is answerable and the hire resumes. */
+      if (prepared.questions && prepared.questions.length > 0) return { kind: 'needs-inputs', choice, reason: prepared.reason, questions: prepared.questions };
+      return { kind: 'refused', reason: prepared.reason };
+    }
     store.startBoardHire(wallet, bid.id, prepared.requestKey, new Date(now).toISOString());
     row = store.boardHire(wallet, bid.id)!;
   }

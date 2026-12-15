@@ -49,6 +49,12 @@ export interface DiscoverResult {
    */
   filterCounts: FilterCounts;
   unreachable: boolean;
+  /**
+   * When the newest result that came from Pokter's own last reading was
+   * read, or null when every result here came from a live read. What the
+   * reader needs beside an outage notice is the age of what they can see.
+   */
+  lastReadAt: string | null;
   /** Category labels on a chain where a registry read failed, so results there may be missing. */
   incomplete: string[];
 }
@@ -92,7 +98,7 @@ function haystack(entry: SearchableAgent) {
  * Every result carries the reason it matched, in words.
  */
 export async function discover(params: DiscoverParams): Promise<DiscoverResult> {
-  const { entries, unreachable, incomplete } = await listSearchableWithStatus({ limit: CATALOGUE_PER_CATEGORY });
+  const { entries, unreachable, incomplete, lastReadAt } = await listSearchableWithStatus({ limit: CATALOGUE_PER_CATEGORY });
   const promotable = entries.filter((entry) => isPromotableAgent(entry.listing.agent));
 
   const q = params.q.trim();
@@ -313,6 +319,7 @@ export async function discover(params: DiscoverParams): Promise<DiscoverResult> 
     },
     suggestions,
     unreachable,
+    lastReadAt,
     incomplete: [...new Set(incomplete.map(({ category, chainId }) => `${CATEGORY_BY_ID.get(category)?.label ?? category} on ${chainLabel(chainId)}`))],
   };
 }

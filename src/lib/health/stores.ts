@@ -53,6 +53,7 @@ export const STORES: readonly StoreDescriptor[] = [
   { name: 'x402Calls', variable: 'X402_DB_PATH', fallback: './data/x402.db' },
   { name: 'scoutChats', variable: 'SCOUT_DB_PATH', fallback: './data/scout.db' },
   { name: 'mcpUsage', variable: 'MCP_USAGE_DB_PATH', fallback: './data/mcp-usage.db' },
+  { name: 'registryReadings', variable: 'REGISTRY_DB_PATH', fallback: './data/registry.db' },
 ];
 
 /** Where a store will actually be written, given the current environment. */

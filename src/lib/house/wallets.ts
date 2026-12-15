@@ -35,6 +35,33 @@ export const HOUSE_MAINNET_AGENT_IDS: Readonly<Record<string, string>> = {
   touchstone: '374115',
 };
 
+/**
+ * The same agents' registrations on BNB Testnet, each owned by the same
+ * wallet, read back from the testnet registry (`ownerOf`) before they were
+ * written here.
+ *
+ * A mainnet hire page offers testnet by handing over to the agent's own
+ * testnet registration, found by owner through 8004scan
+ * (`ownRegistration`). When 8004scan's agent list failed, Pokter's own
+ * agents lost their testnet option, which their own registrations here
+ * never needed it for.
+ */
+export const HOUSE_TESTNET_AGENT_IDS: Readonly<Record<string, string>> = {
+  brinkwatch: '2618',
+  cresthold: '2619',
+  centreline: '2620',
+  gridloom: '2621',
+  touchstone: '2622',
+};
+
+/** A house agent's own registration on a chain, by the wallet that owns it; null for any other wallet or chain. */
+export function houseRegistrationOn(chainId: number, owner: string): { chainId: number; tokenId: string } | null {
+  const slug = Object.entries(HOUSE_AGENT_WALLETS).find(([, wallet]) => wallet.toLowerCase() === owner.toLowerCase())?.[0];
+  if (!slug) return null;
+  const tokenId = chainId === 56 ? HOUSE_MAINNET_AGENT_IDS[slug] : chainId === 97 ? HOUSE_TESTNET_AGENT_IDS[slug] : undefined;
+  return tokenId ? { chainId, tokenId } : null;
+}
+
 const LOWER = new Set(Object.values(HOUSE_AGENT_WALLETS).map((address) => address.toLowerCase()));
 
 /** Whether an agent is run by Pokter: owned by, or paying out to, a house wallet. */

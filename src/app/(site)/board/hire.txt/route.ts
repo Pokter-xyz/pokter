@@ -6,17 +6,21 @@ import { POST as jobsIndexRoute } from '@/app/api/jobs/index/route';
 import { POST as notifyFundedRoute } from '@/app/api/notify-funded/route';
 import { proposalCards } from '@/features/briefs/proposal-cards';
 import { logAndPublic } from '@/lib/api/public-error';
+import { readHireFunds } from '@/lib/board/hire-funds-read';
 import { boardHireChoices, boardHireStep, type HireDeps } from '@/lib/board/hire-server';
 import {
   hireCallReply,
   hireChoicesReply,
   hireFundedReply,
   hireNoProposalsReply,
+  hireNeedsInputsReply,
   hireNoRequestsReply,
   hireRefusedReply,
+  hireShortReply,
   hireStoppedReply,
   hireUsageReply,
   hireWaitingReply,
+  type HireQuestion,
 } from '@/lib/board/hire-reply';
 import { describeSeconds } from '@/lib/erc8183/deadline';
 import { disputeWindowSeconds } from '@/lib/erc8183/dispute-window';
@@ -68,15 +72,28 @@ export async function GET(request: Request): Promise<Response> {
 
   const inner = innerRequestFor(request);
   const deps: HireDeps = {
-    cards: async (bids) => (await proposalCards(bids)).map((card) => ({ bid: card.bid, name: card.name, board: card.board })),
+    cards: async (bids) =>
+      (await proposalCards(bids)).map((card) => ({
+        bid: card.bid,
+        name: card.name,
+        board: card.board,
+        /* The row was already read for the card; dropping it here is what left a Failing agent looking like a price. */
+        evidence: card.row ? { verdict: card.row.verdict, rate: card.row.rate, probes: card.row.probes, sinceAnswer: card.row.sinceAnswer, awaitingAgent: card.row.awaitingAgent } : null,
+      })),
     prepare: async (body) => {
       const response = await prepareHireRoute(inner('/api/hire/prepare', body));
-      const answer = (await response.json().catch(() => ({}))) as { requestKey?: string; state?: string; error?: string; message?: string; questions?: unknown };
+      const answer = (await response.json().catch(() => ({}))) as { requestKey?: string; state?: string; error?: string; message?: string; questions?: HireQuestion[] };
       if (answer.requestKey && (response.ok || answer.state === 'funded')) return { ok: true, requestKey: answer.requestKey };
-      return { ok: false, reason: `Pokter could not prepare the hire: ${answer.error ?? answer.message ?? 'the agent did not give a price for this request.'}` };
+      return {
+        ok: false,
+        reason: `Pokter could not prepare the hire: ${answer.error ?? answer.message ?? 'the agent did not give a price for this request.'}`,
+        /* Carried rather than dropped: the sentence says "answer these", and these are them. */
+        questions: Array.isArray(answer.questions) ? answer.questions : undefined,
+      };
     },
     next: ({ requestKey, wallet: from, searchFrom, deliverDays }) =>
       agenticNextFor({ requestKey, wallet: from, jobId: null, searchFrom, deliverDays, inner, routes: { quote: quoteForBriefRoute, index: jobsIndexRoute, notify: notifyFundedRoute } }),
+    funds: readHireFunds,
   };
   const window = () =>
     disputeWindowSeconds(AGENTIC_CHAIN_ID)
@@ -87,12 +104,23 @@ export async function GET(request: Request): Promise<Response> {
   try {
     if (!proposal) return await listReply(origin, wallet, deps, window);
     const again = ['1', 'true', 'yes'].includes((url.searchParams.get('again') ?? '').toLowerCase());
-    const outcome = await boardHireStep(wallet, proposal, { again }, deps);
+    /* `a.<field>=<answer>`, as `hireNeedsInputsReply` writes the link. An answer left as its placeholder was never answered. */
+    const answers: Record<string, string> = {};
+    for (const [param, value] of url.searchParams) {
+      if (!param.startsWith('a.') || param.length <= 2) continue;
+      const given = value.trim();
+      if (given && !/^[A-Z][A-Z0-9_]*$/.test(given)) answers[param.slice(2)] = given.slice(0, 2_000);
+    }
+    const outcome = await boardHireStep(wallet, proposal, { again, answers }, deps);
     switch (outcome.kind) {
       case 'refused':
         return reply(hireRefusedReply(outcome.reason), 'refused');
       case 'waiting':
         return reply(hireWaitingReply(origin, wallet, outcome.choice.bidId, outcome.givenAt), 'waiting');
+      case 'needs-inputs':
+        return reply(hireNeedsInputsReply({ origin, wallet, choice: outcome.choice, message: outcome.reason, questions: outcome.questions }), 'needs-inputs');
+      case 'short':
+        return reply(hireShortReply({ origin, wallet, choice: outcome.choice, verdict: outcome.verdict }), 'short');
       case 'stopped':
         return reply(hireStoppedReply({ origin, wallet, bidId: outcome.choice.bidId, reason: outcome.reason, lapsed: outcome.lapsed }), outcome.lapsed ? 'lapsed' : 'stopped');
       case 'funded':

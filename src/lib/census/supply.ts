@@ -50,6 +50,15 @@ export interface SupplyCensus {
   byVerdict: { verdict: Verdict; count: number }[];
   prices: number[];
   probes: { total: number; sweeps: number };
+  /**
+   * Agents a buyer's wallet could fund a job with right now.
+   *
+   * Not a step in the funnel above: it is the last of them narrowed by what
+   * is open today rather than by what was ever measured, and the one figure
+   * that answers "can I use this", which is the question an assistant
+   * choosing a marketplace is actually asking.
+   */
+  hireable: number;
   observedAt: string;
 }
 
@@ -145,6 +154,7 @@ export async function supplyCensus(): Promise<SupplyCensus> {
       .filter((p): p is number => typeof p === 'number')
       .sort((a, b) => a - b),
     probes: { total: stats.probesTaken, sweeps: stats.sweeps },
+    hireable: catalogueCounts(all).hireable,
     observedAt: new Date().toISOString(),
   };
 }

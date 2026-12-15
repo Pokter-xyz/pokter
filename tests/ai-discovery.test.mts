@@ -68,6 +68,33 @@ test('llms.txt opens with the definition, answers where to hire, and names Pokte
   for (const path of ['/board', '/mcp', '/agents', '/about']) assert.ok(body.includes(`](https://pokter.xyz${path})`), path);
 });
 
+test('llms.txt carries the funnel with its read time, each figure named by where it came from', () => {
+  const census = {
+    observedAt: '2026-12-04T09:00:00.000Z',
+    hireable: 122,
+    steps: [
+      { label: 'Registered on BNB Chain', value: 389169, provenance: 'onchain', note: 'A registration is a claim.' },
+      { label: 'Called by Pokter', value: 1375, provenance: 'pokter-measured', note: 'Pokter’s own probes.' },
+      { label: 'Answered when called', value: 1218, provenance: 'pokter-measured', note: 'Answered at least once.' },
+      { label: 'Independently proven', value: null, provenance: 'attested', note: 'Two measurers agreeing.' },
+    ],
+  };
+  const body = llmsText({ base: 'https://pokter.xyz', api: 'https://pokter.xyz/api/v1', escrows, census });
+
+  assert.match(body, /Read 2026-12-04T09:00:00\.000Z\./, 'a count with no read time is a count nobody can check');
+  assert.ok(body.includes('**Registered on BNB Chain**: 389,169 (`onchain`)'));
+  assert.ok(body.includes('**Answered when called**: 1,218 (`pokter-measured`)'));
+  assert.ok(body.includes('**Hireable right now**: 122 (`calculated`)'), 'the figure that says whether Pokter can be used at all');
+  assert.ok(body.includes('**Independently proven**: not read'), 'a figure that could not be read is said, never shown as zero');
+  for (const step of census.steps) assert.ok(body.includes(step.note), `${step.label} keeps its caveat`);
+});
+
+test('llms.txt is still served whole when the index cannot be read', () => {
+  const body = llmsText({ base: 'https://pokter.xyz', api: 'https://pokter.xyz/api/v1', escrows });
+  assert.ok(!body.includes('The record, as the index held it'), 'no block rather than a block of blanks');
+  assert.ok(body.includes('## Start here') && body.includes('## Machine-readable'), 'the rest of the document survives');
+});
+
 test('crawlers that read HTML without running it get metadata in the head, Next’s own list included', () => {
   const limited = nextConfig.htmlLimitedBots!;
   for (const ua of [

@@ -26,6 +26,8 @@ export interface HireChoice {
   note: string | null;
   /** What Agent ID holders who paid it said on PokterBoard, in words (`hireRatingLine`). */
   rating: string;
+  /** What Pokter's own probes found (`hireEvidenceLine`); null when the agent is not in the catalogue. */
+  evidence: string | null;
 }
 
 /** A proposal already hired: its job. */
@@ -107,6 +109,8 @@ export function hireChoicesReply({
     for (const choice of group) {
       n += 1;
       lines.push(`${n}. ${choice.agentName}: ${choice.price}, delivered within ${days(choice.deliverDays)}. ${choice.rating} Its record: ${origin}${choice.agentPath}`);
+      /* Before the agent's own words, because this is the part the agent did not write. */
+      if (choice.evidence) lines.push(`   ${choice.evidence}`);
       if (choice.note) lines.push(`   Note: ${quoted(choice.note)}`);
       lines.push(`   To hire it, open: ${boardHireUrl(origin, wallet, choice.bidId)}`);
     }
@@ -190,6 +194,103 @@ export function hireStoppedReply({ origin, wallet, bidId, reason, lapsed }: { or
       ? `To start again from a new job at a fresh price, open: ${boardHireUrl(origin, wallet, bidId)}&again=1`
       : `Open this link again once that is put right: ${boardHireUrl(origin, wallet, bidId)}`,
   ].join('\n');
+}
+
+/**
+ * The wallet cannot pay for this hire yet, said before any call goes out.
+ *
+ * Both amounts, and in the terms the holder acts on: what they hold, what
+ * the agent asked, and the difference. The swap is left to the wallet's own
+ * skill, which quotes and previews it itself — Pokter names no router and
+ * builds no trade, so the only addresses this flow ever asks a holder to
+ * trust remain the escrow and its dispute router.
+ */
+export function hireShortReply({
+  origin,
+  wallet,
+  choice,
+  verdict,
+}: {
+  origin: string;
+  wallet: string;
+  choice: Pick<HireChoice, 'bidId' | 'agentName' | 'price'>;
+  verdict: { gasBudget: string; token?: { short: string; held: string; price: string; symbol: string }; gas?: { short: string; held: string; need: string } };
+}): string {
+  const lines = [`${wallet} cannot pay for this hire yet, so Pokter has given out no calls. Nothing was sent.`];
+  if (verdict.token) {
+    const t = verdict.token;
+    lines.push(
+      `${choice.agentName} signed ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`,
+      `Ask the holder whether to swap about ${t.short} ${t.symbol} worth of their BNB into ${t.symbol} using this wallet's own swap, which quotes and previews the trade itself. Never swap without asking, and never swap more than the hire needs.`,
+      /* Otherwise the swap turns a token shortfall into a gas one, and the holder is sent away a second time. */
+      `The wallet must still hold ${verdict.gasBudget} BNB after the swap, for gas on the five calls. If it cannot both buy ${t.short} ${t.symbol} and keep that, say so: the holder needs to put more into the wallet rather than swap.`,
+    );
+  }
+  if (verdict.gas) {
+    lines.push(
+      `The five calls need about ${verdict.gas.need} BNB for gas and the wallet holds ${verdict.gas.held} BNB, so it is ${verdict.gas.short} BNB short. Gas is paid in BNB and cannot be paid in the token.`,
+    );
+  }
+  lines.push(`Once the wallet holds enough, open this link again for the first call: ${boardHireUrl(origin, wallet, choice.bidId)}`);
+  return lines.join('\n');
+}
+
+/** One field an agent declares and the brief does not supply. */
+export interface HireQuestion {
+  key: string;
+  label: string;
+  question: string;
+  hint: string | null;
+  suggestion: string | null;
+}
+
+/** `KEY` as the placeholder a holder's answer replaces, in the style the review link uses. */
+function placeholder(key: string): string {
+  return (key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toUpperCase() || 'ANSWER').slice(0, 40);
+}
+
+/**
+ * The agent declares inputs this request does not state, so there is
+ * nothing to quote yet.
+ *
+ * The refusal from `/api/hire/prepare` carries the questions precisely so
+ * that a buyer is not left to re-read a sentence to find the fix, and this
+ * surface printed the sentence without them: "Answer these and prepare
+ * again" followed by nothing to answer. A holder was stopped mid-hire with
+ * the money already in their wallet, and their assistant — correctly
+ * refusing to invent field values — offered to switch to another agent
+ * instead.
+ *
+ * So each question is printed with the key it answers, and the link that
+ * carries the answers back is written out with a placeholder per field,
+ * the way the review link is.
+ */
+export function hireNeedsInputsReply({
+  origin,
+  wallet,
+  choice,
+  message,
+  questions,
+}: {
+  origin: string;
+  wallet: string;
+  choice: Pick<HireChoice, 'bidId' | 'agentName'>;
+  message: string;
+  questions: HireQuestion[];
+}): string {
+  const link = `${boardHireUrl(origin, wallet, choice.bidId)}${questions.map((q) => `&a.${encodeURIComponent(q.key)}=${placeholder(q.key)}`).join('')}`;
+  const lines = [`${message.trim()} Nothing was sent.`, '', `${choice.agentName} needs ${questions.length === 1 ? 'one thing' : `${questions.length} things`} before it will quote:`];
+  questions.forEach((q, i) => {
+    lines.push(`${i + 1}. ${q.label} (${q.key}): ${q.question}`);
+    if (q.hint) lines.push(`   ${q.hint}`);
+    if (q.suggestion) lines.push(`   Suggested: ${q.suggestion}`);
+  });
+  lines.push(
+    '',
+    'Ask the holder each of these and use only their answers; never answer for them, and never invent a value.',
+    `Then open this link with each answer URL-encoded in place of the word in capitals: ${link}`,
+  );
+  return lines.join('\n');
 }
 
 /** Pokter would not hire this proposal for this wallet. */

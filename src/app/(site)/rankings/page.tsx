@@ -68,7 +68,7 @@ export default async function OutcomeRankingsPage({ searchParams }: { searchPara
             Team-funded and legacy jobs are included and visibly labelled as such in the receipt ledger. This view measures execution history, not organic demand.
           </Notice>
         )}
-        {unreachable && <Notice tone="watch" className="mt-3" title="The registry is not answering">Rankings may be incomplete. Pokter shows only identities it could read.</Notice>}
+        {unreachable && <Notice tone="watch" className="mt-3" title="The registry index is not answering">Rankings may be incomplete. Pokter shows only identities it could read. BNB Chain and the registry contract are unaffected.</Notice>}
       </div>
 
       <div className="flex flex-col gap-14">

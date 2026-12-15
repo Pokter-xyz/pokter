@@ -10,8 +10,9 @@ import { Icon } from '@/ui/icons';
 import { activeGroup, isActive, NAV_DIRECT, NAV_GROUPS, type NavGroup } from './nav';
 
 /**
- * The header's desktop navigation: Hire and Build open a panel of links,
- * each with a line on what it leads to; Proof is a plain link.
+ * The header's desktop navigation: each label opens a panel of links, every
+ * one with a line on what it leads to, beside a card for the place in the
+ * group worth a second look, over a row of the tools a group is reached by.
  *
  * A panel opens on hover with a mouse, and on a press from the keyboard or a
  * touch, which toggles it; hover is never used for touch, where it and the
@@ -215,6 +216,27 @@ function Panel({ id, group, pathname, animate, onNavigate }: { id: string; group
             <span className="relative mt-1 text-pretty text-[12.5px] leading-snug text-ink-3">{group.feature.body}</span>
             <Icon.Arrow size={15} className="relative mt-3 text-ink transition-transform duration-200 group-hover:translate-x-1" aria-hidden />
           </Link>
+        )}
+        {/*
+          The foot row: the ways in that are tools, named and nothing more.
+          Across both columns, under a rule, so it closes the panel rather
+          than competing with the reading above it.
+        */}
+        {group.utility && (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 border-t border-rule px-3 pb-1 pt-3 sm:col-span-2">
+            <span className="t-label shrink-0 text-ink-3">{group.utility.label}</span>
+            {group.utility.links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={onNavigate}
+                aria-current={pathname === link.href ? 'page' : undefined}
+                className="text-[13px] font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
         )}
       </div>
     </motion.div>

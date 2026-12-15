@@ -564,7 +564,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       <div className="frame py-16">
         <EmptyState
           tone="bad"
-          title="The agent registry is not answering"
+          title="The registry index is not answering"
           action={
             <>
               <LinkButton href={`/agents/${id.chainId}/${id.tokenId}`} intent="secondary" size="s">

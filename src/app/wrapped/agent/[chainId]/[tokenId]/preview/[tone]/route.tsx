@@ -1,6 +1,7 @@
 import { SHARE_TONES } from '@/features/wrapped/cards/deck';
 import { wrappedFor } from '@/lib/wrapped/data';
-import { previewImage } from '@/lib/wrapped/preview';
+import { IMAGE_TTL_MS } from '@/lib/wrapped/image';
+import { previewPng } from '@/lib/wrapped/preview';
 
 /**
  * The image a shared link unfurls as, on the ground named in its address.
@@ -21,5 +22,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ cha
   const agent = await wrappedFor(chain, tokenId).catch(() => null);
   if (!agent) return new Response('Not found', { status: 404 });
 
-  return previewImage(agent, ground);
+  return new Response(await previewPng(agent, ground), { headers: { 'content-type': 'image/png', 'cache-control': `public, max-age=${IMAGE_TTL_MS / 1000}` } });
 }

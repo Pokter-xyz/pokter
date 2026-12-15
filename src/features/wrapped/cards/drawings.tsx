@@ -35,15 +35,19 @@ export function Mosaic({
   const gap = Math.max(2, Math.round(cell * 0.16));
   const box = cell - gap;
 
+  const radius = Math.min(8, box * 0.16);
+
+  /*
+   * One drawing rather than a box per square: the image renderer lays out
+   * every box it is given, and several hundred of them cost seconds a card.
+   */
   return (
     <Col className={className}>
-      {Array.from({ length: rows }, (_, row) => (
-        <Row key={row} s={{ height: cell }}>
-          {cells.slice(row * cols, row * cols + cols).map((state, i) => (
-            <Shape key={i} s={{ width: box, height: box, marginRight: gap, borderRadius: Math.min(8, box * 0.16), backgroundColor: colors[state] }} />
-          ))}
-        </Row>
-      ))}
+      <svg width={cols * cell} height={rows * cell} viewBox={`0 0 ${cols * cell} ${rows * cell}`}>
+        {cells.map((state, i) => (
+          <rect key={i} x={(i % cols) * cell} y={Math.floor(i / cols) * cell} width={box} height={box} rx={radius} fill={colors[state]} />
+        ))}
+      </svg>
     </Col>
   );
 }
@@ -216,16 +220,13 @@ export function Stubs({ delivered, outside, kit, tone }: { delivered: number; ou
 /** The site's footer edge: squares of one colour thinning upward into the ground. */
 export function Dissolve({ seed, cols, rows, color }: { seed: number; cols: number; rows: number; color: string }) {
   const cell = INNER / cols;
+  const grid = dissolve(seed, cols, rows);
   return (
     <Col className="wr-sweep-up">
-      {dissolve(seed, cols, rows).map((row, r) => (
-        <Row key={r} s={{ height: cell }}>
-          {row.map((on, c) => (
-            /* A hairline of the same colour round each square closes the seams scaling would open between neighbours. */
-            <Shape key={c} s={{ width: cell, height: cell, backgroundColor: on ? color : 'transparent', boxShadow: on ? `0 0 0 1px ${color}` : undefined }} />
-          ))}
-        </Row>
-      ))}
+      {/* Each square overlaps its neighbours by a hair, which closes the seams scaling would open between them. */}
+      <svg width={INNER} height={rows * cell} viewBox={`0 0 ${INNER} ${rows * cell}`}>
+        {grid.flatMap((row, r) => row.map((on, c) => (on ? <rect key={`${r}.${c}`} x={c * cell - 0.5} y={r * cell - 0.5} width={cell + 1} height={cell + 1} fill={color} /> : null)))}
+      </svg>
     </Col>
   );
 }

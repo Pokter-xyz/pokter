@@ -1,9 +1,6 @@
-import { ImageResponse } from 'next/og';
-
-import { deckFor, renderCard, shareTone } from '@/features/wrapped/cards/deck';
-import { SHEET } from '@/features/wrapped/cards/kit';
+import { shareTone } from '@/features/wrapped/cards/deck';
 import { wrappedFor } from '@/lib/wrapped/data';
-import { cardFonts, IMAGE_KIT } from '@/lib/wrapped/image';
+import { cardPng, IMAGE_TTL_MS } from '@/lib/wrapped/image';
 
 /**
  * One card as an image: the part of a year that actually travels.
@@ -14,9 +11,9 @@ import { cardFonts, IMAGE_KIT } from '@/lib/wrapped/image';
  * `?download` hands it over as a file rather than opening it. The year
  * card is drawn on whichever ground `?tone` names.
  *
- * Like the page, this reads stored figures only and calls nobody. It is
- * cached for a minute: long enough that a card passed round a group chat
- * is drawn once, short enough that it is never far behind the page.
+ * Like the page, this reads stored figures only and calls nobody. A card
+ * is drawn once and kept for as long as its figures are, so one passed
+ * round a group chat costs one drawing.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,15 +28,14 @@ export async function GET(request: Request, { params }: Params) {
   const agent = await wrappedFor(chain, tokenId).catch(() => null);
   if (!agent) return new Response('Not found', { status: 404 });
 
-  const deck = deckFor(agent);
-  const index = deck.findIndex((card) => card.key === key);
-  if (index < 0) return new Response('Not found', { status: 404 });
-
   const query = new URL(request.url).searchParams;
-  const headers: Record<string, string> = { 'cache-control': 'public, max-age=60' };
+  const png = await cardPng(agent, key, shareTone(query.get('tone')));
+  if (!png) return new Response('Not found', { status: 404 });
+
+  const headers: Record<string, string> = { 'content-type': 'image/png', 'cache-control': `public, max-age=${IMAGE_TTL_MS / 1000}` };
   if (query.has('download')) {
     headers['content-disposition'] = `attachment; filename="pokter-wrapped-2026-${chain}-${tokenId}-${key}.png"`;
   }
 
-  return new ImageResponse(renderCard(agent, deck, index, IMAGE_KIT, shareTone(query.get('tone'))), { ...SHEET, fonts: await cardFonts(), headers });
+  return new Response(png, { headers });
 }

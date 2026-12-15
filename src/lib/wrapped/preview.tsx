@@ -2,11 +2,14 @@ import 'server-only';
 
 import { ImageResponse } from 'next/og';
 
-import { deckFor, renderCard, SHARE_CARD, type ShareTone } from '@/features/wrapped/cards/deck';
-import { fit, fmt, FestiveMark, PREVIEW_SIZE, SHEET, TONES } from '@/features/wrapped/cards/kit';
+import { deckFor, SHARE_CARD, type ShareTone } from '@/features/wrapped/cards/deck';
+import { fit, fmt, FestiveMark, PREVIEW_SIZE, TONES } from '@/features/wrapped/cards/kit';
 
 import type { WrappedAgent } from './data';
-import { cardFonts, IMAGE_KIT } from './image';
+import { keep } from './cache';
+import { cardFonts, cardPng, IMAGE_TTL_MS } from './image';
+
+const previews = keep<Uint8Array<ArrayBuffer>>(200);
 
 /**
  * What a link to somebody's year unfurls as.
@@ -20,11 +23,14 @@ import { cardFonts, IMAGE_KIT } from './image';
  * Whatever is on here is what is being published, so it carries the agent,
  * the figure, and nothing about a person.
  */
-export async function previewImage(agent: WrappedAgent, ground: ShareTone): Promise<ImageResponse> {
+export function previewPng(agent: WrappedAgent, ground: ShareTone): Promise<Uint8Array<ArrayBuffer>> {
+  return previews(`${agent.chainId}/${agent.tokenId}/${ground}`, IMAGE_TTL_MS, async () => new Uint8Array(await (await draw(agent, ground)).arrayBuffer()));
+}
+
+async function draw(agent: WrappedAgent, ground: ShareTone): Promise<ImageResponse> {
   const fonts = await cardFonts();
   const tone = TONES[ground];
   const deck = deckFor(agent);
-  const at = (key: string) => deck.findIndex((card) => card.key === key);
   const name = agent.name.length > 22 ? `${agent.name.slice(0, 21).trimEnd()}…` : agent.name;
 
   /*
@@ -33,8 +39,8 @@ export async function previewImage(agent: WrappedAgent, ground: ShareTone): Prom
    * place loses most of its face.
    */
   const drawn = async (key: string, recolour?: ShareTone) => {
-    const png = await new ImageResponse(renderCard(agent, deck, at(key), IMAGE_KIT, recolour), { ...SHEET, fonts }).arrayBuffer();
-    return `data:image/png;base64,${Buffer.from(png).toString('base64')}`;
+    const png = await cardPng(agent, key, recolour ?? ground);
+    return `data:image/png;base64,${Buffer.from(png!).toString('base64')}`;
   };
   /* The yellow card leads, except on the yellow ground, where it would vanish and the year card leads instead. */
   const [back, front] = await Promise.all([
@@ -75,6 +81,6 @@ export async function previewImage(agent: WrappedAgent, ground: ShareTone): Prom
         {placed(front, 722, 52, 5)}
       </div>
     ),
-    { ...PREVIEW_SIZE, fonts, headers: { 'cache-control': 'public, max-age=60' } },
+    { ...PREVIEW_SIZE, fonts },
   );
 }

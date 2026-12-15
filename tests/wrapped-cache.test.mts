@@ -6,7 +6,7 @@ import { keep } from '../src/lib/wrapped/cache';
 test('a kept value is made once within its window and again after it', async () => {
   let clock = 0;
   let made = 0;
-  const remember = keep<number>(10, () => clock);
+  const remember = keep<number>(10, { now: () => clock });
   const make = async () => ++made;
 
   assert.equal(await remember('a', 100, make), 1);
@@ -48,4 +48,37 @@ test('the oldest entry leaves when the keep is full', async () => {
   await remember('c', 1000, make);
   assert.equal(await remember('b', 1000, make), 2);
   assert.equal(await remember('a', 1000, make), 4);
+});
+
+test('with stale, a value past its window is handed over while a new one is made', async () => {
+  let clock = 0;
+  let made = 0;
+  const remember = keep<number>(10, { stale: true, now: () => clock });
+  const make = async () => ++made;
+
+  assert.equal(await remember('a', 100, make), 1);
+  clock = 101;
+  assert.equal(await remember('a', 100, make), 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await remember('a', 100, make), 2);
+  assert.equal(made, 2);
+});
+
+test('with stale, a failed remake leaves the old value and is tried again', async () => {
+  let clock = 0;
+  let attempt = 0;
+  const remember = keep<number>(10, { stale: true, now: () => clock });
+  const make = async () => {
+    attempt += 1;
+    if (attempt === 2) throw new Error('remake fails');
+    return attempt;
+  };
+
+  assert.equal(await remember('a', 100, make), 1);
+  clock = 101;
+  assert.equal(await remember('a', 100, make), 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await remember('a', 100, make), 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await remember('a', 100, make), 3);
 });

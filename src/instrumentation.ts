@@ -34,6 +34,9 @@ export async function register(): Promise<void> {
   const { startSweepScheduler } = await import('@/lib/history/scheduler');
   startSweepScheduler();
 
+  const { warmWrappedSoon } = await import('@/lib/wrapped/warm');
+  warmWrappedSoon();
+
   const started = Date.now();
   void Promise.all([
     listMarketplace({ limit: 8 }),

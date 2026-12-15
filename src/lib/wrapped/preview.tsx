@@ -9,7 +9,7 @@ import type { WrappedAgent } from './data';
 import { keep } from './cache';
 import { cardFonts, cardPng, IMAGE_TTL_MS } from './image';
 
-const previews = keep<Uint8Array<ArrayBuffer>>(200);
+const previews = keep<Uint8Array<ArrayBuffer>>(200, { stale: true });
 
 /**
  * What a link to somebody's year unfurls as.

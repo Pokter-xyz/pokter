@@ -17,7 +17,7 @@ export type Found = { chainId: number; tokenId: string; name: string; probes: nu
  * its id otherwise: an id is not a pretty label, but it is never wrong.
  */
 /* A read of every tracked agent's year, so it is made once an hour and not once a visit. */
-const longestKept = keep<Found[]>(1);
+const longestKept = keep<Found[]>(1, { stale: true });
 
 export function longestRecords(): Promise<Found[]> {
   return longestKept('longest', 60 * 60_000, () => readLongestRecords());

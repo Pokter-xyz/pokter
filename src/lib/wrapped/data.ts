@@ -62,8 +62,8 @@ const YEAR_TTL_MS = 10 * 60_000;
 /** The chain-wide comparison moves slowly and is the costliest read here: every agent's calls since the year began. */
 const BASELINE_TTL_MS = 60 * 60_000;
 
-const years = keep<WrappedAgent | null>(500);
-const baselines = keep<{ rates: number[]; medianMs: number | null; called: number }>(4);
+const years = keep<WrappedAgent | null>(500, { stale: true });
+const baselines = keep<{ rates: number[]; medianMs: number | null; called: number }>(4, { stale: true });
 
 export function wrappedFor(chainId: number, tokenId: string): Promise<WrappedAgent | null> {
   return years(`${chainId}/${tokenId}`, YEAR_TTL_MS, () => readWrapped(chainId, tokenId));

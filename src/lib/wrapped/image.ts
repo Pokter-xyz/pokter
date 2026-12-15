@@ -57,7 +57,7 @@ export const IMAGE_KIT: Kit = {
 
 /** As long as the figures a card is drawn from are served, so a card and its page never disagree for longer than that. */
 export const IMAGE_TTL_MS = 10 * 60_000;
-const drawn = keep<Uint8Array<ArrayBuffer>>(400);
+const drawn = keep<Uint8Array<ArrayBuffer>>(400, { stale: true });
 
 /**
  * One card as PNG bytes, or null when the agent's year has no such card.

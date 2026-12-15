@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { keep } from '@/lib/wrapped/cache';
 import { searchById, searchByName } from '@/lib/marketplace';
 import { getProbeStore } from '@/lib/history/store';
-import { getJobStore } from '@/lib/erc8183/store';
 import { FestiveMark } from '@/features/wrapped/cards/kit';
-import { PROVEN_MIN_PROBES } from '@/lib/proof/engine';
+import { siteUrl } from '@/lib/site';
 import { YEAR_FROM, YEAR_LABEL } from '@/lib/wrapped/data';
+import { longestRecords, type Found } from '@/lib/wrapped/longest';
+import { PREVIEW_SIZE } from '@/features/wrapped/cards/kit';
 
 /**
  * The way in: one box that takes an agent's name or its id.
@@ -25,13 +25,20 @@ import { YEAR_FROM, YEAR_LABEL } from '@/lib/wrapped/data';
  */
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: `Wrapped ${YEAR_LABEL} · Pokter`,
-  description: `What an agent on BNB Chain actually did in ${YEAR_LABEL}, measured by Pokter rather than claimed.`,
-  robots: { index: false, follow: true },
-};
+const TITLE = `Pokter Wrapped ${YEAR_LABEL}`;
+const DESCRIPTION = `What did your agent actually do in ${YEAR_LABEL}? Every agent we called gets its year back as cards to save and post.`;
 
-type Found = { chainId: number; tokenId: string; name: string; probes: number };
+export function generateMetadata(): Metadata {
+  /* Its own picture, or a link to this page unfurls as the home page. */
+  const image = { url: `${siteUrl()}/wrapped/preview`, ...PREVIEW_SIZE, alt: TITLE };
+  return {
+    title: `Wrapped ${YEAR_LABEL} · Pokter`,
+    description: DESCRIPTION,
+    robots: { index: false, follow: true },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: `${siteUrl()}/wrapped`, images: [image] },
+    twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: [image.url] },
+  };
+}
 
 export default async function WrappedPicker({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
@@ -185,32 +192,4 @@ async function find(query: string): Promise<Found[]> {
       return { chainId, tokenId, name: name || `Agent #${tokenId}`, probes: store.yearFor(chainId, tokenId, YEAR_FROM).year.probes };
     })
     .filter((agent) => agent.probes > 0);
-}
-
-/**
- * Built from the probe store, so it works when the registry does not.
- * Names come from the escrow index where an agent was ever hired, and from
- * its id otherwise: an id is not a pretty label, but it is never wrong.
- */
-/* A read of every tracked agent's year, so it is made once an hour and not once a visit. */
-const longestKept = keep<Found[]>(1);
-
-function longestRecords(): Promise<Found[]> {
-  return longestKept('longest', 60 * 60_000, () => readLongestRecords());
-}
-
-async function readLongestRecords(limit = 5): Promise<Found[]> {
-  const store = getProbeStore();
-  const jobs = getJobStore();
-  const counted = store
-    .trackedAgents()
-    .map(({ chainId, tokenId }) => ({ chainId, tokenId, probes: store.yearFor(chainId, tokenId, YEAR_FROM).year.probes }))
-    .filter((agent) => agent.probes >= PROVEN_MIN_PROBES)
-    .sort((a, b) => b.probes - a.probes)
-    .slice(0, limit);
-
-  return counted.map((agent) => ({
-    ...agent,
-    name: jobs.byAgent(agent.chainId, agent.tokenId)[0]?.agentName || `Agent #${agent.tokenId}`,
-  }));
 }

@@ -8,7 +8,7 @@ import { RELIABLE_OBSERVED_DAYS } from '@/lib/agents/maturity';
 import { FAILING_MAX_SCORE, PROVEN_MIN_PROBES, PROVEN_MIN_SCORE } from '@/lib/proof/engine';
 import { fundedByTeam, teamAddressSet } from '@/lib/team/wallets';
 
-import { longestAnsweringRun, shareBeaten } from './query';
+import { longestAnsweringSpan, shareBeaten, type AgentDay, type RunSpan } from './query';
 
 /**
  * One agent's year, as the cards need it.
@@ -44,6 +44,9 @@ export interface WrappedAgent {
   /** The median across every agent on the chain, for the speed card's comparison. */
   chainMedianMs: number | null;
   longestRun: number;
+  /** Where that run fell, and every day we called, for the calendar and the field of calls. */
+  run: RunSpan | null;
+  days: AgentDay[];
   /** 0 to 1, over agents called enough to judge; null when this agent is not one of them. */
   beats: number | null;
   rankedAgents: number;
@@ -64,7 +67,8 @@ export async function wrappedFor(chainId: number, tokenId: string): Promise<Wrap
   const { rates, medianMs: chainMedianMs } = store.chainBaseline(chainId, YEAR_FROM, PROVEN_MIN_PROBES);
   const rate = year.probes > 0 ? year.answered / year.probes : null;
   const observedDays = span(year.firstSeen, year.lastSeen);
-  const longestRun = longestAnsweringRun(days);
+  const run = longestAnsweringSpan(days);
+  const longestRun = run?.length ?? 0;
 
   return {
     chainId,
@@ -79,7 +83,11 @@ export async function wrappedFor(chainId: number, tokenId: string): Promise<Wrap
     medianMs: year.medianMs,
     chainMedianMs,
     longestRun,
-    beats: rate !== null && year.probes >= PROVEN_MIN_PROBES ? shareBeaten(rates, rate) : null,
+    run,
+    /* Copied, because rows from node:sqlite have no prototype and cannot cross to the page as they are. */
+    days: days.map((day) => ({ ...day })),
+    /* Its own rate is in the distribution, so a chain with one ranked agent has nobody to be ranked against. */
+    beats: rate !== null && year.probes >= PROVEN_MIN_PROBES && rates.length > 1 ? shareBeaten(rates, rate) : null,
     rankedAgents: rates.length,
     calledAgents: store.trackedAgents().filter((a) => a.chainId === chainId).length,
     label: labelFor(rate, year.probes),

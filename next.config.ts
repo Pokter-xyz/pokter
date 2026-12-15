@@ -122,6 +122,15 @@ const nextConfig: NextConfig = {
   output: 'standalone',
 
   /**
+   * The Wrapped cards are set in static cuts of the site's two fonts, read
+   * from disk when an image is drawn. Nothing imports them, so the trace
+   * that fills the standalone bundle has to be told they are needed.
+   */
+  outputFileTracingIncludes: {
+    '/wrapped/**': ['./src/app/fonts/static/*.ttf'],
+  },
+
+  /**
    * The Altana SDK and node:sqlite must stay external to the server bundle:
    * both resolve native or Node-builtin modules that a bundler cannot inline,
    * and bundling them produces a build that only fails at runtime.

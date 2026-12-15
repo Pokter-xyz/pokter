@@ -118,15 +118,31 @@ function medianOf(sorted: number[]): number | null {
  * the agent's achievement.
  */
 export function longestAnsweringRun(days: AgentDay[]): number {
-  let best = 0;
+  return longestAnsweringSpan(days)?.length ?? 0;
+}
+
+/** The same run with its first and last day, so a calendar can show where it fell. The earliest wins a tie. */
+export interface RunSpan {
+  length: number;
+  from: string;
+  to: string;
+}
+
+export function longestAnsweringSpan(days: AgentDay[]): RunSpan | null {
+  let best: RunSpan | null = null;
   let run = 0;
+  let from = '';
   let previous: string | null = null;
 
   for (const day of days) {
     const perfect = day.probes > 0 && day.answered === day.probes;
-    run = perfect && previous !== null && isNextDay(previous, day.date) ? run + 1 : perfect ? 1 : 0;
+    if (perfect && run > 0 && previous !== null && isNextDay(previous, day.date)) run += 1;
+    else if (perfect) {
+      run = 1;
+      from = day.date;
+    } else run = 0;
     previous = day.date;
-    if (run > best) best = run;
+    if (run > (best?.length ?? 0)) best = { length: run, from, to: day.date };
   }
   return best;
 }

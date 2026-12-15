@@ -23,11 +23,16 @@ const previews = keep<Uint8Array<ArrayBuffer>>(200);
  * Whatever is on here is what is being published, so it carries the agent,
  * the figure, and nothing about a person.
  */
+/** The picker's own preview: the question it asks, beside the cards of the agent it shows as its example. */
+export function pickerPreviewPng(example: WrappedAgent): Promise<Uint8Array<ArrayBuffer>> {
+  return previews('picker', IMAGE_TTL_MS, async () => new Uint8Array(await (await draw(example, 'teal', true)).arrayBuffer()));
+}
+
 export function previewPng(agent: WrappedAgent, ground: ShareTone): Promise<Uint8Array<ArrayBuffer>> {
   return previews(`${agent.chainId}/${agent.tokenId}/${ground}`, IMAGE_TTL_MS, async () => new Uint8Array(await (await draw(agent, ground)).arrayBuffer()));
 }
 
-async function draw(agent: WrappedAgent, ground: ShareTone): Promise<ImageResponse> {
+async function draw(agent: WrappedAgent, ground: ShareTone, picker = false): Promise<ImageResponse> {
   const fonts = await cardFonts();
   const tone = TONES[ground];
   const deck = deckFor(agent);
@@ -62,19 +67,30 @@ async function draw(agent: WrappedAgent, ground: ShareTone): Promise<ImageRespon
             <div style={{ display: 'flex', marginLeft: 18, padding: '6px 14px', border: `2px solid ${tone.rule}`, borderRadius: 999, fontFamily: 'JetBrains Mono', fontSize: 17, letterSpacing: 1.4, color: tone.soft }}>WRAPPED 2026</div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontFamily: 'Instrument Display', fontWeight: 700, fontSize: fit(name.length, 540, 86), lineHeight: 1.05, letterSpacing: -2, whiteSpace: 'nowrap' }}>{name}</div>
-            {agent.probes > 0 ? (
-              <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 10 }}>
-                <div style={{ display: 'flex', fontFamily: 'Instrument Display', fontWeight: 700, fontSize: 150, lineHeight: 0.95, letterSpacing: -5, color: tone.accent }}>{fmt(agent.answered)}</div>
-                <div style={{ display: 'flex', marginLeft: 18, fontSize: 30 }}>{`of ${fmt(agent.probes)} calls answered`}</div>
+          {picker ? (
+            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Instrument Display', fontWeight: 700, fontSize: 84, lineHeight: 0.98, letterSpacing: -2.5 }}>
+              <div style={{ display: 'flex' }}>What did your</div>
+              <div style={{ display: 'flex' }}>
+                agent<span style={{ marginLeft: 20, color: tone.accent }}>actually do</span>
               </div>
-            ) : (
-              <div style={{ display: 'flex', marginTop: 14, fontSize: 34, color: tone.soft }}>{`${fmt(agent.jobs.delivered)} jobs delivered. No calls on the record.`}</div>
-            )}
-          </div>
+              <div style={{ display: 'flex' }}>in 2026?</div>
+              <div style={{ display: 'flex', marginTop: 22, fontFamily: 'Instrument Sans', fontWeight: 400, fontSize: 27, lineHeight: 1.25, letterSpacing: -0.3, color: tone.soft }}>We called every agent we list, on a schedule. Get its year back as cards.</div>
+            </div>
+          ) : (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontFamily: 'Instrument Display', fontWeight: 700, fontSize: fit(name.length, 540, 86), lineHeight: 1.05, letterSpacing: -2, whiteSpace: 'nowrap' }}>{name}</div>
+              {agent.probes > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'baseline', marginTop: 10 }}>
+                  <div style={{ display: 'flex', fontFamily: 'Instrument Display', fontWeight: 700, fontSize: 150, lineHeight: 0.95, letterSpacing: -5, color: tone.accent }}>{fmt(agent.answered)}</div>
+                  <div style={{ display: 'flex', marginLeft: 18, fontSize: 30 }}>{`of ${fmt(agent.probes)} calls answered`}</div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', marginTop: 14, fontSize: 34, color: tone.soft }}>{`${fmt(agent.jobs.delivered)} jobs delivered. No calls on the record.`}</div>
+              )}
+            </div>
+          )}
 
-          <div style={{ display: 'flex', fontFamily: 'JetBrains Mono', fontSize: 17, letterSpacing: 0.4, color: tone.soft }}>{`pokter-measured · ${deck.length} cards · pokter.xyz/wrapped`}</div>
+          <div style={{ display: 'flex', fontFamily: 'JetBrains Mono', fontSize: 17, letterSpacing: 0.4, color: tone.soft }}>{picker ? 'find your agent · pokter.xyz/wrapped' : `pokter-measured · ${deck.length} cards · pokter.xyz/wrapped`}</div>
         </div>
 
         {placed(back, 640, 40, -8)}

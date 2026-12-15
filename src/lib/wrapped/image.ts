@@ -3,7 +3,13 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { Kit } from '@/features/wrapped/cards/kit';
+import { ImageResponse } from 'next/og';
+
+import { deckFor, renderCard, SHARE_CARD, type ShareTone } from '@/features/wrapped/cards/deck';
+import { SHEET, type Kit } from '@/features/wrapped/cards/kit';
+
+import { keep } from './cache';
+import type { WrappedAgent } from './data';
 
 /**
  * The faces the cards are set in, for the image renderer.
@@ -48,3 +54,26 @@ export const IMAGE_KIT: Kit = {
   mono: { fontFamily: 'JetBrains Mono', fontWeight: 500 },
   num: (value) => value.toLocaleString('en-US'),
 };
+
+/** As long as the figures a card is drawn from are served, so a card and its page never disagree for longer than that. */
+export const IMAGE_TTL_MS = 10 * 60_000;
+const drawn = keep<Uint8Array<ArrayBuffer>>(400);
+
+/**
+ * One card as PNG bytes, or null when the agent's year has no such card.
+ *
+ * Drawing is the dearest thing these pages do and it holds the CPU while it
+ * runs, so a card is drawn once and kept: the page, the picker, a link's
+ * preview and a group chat all get the same bytes.
+ */
+export async function cardPng(agent: WrappedAgent, key: string, ground: ShareTone): Promise<Uint8Array<ArrayBuffer> | null> {
+  const deck = deckFor(agent);
+  const index = deck.findIndex((card) => card.key === key);
+  if (index < 0) return null;
+  /* Only the year card takes a ground, so the others share one entry whatever was asked for. */
+  const tone = key === SHARE_CARD ? ground : '';
+  return drawn(`${agent.chainId}/${agent.tokenId}/${key}/${tone}`, IMAGE_TTL_MS, async () => {
+    const image = new ImageResponse(renderCard(agent, deck, index, IMAGE_KIT, ground), { ...SHEET, fonts: await cardFonts() });
+    return new Uint8Array(await image.arrayBuffer());
+  });
+}

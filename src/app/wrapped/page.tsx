@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { keep } from '@/lib/wrapped/cache';
 import { searchById, searchByName } from '@/lib/marketplace';
 import { getProbeStore } from '@/lib/history/store';
 import { getJobStore } from '@/lib/erc8183/store';
@@ -191,7 +192,14 @@ async function find(query: string): Promise<Found[]> {
  * Names come from the escrow index where an agent was ever hired, and from
  * its id otherwise: an id is not a pretty label, but it is never wrong.
  */
-async function longestRecords(limit = 5): Promise<Found[]> {
+/* A read of every tracked agent's year, so it is made once an hour and not once a visit. */
+const longestKept = keep<Found[]>(1);
+
+function longestRecords(): Promise<Found[]> {
+  return longestKept('longest', 60 * 60_000, () => readLongestRecords());
+}
+
+async function readLongestRecords(limit = 5): Promise<Found[]> {
   const store = getProbeStore();
   const jobs = getJobStore();
   const counted = store

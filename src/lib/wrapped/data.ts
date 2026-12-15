@@ -8,6 +8,7 @@ import { RELIABLE_OBSERVED_DAYS } from '@/lib/agents/maturity';
 import { FAILING_MAX_SCORE, PROVEN_MIN_PROBES, PROVEN_MIN_SCORE } from '@/lib/proof/engine';
 import { fundedByTeam, teamAddressSet } from '@/lib/team/wallets';
 
+import { keep } from './cache';
 import { longestAnsweringSpan, shareBeaten, type AgentDay, type RunSpan } from './query';
 
 /**
@@ -56,7 +57,26 @@ export interface WrappedAgent {
   jobs: { delivered: number; outside: number; undelivered: number };
 }
 
-export async function wrappedFor(chainId: number, tokenId: string): Promise<WrappedAgent | null> {
+/** How long a year's figures are served before they are read again. The probes behind them arrive every ten minutes or so. */
+const YEAR_TTL_MS = 10 * 60_000;
+/** The chain-wide comparison moves slowly and is the costliest read here: every agent's calls since the year began. */
+const BASELINE_TTL_MS = 60 * 60_000;
+
+const years = keep<WrappedAgent | null>(500);
+const baselines = keep<{ rates: number[]; medianMs: number | null; called: number }>(4);
+
+export function wrappedFor(chainId: number, tokenId: string): Promise<WrappedAgent | null> {
+  return years(`${chainId}/${tokenId}`, YEAR_TTL_MS, () => readWrapped(chainId, tokenId));
+}
+
+function baselineFor(chainId: number) {
+  return baselines(String(chainId), BASELINE_TTL_MS, async () => {
+    const store = getProbeStore();
+    return { ...store.chainBaseline(chainId, YEAR_FROM, PROVEN_MIN_PROBES), called: store.trackedAgents().filter((a) => a.chainId === chainId).length };
+  });
+}
+
+async function readWrapped(chainId: number, tokenId: string): Promise<WrappedAgent | null> {
   const store = getProbeStore();
   const { year, days } = store.yearFor(chainId, tokenId, YEAR_FROM);
   const jobs = jobsFor(chainId, tokenId);
@@ -64,7 +84,7 @@ export async function wrappedFor(chainId: number, tokenId: string): Promise<Wrap
   /* Nothing measured and nothing hired is not an agent we can wrap. */
   if (year.probes === 0 && jobs.delivered === 0) return null;
 
-  const { rates, medianMs: chainMedianMs } = store.chainBaseline(chainId, YEAR_FROM, PROVEN_MIN_PROBES);
+  const { rates, medianMs: chainMedianMs, called } = await baselineFor(chainId);
   const rate = year.probes > 0 ? year.answered / year.probes : null;
   const observedDays = span(year.firstSeen, year.lastSeen);
   const run = longestAnsweringSpan(days);
@@ -89,7 +109,7 @@ export async function wrappedFor(chainId: number, tokenId: string): Promise<Wrap
     /* Its own rate is in the distribution, so a chain with one ranked agent has nobody to be ranked against. */
     beats: rate !== null && year.probes >= PROVEN_MIN_PROBES && rates.length > 1 ? shareBeaten(rates, rate) : null,
     rankedAgents: rates.length,
-    calledAgents: store.trackedAgents().filter((a) => a.chainId === chainId).length,
+    calledAgents: called,
     label: labelFor(rate, year.probes),
     badges: badgesFor({ jobs, observedDays, longestRun, medianMs: year.medianMs, chainMedianMs, probes: year.probes }),
     jobs,

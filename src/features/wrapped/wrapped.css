@@ -1,0 +1,54 @@
+/*
+ * How a card arrives.
+ *
+ * The cards are described once and drawn twice, and the image renderer
+ * reads no stylesheet, so everything a saved card needs is inline and what
+ * is here is only the pacing: the sentence, then the figure, then the
+ * drawing filling in. A visitor who asked for less motion gets every card
+ * already settled.
+ */
+.wr-card {
+  font-variant-numeric: tabular-nums;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-card .wr-in {
+    animation: wr-rise 0.7s var(--ease-out) both;
+  }
+  .wr-card .wr-in-1 { animation-delay: 0.06s; }
+  .wr-card .wr-in-2 { animation-delay: 0.16s; }
+  .wr-card .wr-in-3 { animation-delay: 0.3s; }
+  .wr-card .wr-in-4 { animation-delay: 0.44s; }
+  .wr-card .wr-in-5 { animation-delay: 0.58s; }
+
+  /* Squares fill in row by row, in steps, the way a readout does rather than the way a curtain does. */
+  .wr-card .wr-sweep {
+    animation: wr-sweep 1.3s steps(13, end) 0.4s both;
+  }
+  .wr-card .wr-sweep-up {
+    animation: wr-sweep-up 0.9s steps(5, end) 0.1s both;
+  }
+  .wr-card .wr-grow {
+    transform-origin: left center;
+    animation: wr-grow 0.9s var(--ease-out) 0.55s both;
+  }
+}
+
+@keyframes wr-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes wr-sweep {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes wr-sweep-up {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes wr-grow {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}

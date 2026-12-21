@@ -134,6 +134,7 @@ export function hireCallReply({
   call,
   expect,
   fundBy,
+  link,
 }: {
   origin: string;
   wallet: string;
@@ -142,6 +143,8 @@ export function hireCallReply({
   call: { to: string; data: string };
   expect: string;
   fundBy?: string;
+  /** The link to open again for the next step; the board hire's by default, a direct token check's from `/check.txt`. */
+  link?: string;
 }): string {
   const lines = [
     `Step ${step.number} of ${step.of} to hire ${choice.agentName} for ${quoted(choice.requestTitle)}, from ${wallet}:`,
@@ -153,15 +156,15 @@ export function hireCallReply({
   ];
   if (step.name === 'approve') lines.push('If the preview shows an allowance other than exactly the amount named above, do not send it.');
   if (fundBy) lines.push(`The agent's signed price holds until ${utc(fundBy)}: every call from creating the job to funding it must be sent by then.`);
-  lines.push(`Send it once. After it is confirmed on chain, open this same link again for the next step: ${boardHireUrl(origin, wallet, choice.bidId)}`);
+  lines.push(`Send it once. After it is confirmed on chain, open this same link again for the next step: ${link ?? boardHireUrl(origin, wallet, choice.bidId)}`);
   return lines.join('\n');
 }
 
 /** The create call was handed out moments ago and its job is not on chain yet. */
-export function hireWaitingReply(origin: string, wallet: string, bidId: string, givenAt: string): string {
+export function hireWaitingReply(origin: string, wallet: string, bidId: string, givenAt: string, link?: string): string {
   return [
     `Pokter gave the call that creates the job at ${utc(givenAt)}, and the job is not on chain yet. Nothing new to send.`,
-    `If it was sent, the job shows within a minute: open this link again then. If it was not sent, open this link again in a minute for the call: ${boardHireUrl(origin, wallet, bidId)}`,
+    `If it was sent, the job shows within a minute: open this link again then. If it was not sent, open this link again in a minute for the call: ${link ?? boardHireUrl(origin, wallet, bidId)}`,
   ].join('\n');
 }
 
@@ -187,12 +190,25 @@ export function hireFundedReply({
 }
 
 /** The hire stopped, in the step logic's own words, with what to do next. */
-export function hireStoppedReply({ origin, wallet, bidId, reason, lapsed }: { origin: string; wallet: string; bidId: string; reason: string; lapsed: boolean }): string {
+export function hireStoppedReply({
+  origin,
+  wallet,
+  bidId,
+  reason,
+  lapsed,
+  link,
+}: {
+  origin: string;
+  wallet: string;
+  bidId: string;
+  reason: string;
+  lapsed: boolean;
+  link?: string;
+}): string {
+  const again = link ?? boardHireUrl(origin, wallet, bidId);
   return [
     reason,
-    lapsed
-      ? `To start again from a new job at a fresh price, open: ${boardHireUrl(origin, wallet, bidId)}&again=1`
-      : `Open this link again once that is put right: ${boardHireUrl(origin, wallet, bidId)}`,
+    lapsed ? `To start again from a new job at a fresh price, open: ${again}&again=1` : `Open this link again once that is put right: ${again}`,
   ].join('\n');
 }
 
@@ -210,10 +226,15 @@ export function hireShortReply({
   wallet,
   choice,
   verdict,
+  link,
+  priced = 'signed',
 }: {
   origin: string;
   wallet: string;
   choice: Pick<HireChoice, 'bidId' | 'agentName' | 'price'>;
+  link?: string;
+  /** Whether the price is one the agent has signed (a proposal) or the one it asks before it signs (a direct check). */
+  priced?: 'signed' | 'asks';
   verdict: {
     gasBudget: string;
     token?: { short: string; held: string; price: string; symbol: string; swapFrom?: { symbol: string; held: string } };
@@ -223,7 +244,7 @@ export function hireShortReply({
   const lines = [`${wallet} cannot pay for this hire yet, so Pokter has given out no calls. Nothing was sent.`];
   if (verdict.token) {
     const t = verdict.token;
-    lines.push(`${choice.agentName} signed ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`);
+    lines.push(`${choice.agentName} ${priced === 'signed' ? 'signed' : 'asks'} ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`);
     if (t.swapFrom) {
       /* One dollar token for another costs little and leaves the BNB for gas, so it is offered first. */
       lines.push(
@@ -241,7 +262,7 @@ export function hireShortReply({
       `The five calls need about ${verdict.gas.need} BNB for gas and the wallet holds ${verdict.gas.held} BNB, so it is ${verdict.gas.short} BNB short. Gas is paid in BNB and cannot be paid in the token.`,
     );
   }
-  lines.push(`Once the wallet holds enough, open this link again for the first call: ${boardHireUrl(origin, wallet, choice.bidId)}`);
+  lines.push(`Once the wallet holds enough, open this link again for the first call: ${link ?? boardHireUrl(origin, wallet, choice.bidId)}`);
   return lines.join('\n');
 }
 

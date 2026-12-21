@@ -5,6 +5,7 @@ import { Doc, DocSection } from '@/features/content/Doc';
 import { boardActivityNow } from '@/lib/board/activity-server';
 import { aiProTryPrompt } from '@/lib/board/ai-pro-message';
 import { BOARD_CHAIN_ID } from '@/lib/board/contract';
+import { boardTime, requestFacts } from '@/lib/board/feed';
 import { agentIdHandles } from '@/lib/board/server';
 import { getBriefStore } from '@/lib/briefs/store';
 import { ago } from '@/lib/compare/rows';
@@ -65,8 +66,14 @@ export default async function BoardPage() {
     );
   }
 
-  /* Where a post or a review leads on Pokter: the request it came from, the job it rates, the agent behind the job. */
-  const requestPage = new Map(getBriefStore().all().flatMap((brief) => (brief.board ? [[brief.board.requestId, brief.id] as const] : [])));
+  /*
+   * Where a post or a review leads on Pokter: the request it came from, the
+   * job it rates, the agent behind the job. A request is shown by what it
+   * asks, not only its number: a row that read "Request #27" said nothing
+   * about what holders want done or whether anyone answered.
+   */
+  const briefs = getBriefStore();
+  const requestOf = new Map(briefs.all().flatMap((brief) => (brief.board ? [[brief.board.requestId, brief] as const] : [])));
   const jobs = getJobStore().all();
   const quest = getQuestStore();
   const agentOf = (jobId: string, provider: string) => {
@@ -166,7 +173,8 @@ export default async function BoardPage() {
           <ol className="ruled border-y border-rule">
             {activity.latest.slice(0, 50).map((event) => {
               const agent = event.kind === 'review' && event.jobId && event.provider ? agentOf(event.jobId, event.provider) : null;
-              const pokterRequest = event.requestId ? requestPage.get(event.requestId) : undefined;
+              const brief = event.requestId ? requestOf.get(event.requestId) : undefined;
+              const facts = brief ? requestFacts(brief, briefs.bidsFor(brief.id).length) : null;
               const handle = event.wallet ? handles.get(event.wallet.toLowerCase()) : undefined;
               return (
                 <li key={`${event.tx}:${event.logIndex}`} className="flex flex-col gap-1.5 py-4 text-[14px]">
@@ -176,6 +184,10 @@ export default async function BoardPage() {
                         <span className="font-medium text-ink">Review of job #{event.jobId}</span>
                         {event.rating ? <Rating value={event.rating} /> : null}
                       </>
+                    ) : brief && event.kind === 'request' ? (
+                      <Link href={`/requests/${brief.id}`} className="font-medium text-ink hover:underline">
+                        {brief.title}
+                      </Link>
                     ) : (
                       <span className="font-medium text-ink">
                         {event.kind === 'request' ? 'Request' : 'Closed request'} #{event.requestId}
@@ -183,6 +195,14 @@ export default async function BoardPage() {
                     )}
                     {event.team && <span className="text-[12px] font-medium text-ink-2">Pokter team</span>}
                   </span>
+                  {facts && event.kind === 'request' && (
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-2">
+                      <span>Request #{event.requestId}</span>
+                      {facts.kind && <span>{facts.kind}</span>}
+                      <span>{facts.budget}</span>
+                      <span>{facts.proposals}</span>
+                    </span>
+                  )}
                   <span className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-ink-3">
                     {event.wallet &&
                       (handle ? (
@@ -190,7 +210,12 @@ export default async function BoardPage() {
                       ) : (
                         <span className="t-readout">{short(event.wallet)}</span>
                       ))}
-                    {event.time && <span>{ago(event.time, now)}</span>}
+                    {event.time && (
+                      /* The exact time, not "3 days ago": rows posted the same week no longer all read the same. */
+                      <time dateTime={event.time} title={ago(event.time, now)}>
+                        {boardTime(event.time)}
+                      </time>
+                    )}
                     {agent && (
                       <Link href={agent.href} className="link">
                         {agent.name}
@@ -201,8 +226,8 @@ export default async function BoardPage() {
                         The job
                       </Link>
                     )}
-                    {pokterRequest && (
-                      <Link href={`/requests/${pokterRequest}`} className="link">
+                    {brief && event.kind !== 'request' && (
+                      <Link href={`/requests/${brief.id}`} className="link">
                         The request on Pokter
                       </Link>
                     )}

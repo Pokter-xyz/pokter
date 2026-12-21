@@ -23,14 +23,20 @@ const bigCopy = buttonClass('primary', 'l', 'w-full sm:w-auto hover:text-paper')
  * shows the request and previews the call, and Pokter publishes the post
  * from the board's events.
  */
-/** A prompt to paste into Binance AI Pro, with its copy button. `after` replaces what is said once it is copied; the default is the post's. */
-export function BoardTryPrompt({ prompt, after }: { prompt: string; after?: ReactNode }) {
+/**
+ * A prompt to paste into Binance AI Pro, with its copy button. `after`
+ * replaces what is said once it is copied; the default is the post's.
+ * `copy` names what the button copies: with the post, hire and review
+ * prompts on one page, three buttons all reading "Copy for Binance AI Pro"
+ * left the holder to work out which was which from the text above.
+ */
+export function BoardTryPrompt({ prompt, after, copy = 'Copy the posting prompt' }: { prompt: string; after?: ReactNode; copy?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-3">
       <pre className="t-readout whitespace-pre-wrap wrap-anywhere rounded-[12px] border border-rule bg-sunken p-4 text-[12.5px] leading-relaxed text-ink">{prompt}</pre>
-      <CopyButton value={prompt} label="Copy for Binance AI Pro" className={bigCopy} onCopied={() => setCopied(true)}>
-        Copy for Binance AI Pro
+      <CopyButton value={prompt} label={`${copy} for Binance AI Pro`} className={bigCopy} onCopied={() => setCopied(true)}>
+        {copy}
       </CopyButton>
       {copied && (
         <p className="text-[13px] leading-relaxed text-ink-3" role="status">
@@ -228,8 +234,8 @@ export function BoardTryDraft({ board }: { board: string }) {
       </article>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <CopyButton value={saved.draft.prompt} label="Copy for Binance AI Pro" className={bigCopy} onCopied={copied}>
-          Copy for Binance AI Pro
+        <CopyButton value={saved.draft.prompt} label="Copy this request for Binance AI Pro" className={bigCopy} onCopied={copied}>
+          Copy this request
         </CopyButton>
         <Button intent="ghost" size="s" busy={busy} onClick={giveAnother} className="self-start sm:self-center">
           Give me another

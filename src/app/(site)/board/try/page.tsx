@@ -62,6 +62,13 @@ export default function BoardTryPage() {
     >
       <DocSection id="prompt" title="Paste this into Binance AI Pro">
         <p>The same prompt works for anyone: AI Pro looks up your wallet and fetches a request written for it.</p>
+        <p className="text-ink-2">
+          Only want a token checked before you buy?{' '}
+          <Link href="/check" className="link">
+            Check it in one step
+          </Link>
+          : Touchstone answers for 0.05 USDT, with no request to post and no proposals to wait for.
+        </p>
         <BoardTryPrompt prompt={aiProTryPrompt({ origin: siteUrl(), board: board.address })} />
       </DocSection>
 

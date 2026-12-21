@@ -51,7 +51,7 @@ import { VerdictChip, VerdictLabel } from '@/ui/Verdict';
 import { MaturityLabel, MaturityLadder } from '@/ui/Maturity';
 import { Rating } from '@/ui/Rating';
 import { ConversionBeacon } from '@/features/conversion/ConversionBeacon';
-import { isHouseAgent } from '@/lib/house/wallets';
+import { HOUSE_AGENT_WALLETS, isHouseAgent } from '@/lib/house/wallets';
 import { BackToResults } from '@/features/discover/ReturnToResults';
 import { agentJsonLd } from '@/lib/seo/agent-jsonld';
 import { siteUrl } from '@/lib/site';
@@ -698,6 +698,15 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                     removing it, not that it was repetitive.
                   */}
                 </div>
+                {/* Touchstone's one job has a page that needs nothing written: the token is the brief. */}
+                {[p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase()) && (
+                  <p className="text-[14px] text-ink-2">
+                    <Link href="/check" className="link font-medium text-ink">
+                      Check a token in one step
+                    </Link>
+                    : paste its address and Touchstone answers, with no brief to write.
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">

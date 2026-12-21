@@ -5,6 +5,7 @@ import { bsc } from 'viem/chains';
 
 import { readTransport } from '@/lib/chain/rpc';
 import { publicReadUrls } from '@/lib/chain/transport';
+import { displaySymbol, offeredTokens, type PaymentToken } from '@/lib/network/tokens';
 import { BOARD_CHAIN_ID } from './contract';
 
 import type { FundsHeld } from './hire-funds';
@@ -37,10 +38,29 @@ function makeClient() {
  */
 export async function readHireFunds(wallet: Address, token: Address): Promise<FundsHeld> {
   const read = (client ??= makeClient());
-  const [balance, bnb, gasPrice] = await Promise.all([
+  const others = offeredTokens(BOARD_CHAIN_ID).filter((t) => t.address.toLowerCase() !== token.toLowerCase());
+  const [balance, bnb, gasPrice, held] = await Promise.all([
     read.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [wallet] }),
     read.getBalance({ address: wallet }),
     read.getGasPrice(),
+    /* The other dollar tokens are a suggestion, not the check: if they cannot be read, the check still stands. */
+    balancesOf(wallet, others).catch(() => []),
   ]);
-  return { token: balance, bnb, gasPrice };
+  return { token: balance, bnb, gasPrice, stables: held.map(({ token: t, balance: b }) => ({ symbol: displaySymbol(t), balance: b, decimals: t.decimals })) };
+}
+
+/**
+ * What a wallet holds of every dollar token the escrow on BNB Chain takes,
+ * for pricing a request in one the poster can pay (`draftTokenFor`). One
+ * multicall round trip.
+ */
+export async function readStableBalances(wallet: Address): Promise<Array<{ token: PaymentToken; balance: bigint }>> {
+  return balancesOf(wallet, offeredTokens(BOARD_CHAIN_ID));
+}
+
+async function balancesOf(wallet: Address, tokens: readonly PaymentToken[]): Promise<Array<{ token: PaymentToken; balance: bigint }>> {
+  if (tokens.length === 0) return [];
+  const read = (client ??= makeClient());
+  const balances = await Promise.all(tokens.map((t) => read.readContract({ address: t.address, abi: erc20Abi, functionName: 'balanceOf', args: [wallet] })));
+  return tokens.map((t, i) => ({ token: t, balance: balances[i] }));
 }

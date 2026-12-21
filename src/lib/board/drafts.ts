@@ -339,6 +339,33 @@ export function enabledDraftCategories(raw: string | undefined): DraftCategory[]
   return named.length > 0 ? [...new Set(named)] : ['token-safety'];
 }
 
+/**
+ * The dollar token a request is priced in for a wallet.
+ *
+ * Every drafted request was priced in USDT, and on 10 Dec 29 of 31 posters
+ * held none, so the agents that answered could not be paid. A wallet that
+ * holds enough of another dollar token the escrow takes, to cover the price
+ * the kind's agent signs, is given a request in that token instead: the
+ * fallback (USDT) when it covers the price, else the largest holding that
+ * does, else the fallback, which the hire's balance check then explains.
+ */
+export function draftTokenFor<T extends { address: string; decimals: number }>(
+  fallback: T,
+  held: ReadonlyArray<{ token: T; balance: bigint }>,
+  priceU: number,
+): T {
+  /* In millionths, so a price like 0.05 is exact for any token of six or more decimals. */
+  const micro = BigInt(Math.round(priceU * 1_000_000));
+  const needed = (t: T) => (t.decimals >= 6 ? micro * 10n ** BigInt(t.decimals - 6) : micro / 10n ** BigInt(6 - t.decimals));
+  const covers = (h: { token: T; balance: bigint }) => h.balance >= needed(h.token);
+  const scaled = (h: { token: T; balance: bigint }) => h.balance * 10n ** BigInt(36 - h.token.decimals);
+  const own = held.find((h) => h.token.address.toLowerCase() === fallback.address.toLowerCase());
+  if (own && covers(own)) return fallback;
+  const enough = held.filter(covers);
+  if (enough.length === 0) return fallback;
+  return enough.reduce((a, b) => (scaled(b) > scaled(a) ? b : a)).token;
+}
+
 /** The token-check address a drafted token check names, lowercased; null for any other kind. */
 export function draftTokenOf(content: Pick<BriefContent, 'brief' | 'category'>): string | null {
   if (content.category !== 'token-safety') return null;

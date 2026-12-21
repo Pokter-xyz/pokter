@@ -41,6 +41,13 @@ export interface FundsHeld {
   bnb: bigint;
   /** Wei per gas unit, as the chain reports it now. */
   gasPrice: bigint;
+  /**
+   * The other dollar tokens the escrow takes, as the wallet holds them, each
+   * in its own smallest unit. A wallet short of USDT that holds USDC can
+   * swap one dollar token for the other at little cost and keep its BNB for
+   * gas, which a BNB swap would spend. Absent where they were not read.
+   */
+  stables?: ReadonlyArray<{ symbol: string; balance: bigint; decimals: number }>;
 }
 
 export interface FundsNeeded {
@@ -65,8 +72,12 @@ export type FundsVerdict =
        * time.
        */
       gasBudget: string;
-      /** How much more of the payment token is needed, formatted. Absent when only gas is short. */
-      token?: { short: string; held: string; price: string; symbol: string };
+      /**
+       * How much more of the payment token is needed, formatted. Absent when
+       * only gas is short. `swapFrom` names another dollar token the wallet
+       * holds enough of to cover the shortfall, the largest such holding.
+       */
+      token?: { short: string; held: string; price: string; symbol: string; swapFrom?: { symbol: string; held: string } };
       /** How much more BNB is needed for the calls, formatted. Absent when only the token is short. */
       gas?: { short: string; held: string; need: string };
     };
@@ -90,16 +101,19 @@ export function fundsVerdict(held: FundsHeld, needed: FundsNeeded): FundsVerdict
   if (!shortToken && !shortGas) return { ok: true };
 
   const amount = (value: bigint) => formatUnits(value, needed.decimals);
+  const shortfall = needed.price - held.token;
+  const swapFrom = shortToken ? coveringStable(held.stables ?? [], shortfall, needed.decimals) : null;
   return {
     ok: false,
     gasBudget: formatUnits(bnb, 18),
     ...(shortToken
       ? {
           token: {
-            short: amount(needed.price - held.token),
+            short: amount(shortfall),
             held: amount(held.token),
             price: amount(needed.price),
             symbol: needed.symbol,
+            ...(swapFrom ? { swapFrom } : {}),
           },
         }
       : {}),
@@ -113,4 +127,21 @@ export function fundsVerdict(held: FundsHeld, needed: FundsNeeded): FundsVerdict
         }
       : {}),
   };
+}
+
+/**
+ * The dollar token that covers a shortfall, compared across decimals by
+ * cross-multiplying so no amount is rounded: the largest holding that is
+ * enough, or null when none is.
+ */
+function coveringStable(
+  stables: ReadonlyArray<{ symbol: string; balance: bigint; decimals: number }>,
+  shortfall: bigint,
+  decimals: number,
+): { symbol: string; held: string } | null {
+  const scale = (value: bigint, from: number) => value * 10n ** BigInt(36 - from);
+  const enough = stables.filter((s) => s.balance > 0n && scale(s.balance, s.decimals) >= scale(shortfall, decimals));
+  if (enough.length === 0) return null;
+  const best = enough.reduce((a, b) => (scale(b.balance, b.decimals) > scale(a.balance, a.decimals) ? b : a));
+  return { symbol: best.symbol, held: formatUnits(best.balance, best.decimals) };
 }

@@ -214,14 +214,24 @@ export function hireShortReply({
   origin: string;
   wallet: string;
   choice: Pick<HireChoice, 'bidId' | 'agentName' | 'price'>;
-  verdict: { gasBudget: string; token?: { short: string; held: string; price: string; symbol: string }; gas?: { short: string; held: string; need: string } };
+  verdict: {
+    gasBudget: string;
+    token?: { short: string; held: string; price: string; symbol: string; swapFrom?: { symbol: string; held: string } };
+    gas?: { short: string; held: string; need: string };
+  };
 }): string {
   const lines = [`${wallet} cannot pay for this hire yet, so Pokter has given out no calls. Nothing was sent.`];
   if (verdict.token) {
     const t = verdict.token;
+    lines.push(`${choice.agentName} signed ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`);
+    if (t.swapFrom) {
+      /* One dollar token for another costs little and leaves the BNB for gas, so it is offered first. */
+      lines.push(
+        `The wallet also holds ${t.swapFrom.held} ${t.swapFrom.symbol}. The cheapest way to pay is to swap about ${t.short} ${t.swapFrom.symbol} into ${t.symbol} using this wallet's own swap, which quotes and previews the trade itself: it keeps the wallet's BNB for gas. Ask the holder first, and never swap more than the hire needs.`,
+      );
+    }
     lines.push(
-      `${choice.agentName} signed ${choice.price} and the wallet holds ${t.held} ${t.symbol}, so it is ${t.short} ${t.symbol} short.`,
-      `Ask the holder whether to swap about ${t.short} ${t.symbol} worth of their BNB into ${t.symbol} using this wallet's own swap, which quotes and previews the trade itself. Never swap without asking, and never swap more than the hire needs.`,
+      `${t.swapFrom ? 'Otherwise, ask' : 'Ask'} the holder whether to swap about ${t.short} ${t.symbol} worth of their BNB into ${t.symbol} using this wallet's own swap, which quotes and previews the trade itself. Never swap without asking, and never swap more than the hire needs.`,
       /* Otherwise the swap turns a token shortfall into a gas one, and the holder is sent away a second time. */
       `The wallet must still hold ${verdict.gasBudget} BNB after the swap, for gas on the five calls. If it cannot both buy ${t.short} ${t.symbol} and keep that, say so: the holder needs to put more into the wallet rather than swap.`,
     );

@@ -4,6 +4,7 @@ import { freeChecksOn } from '@/lib/house/free-checks';
 import { logAndPublic } from '@/lib/api/public-error';
 import { boardTryFor, type TryOutcome } from '@/lib/board/drafts-server';
 import { categoryAnswerer, enabledDraftCategories, isDraftCategory, OPEN_DRAFT_CATEGORIES } from '@/lib/board/drafts';
+import { readStableBalances } from '@/lib/board/hire-funds-read';
 import { hasMainnetPosition } from '@/lib/house/position-read';
 import { boardContract } from '@/lib/board/server';
 import { tryLimitedReply, tryNoAgentIdReply, tryPostedReply, tryReadyReply, tryRefusedReply, tryUsageReply } from '@/lib/board/try-reply';
@@ -69,6 +70,7 @@ export async function GET(request: Request): Promise<Response> {
       categories,
       kind,
       hasPosition: hasMainnetPosition,
+      stables: readStableBalances,
     });
   } catch (error) {
     return reply(`Pokter could not prepare a request just now: ${logAndPublic('board/try', error)} Try again in a minute. Nothing was posted.`, 'error', 502);

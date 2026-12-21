@@ -6,14 +6,17 @@ import { parseBriefContent, type Brief } from '@/lib/briefs/model';
 import { announceRequest, briefIdFor } from '@/lib/briefs/publish';
 import { getBriefStore } from '@/lib/briefs/store';
 import { touchstone } from '@/lib/house/agents/touchstone';
-import type { HireTokenSet } from '@/lib/network/tokens';
+import { offeredTokens, type HireTokenSet, type PaymentToken } from '@/lib/network/tokens';
+import { BOARD_CHAIN_ID } from './contract';
 import type { BoardEvent } from './activity';
 import {
   boardDraftCall,
   chooseDraftCategory,
   composeBoardDraft,
   composeCategoryTerms,
+  DRAFT_ANSWERERS,
   DRAFT_CATEGORIES,
+  draftTokenFor,
   draftTokenOf,
   enabledDraftCategories,
   OPEN_DRAFT_CATEGORIES,
@@ -265,6 +268,12 @@ export interface TryDeps {
   kind?: DraftCategory | null;
   /** Whether the wallet holds a Venus loan or PancakeSwap v3 liquidity: only then is a request about it written. A read that fails counts as no. */
   hasPosition?: (kind: PositionKind, wallet: Address) => Promise<boolean>;
+  /**
+   * What the wallet holds of each dollar token the escrow takes
+   * (`readStableBalances`), so its request is priced in one it can pay
+   * (`draftTokenFor`). A read that fails prices it in USDT as before.
+   */
+  stables?: (wallet: Address) => Promise<ReadonlyArray<{ token: PaymentToken; balance: bigint }>>;
   /** Asked only before a fresh request is prepared: false when this wallet has had too many lately. */
   allowFresh?: () => boolean;
   holds?: (wallet: Address) => Promise<boolean>;
@@ -322,7 +331,10 @@ export async function boardTryFor(wallet: Address, board: Address, askedFresh: b
   const eligible = await eligibleCategories(poster, deps);
   const seen = lately(store, now);
   const category = chooseDraftCategory({ asked: deps.kind, eligible, recent: seen.categories, pick }) ?? 'token-safety';
-  const terms = composeCategoryTerms(category, token, { pick, wallet: poster, avoidTokens: seen.tokens });
+  const offered = new Set(offeredTokens(BOARD_CHAIN_ID, deps.enabled).map((t) => t.address.toLowerCase()));
+  const holdings = deps.stables ? ((await deps.stables(poster).catch(() => [])) ?? []).filter((h) => offered.has(h.token.address.toLowerCase())) : [];
+  const payIn = draftTokenFor(token, holdings, DRAFT_ANSWERERS[category].priceU);
+  const terms = composeCategoryTerms(category, payIn, { pick, wallet: poster, avoidTokens: seen.tokens });
   if (!terms) return { kind: 'refused', reason: 'Pokter could not write that kind of request for this wallet.' };
   let held: boolean | null = null;
   const prepared = await prepareBoardRequest({ poster, content: terms }, board, {

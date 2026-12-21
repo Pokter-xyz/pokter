@@ -458,10 +458,16 @@ export default async function HomePage() {
           {CATEGORIES.map((category, index) => {
             const outcome = OUTCOMES[category.id];
             const entry = home.outcomes.find((o) => o.id === category.id);
+            /*
+             * An outcome with no agent listed yet invites the builder who
+             * could fill it, rather than showing "0 listed" on the front
+             * page. The card stays, so the grid keeps its shape.
+             */
+            const empty = (entry?.count ?? 0) === 0;
             return (
               <li key={category.id} className="border-b border-r border-rule">
                 <Link
-                  href={`/discover?q=${encodeURIComponent(outcome.query)}`}
+                  href={empty ? '/guides/list-your-agent' : `/discover?q=${encodeURIComponent(outcome.query)}`}
                   className="group flex h-full flex-col gap-2 p-5 transition-colors sm:min-h-[208px] duration-200 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink sm:p-6"
                 >
                   <span className="flex items-center justify-between gap-3">
@@ -475,7 +481,7 @@ export default async function HomePage() {
                   <span className="mt-2 text-[1.15rem] font-semibold leading-snug tracking-[-0.02em] sm:mt-4">{outcome.verb}</span>
                   <span className="text-[13px] leading-relaxed text-ink-3">{outcome.detail}</span>
                   <span className="mt-auto flex items-center justify-between gap-3 pt-3">
-                    <span className="t-readout text-[12px] text-ink-3">{entry?.count ?? 0} listed</span>
+                    <span className="t-readout text-[12px] text-ink-3">{empty ? 'No agent yet: list the first' : `${entry?.count} listed`}</span>
                     <span className="grid size-8 place-items-center rounded-full border border-rule-strong text-ink-2 transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-paper">
                       <Icon.Arrow size={15} />
                     </span>

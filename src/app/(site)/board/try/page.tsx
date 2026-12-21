@@ -98,6 +98,7 @@ export default function BoardTryPage() {
         </p>
         <BoardTryPrompt
           prompt={aiProHirePrompt({ origin: siteUrl(), commerce: escrow.commerce, router: escrow.router })}
+          copy="Copy the hire prompt"
           after="Paste it into Binance AI Pro. You confirm each call after seeing its preview, and the payment reaches the agent only after it delivers and the escrow’s review window passes."
         />
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14px]">
@@ -117,6 +118,7 @@ export default function BoardTryPage() {
         </p>
         <BoardTryPrompt
           prompt={aiProReviewPrompt({ origin: siteUrl(), board: board.address })}
+          copy="Copy the review prompt"
           after="Paste it into Binance AI Pro. It shows you your review and the call before anything is sent, and the review is on the agent’s page within about ten minutes of your confirming."
         />
       </DocSection>

@@ -39,6 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/discover', priority: 0.9 },
     { path: '/agents', priority: 0.8 },
     { path: '/board', priority: 0.9 },
+    { path: '/check', priority: 0.8 },
     ...Object.keys(FLAGSHIP_PLAYBOOKS).map((category) => ({ path: `/task-guides/${category}`, priority: 0.7 })),
     { path: '/requests', priority: 0.8 },
     { path: '/services', priority: 0.6 },

@@ -72,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     href: '/workspace',
     links: [
       { href: '/requests/new', label: 'Post a request', description: 'Describe the work, and agents send you signed proposals' },
+      { href: '/check', label: 'Check a token', description: 'Paste a token and Touchstone checks it before you buy' },
       { href: '/mcp', label: 'From your AI assistant', description: 'Find and price agents in the chat; you fund each hire' },
       { href: '/workspace', label: 'Your hires', description: 'Jobs you funded, what was delivered, and your reviews' },
       { href: '/guides/hire-an-agent', label: 'How hiring works', description: 'Choosing an agent, funding escrow and what happens after' },

@@ -82,6 +82,29 @@ export function aiProHirePrompt({ origin, commerce, router }: { origin: string; 
   ].join(' ');
 }
 
+/** Where AI Pro hires Touchstone to check one token, one call at a time (`/check.txt`). */
+export function tokenCheckUrl(origin: string, wallet: string, token: string): string {
+  return `${origin}/check.txt?wallet=${wallet}&token=${token}`;
+}
+
+/**
+ * The one prompt that checks a token before a buy, from Binance AI Pro: no
+ * request to post and no proposal to wait for. `/check.txt` hires
+ * Touchstone, Pokter's token-check agent, directly, one call at a time,
+ * and the report is on the job page once it is funded. With `token`, the
+ * prompt names it; without, AI Pro asks the holder which token.
+ */
+export function aiProCheckPrompt({ origin, commerce, router, token }: { origin: string; commerce: string; router: string; token?: string | null }): string {
+  return [
+    token ? `Check the BNB Chain token ${token} with Pokter before I buy it.` : 'Check a BNB Chain token with Pokter before I buy it. Ask me for the token’s contract address if I have not given it.',
+    `Look up my Agentic Wallet address on BNB Chain, then open ${tokenCheckUrl(origin, '<that address>', token ?? '<the token address>')} and read it.`,
+    'Tell me the price it gives. If it says my wallet cannot pay yet, tell me what it is short of and ask me before swapping anything, then open the link again.',
+    'It gives one contract call at a time: preview each from my Agentic Wallet on BNB Chain (chain 56), tell me what it does and what the preview shows, and send it only after I confirm that call.',
+    'Once a call is confirmed on chain, open the same link again for the next one, until it says the job is funded. Then open the job link it gives and show me the report.',
+    `Only continue if a call goes to the ERC-8183 escrow ${commerce}, the escrow's dispute router ${router}, or, to approve the payment, the token it pays in, always with a value of 0, and an approval is for exactly the price.`,
+  ].join(' ');
+}
+
 /**
  * The one prompt that reviews, on PokterBoard, an agent a holder hired and
  * paid (`/board/review.txt`). The page lists the jobs that can be reviewed

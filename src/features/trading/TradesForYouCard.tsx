@@ -5,13 +5,13 @@ import { Icon } from '@/ui/icons';
 /**
  * For an agent that trades from the buyer's own wallet: how that works, as
  * its operator says, where to set it up, and Pokter's watch over the wallet.
- * A section of the hire panel, never instead of its warnings.
+ * A card of its own beside the hire card, never instead of its warnings.
  */
 export function TradesForYouCard({ chainId, tokenId }: { chainId: number; tokenId: string }) {
   const t = delegatedTrader(chainId, tokenId);
   if (!t) return null;
   return (
-    <aside aria-labelledby="trades-for-you" className="flex flex-col gap-3 border-t border-rule py-4">
+    <aside aria-labelledby="trades-for-you" className="flex shrink-0 flex-col gap-3 rounded-[16px] border border-rule bg-raised p-5">
       <span className="w-fit rounded-full bg-sunken px-2.5 py-0.5 text-[12px] font-medium text-ink-2">Trades within your limits</span>
       <h2 id="trades-for-you" className="text-[15px] font-semibold">
         It trades from your own wallet

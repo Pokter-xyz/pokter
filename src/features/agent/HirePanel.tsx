@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { DEFAULT_BUDGET_LABEL } from '@/lib/erc8183/pricing';
 import { chainLabel, escrowMoney } from '@/lib/network/presentation';
 import { cn } from '@/lib/ui/cn';
-import { LinkButton } from '@/ui/Button';
+import { buttonClass, LinkButton } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
 import { NetworkRow } from '@/ui/Network';
 import { PAYMENT_TERMS } from '@/lib/erc8183/payment-terms';
@@ -67,16 +67,30 @@ export function hireMoneySentence(p: Pick<AgentProfile, 'quote' | 'escrow'>): st
  * currency on the other, and the number looks identical either way.
  */
 
+/** One bordered card of the panel. Its parts are ruled apart, edge to edge. */
+const CARD = 'overflow-hidden rounded-[16px] border border-rule bg-raised';
+
+/** What protects the money, in the order a buyer worries about it. Each line is a way in to `PAYMENT_TERMS`, never a softer version. */
+const PROTECTIONS = [
+  { icon: Icon.Lock, text: 'Held in escrow, with time to dispute', more: 'The agent is paid after the review window.' },
+  { icon: Icon.Refresh, text: 'Reclaim it all if nothing is delivered', more: 'After the deadline, back to the funding wallet.' },
+  { icon: Icon.Key, text: 'No standing access to your wallet', more: 'One payment, one job.' },
+];
+
 /**
- * The decision panel, down the side of the page from the header to the foot
- * of the window. It answers, in order: what will it cost, in what money, what
- * could go wrong, and then offers the action, in a browser or through the
- * buyer's own assistant, with what protects the payment under it. The
- * warnings sit above the button, not below it. The page draws the surface it
- * sits on, which it shares with who built the agent.
+ * The decision panel, down the side of the page: two cards, with who built
+ * the agent as a third under them (`BuilderIdentity`).
+ *
+ * The first is the decision, each part ruled off from the next: what it
+ * costs, in what money, what could go wrong, then the ways to hire, in a
+ * browser or through the buyer's own assistant. The warnings sit above the
+ * button, not below it. The second is what protects the payment, and it is
+ * the one that grows, so the three fill the side of any window.
  */
 export function HirePanel({ profile }: { profile: AgentProfile }) {
   const price = priceSummary(profile);
+  /* An expired price says two things: which price this is, and that the buyer gets their own. */
+  const [route, next] = price.caption.split('; ');
   const hireHref = `/hire/${profile.chainId}/${profile.tokenId}`;
   const blocked = mainnetHireBlocked(profile);
   /*
@@ -91,46 +105,49 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
   const unreachable = profile.hireBlocker?.code === 'no-endpoint' && !profile.hireBlocker.transient;
   /* Hired on mainnet by default, and on testnet for free as well. */
   const testnetToo = !unreachable && profile.escrowOptions.length > 1 && profile.escrowOptions.includes(97) && profile.escrow.chainId !== 97;
+  const trial = !unreachable && profile.trialAvailable;
+  const canHire = profile.hireable && !unreachable && !blocked;
   return (
-    <aside aria-label="Hire this agent" data-scout-avoid className="flex flex-1 flex-col">
-      <div className="flex flex-col gap-1 pb-3 pt-4">
-        <span className="t-label">Price per job</span>
-        <span className="t-readout text-[1.75rem] leading-tight tracking-[-0.03em]">{price.headline}</span>
-        <span className="flex items-start gap-1.5 text-[12.5px] text-ink-3">
-          {price.signed && <Icon.Shield size={13} className="mt-[3px] shrink-0 text-ok" />}
-          {price.caption}
-        </span>
-      </div>
-      <NetworkRow chainId={profile.escrow.chainId} className="border-t border-rule py-2.5" />
-      {/*
-        Why it cannot be priced, from the latest sweep: said where its owner
-        looks, with the part of the integration kit that explains the fix.
-      */}
-      {profile.hireBlocker && (
-        <div className="border-t border-rule py-3.5">
-          {/* A check that did not run is not a price that failed, so it is not headed as one. */}
-          <p className="mb-1 text-[13px] font-semibold text-ink">
-            {profile.hireBlocker.code === 'card-unreadable'
-              ? 'Pokter could not check this one'
-              : profile.hireBlocker.transient
-                ? 'No escrow quote at the last check'
-                : 'Why it cannot be hired through escrow'}
+    <aside aria-label="Hire this agent" data-scout-avoid className="flex flex-col gap-3 lg:flex-[1_0_auto]">
+      <div className={cn(CARD, 'shrink-0')}>
+        <div className="px-5 pb-3 pt-3.5">
+          <span className="t-label">Price per job</span>
+          <p className="mt-1 text-[2.125rem] font-semibold leading-none tracking-[-0.035em] text-ink tabular-nums">{price.headline}</p>
+          <p className="mt-2.5 flex items-start gap-1.5 text-[12.5px] leading-snug text-ink-2">
+            {price.signed && <Icon.Shield size={13} className="mt-0.5 shrink-0 text-ok" />}
+            {route}
           </p>
-          <p className="text-[12.5px] leading-snug text-ink-2">{profile.hireBlocker.reason}</p>
-          <p className="mt-1.5 text-[12px] text-ink-3">
-            Is this your agent? <Link href={profile.hireBlocker.fix.href} className="link">{profile.hireBlocker.fix.label}</Link> explains the fix.
-            {profile.hireBlocker.observedAt ? ` Checked ${new Date(profile.hireBlocker.observedAt).toUTCString().slice(5, 22)} UTC.` : ''}
-          </p>
-          {/* Only for a reason that will not pass on its own: a buyer can tell the owner they wanted it. */}
-          {!profile.hireBlocker.transient && <AskForPrice chainId={profile.chainId} tokenId={profile.tokenId} asks={profile.priceAsks} />}
+          {next && <p className="panel-extra mt-1 text-[12.5px] leading-snug text-ink-3">{next.charAt(0).toUpperCase() + next.slice(1)}.</p>}
         </div>
-      )}
-      <div className="flex flex-col gap-2.5 border-t border-rule py-3.5">
+        <NetworkRow chainId={profile.escrow.chainId} className="border-t border-rule bg-sunken/50 px-5 py-2" />
+        {/*
+          Why it cannot be priced, from the latest sweep: said where its owner
+          looks, with the part of the integration kit that explains the fix.
+        */}
+        {profile.hireBlocker && (
+          <div className="border-t border-rule px-5 py-3.5">
+            {/* A check that did not run is not a price that failed, so it is not headed as one. */}
+            <p className="mb-1 text-[13px] font-semibold text-ink">
+              {profile.hireBlocker.code === 'card-unreadable'
+                ? 'Pokter could not check this one'
+                : profile.hireBlocker.transient
+                  ? 'No escrow quote at the last check'
+                  : 'Why it cannot be hired through escrow'}
+            </p>
+            <p className="text-[12.5px] leading-snug text-ink-2">{profile.hireBlocker.reason}</p>
+            <p className="mt-1.5 text-[12px] text-ink-3">
+              Is this your agent? <Link href={profile.hireBlocker.fix.href} className="link">{profile.hireBlocker.fix.label}</Link> explains the fix.
+              {profile.hireBlocker.observedAt ? ` Checked ${new Date(profile.hireBlocker.observedAt).toUTCString().slice(5, 22)} UTC.` : ''}
+            </p>
+            {/* Only for a reason that will not pass on its own: a buyer can tell the owner they wanted it. */}
+            {!profile.hireBlocker.transient && <AskForPrice chainId={profile.chainId} tokenId={profile.tokenId} asks={profile.priceAsks} />}
+          </div>
+        )}
         {profile.warnings.length > 0 && (
           /* Folded so the price and the hire button stay together; the
              heading keeps the count and the warning colour, so closing it
              never hides that there is something to read. */
-          <details className="group rounded-[10px] bg-watch-wash/60 px-3 py-2">
+          <details className="group border-t border-rule bg-watch-wash/60 px-5 py-2">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-watch [&::-webkit-details-marker]:hidden">
               <Icon.Alert size={15} /> Before you hire
               <span className="font-normal text-ink-2">
@@ -145,92 +162,87 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
             </ul>
           </details>
         )}
-        {unreachable ? (
-          /*
-           * Said for all three `no-endpoint` cases, so it claims only what
-           * they share. An MCP-only agent is one of them: it was told
-           * "nothing can be sent to this agent" and that it becomes hireable
-           * "when its operator connects a running agent", while Pokter was
-           * probing it over MCP and this same page was listing its MCP tools.
-           */
-          <p className="text-[13px] text-ink-2">Both a paid hire and the free trial carry the brief over A2A, and there is nowhere to send it, so neither can complete. The reason above is what has to change.</p>
-        ) : profile.hireable && blocked ? (
-          /* A known reason the hire cannot complete: no purchase button that leads to it. */
-          <p className="text-[13px] text-ink-2">A paid job on {chainLabel(56)} cannot complete until the reason above is fixed, because the escrow needs the agent&rsquo;s signed price.</p>
-        ) : profile.hireable ? (
-          <LinkButton href={hireHref} intent="primary" size="l" className="w-full" trailing={<Icon.Arrow size={16} />}>
-            Hire {profile.name.length > 22 ? 'this agent' : profile.name}
-          </LinkButton>
-        ) : (
-          <p className="text-[13px] text-ink-2">{profile.testnetRelay && profile.escrowOptions.length === 0 ? profile.testnetRelay.note : 'Pokter cannot route a paid job to this agent: no reachable provider wallet was found.'}</p>
-        )}
-        {(testnetToo && blocked) && (
-          <LinkButton href={`${hireHref}?escrow=97`} intent="secondary" className="w-full">
-            Try free on testnet instead
-          </LinkButton>
-        )}
-        {/* The two ways in that cost nothing, on one line under the one that does. */}
-        {((testnetToo && !blocked) || (!unreachable && profile.trialAvailable)) && (
-          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] font-medium text-ink-2">
-            {testnetToo && !blocked && (
-              <a href={`${hireHref}?escrow=97`} className="hover:text-ink">
-                Hire free on testnet
-              </a>
-            )}
-            {/* A plain anchor: native hash navigation fires hashchange, which the tabs listen for. */}
-            {!unreachable && profile.trialAvailable && (
-              <a href="#try" className="hover:text-ink">
-                Try it free first
-              </a>
-            )}
-          </p>
-        )}
-        {profile.testnetRelay && profile.escrowOptions.length > 0 && (
-          <p className="text-center text-[12px] leading-snug text-ink-3">
-            {profile.testnetRelay.status === 'unknown' ? 'Testnet: Pokter is checking that this agent answers relayed briefs. Try again in a minute.' : 'Not offered on testnet: it does not answer a brief Pokter relays to it.'}
-          </p>
-        )}
-        <p className="text-center text-[11.5px] leading-snug text-ink-3">
+        <div className="flex flex-col gap-2 border-t border-rule px-5 py-3">
+          {unreachable ? (
+            /*
+             * Said for all three `no-endpoint` cases, so it claims only what
+             * they share. An MCP-only agent is one of them: it was told
+             * "nothing can be sent to this agent" and that it becomes hireable
+             * "when its operator connects a running agent", while Pokter was
+             * probing it over MCP and this same page was listing its MCP tools.
+             */
+            <p className="text-[13px] text-ink-2">Both a paid hire and the free trial carry the brief over A2A, and there is nowhere to send it, so neither can complete. The reason above is what has to change.</p>
+          ) : profile.hireable && blocked ? (
+            /* A known reason the hire cannot complete: no purchase button that leads to it. */
+            <p className="text-[13px] text-ink-2">A paid job on {chainLabel(56)} cannot complete until the reason above is fixed, because the escrow needs the agent&rsquo;s signed price.</p>
+          ) : profile.hireable ? (
+            <LinkButton href={hireHref} intent="primary" size="l" className="w-full" trailing={<Icon.Arrow size={16} />}>
+              Hire {profile.name.length > 22 ? 'this agent' : profile.name}
+            </LinkButton>
+          ) : (
+            <p className="text-[13px] text-ink-2">{profile.testnetRelay && profile.escrowOptions.length === 0 ? profile.testnetRelay.note : 'Pokter cannot route a paid job to this agent: no reachable provider wallet was found.'}</p>
+          )}
+          {/* The two ways in that cost nothing, side by side under the one that does. */}
+          {(testnetToo || trial) && (
+            <div className="flex gap-2">
+              {testnetToo && (
+                <a href={`${hireHref}?escrow=97`} className={buttonClass('secondary', 's', 'h-9 min-w-0 flex-1 px-2')}>
+                  {blocked ? 'Try free on testnet' : 'Hire free on testnet'}
+                </a>
+              )}
+              {/* A plain anchor: native hash navigation fires hashchange, which the tabs listen for. */}
+              {trial && (
+                <a href="#try" className={buttonClass('secondary', 's', 'h-9 min-w-0 flex-1 px-2')}>
+                  Try it free first
+                </a>
+              )}
+            </div>
+          )}
+          {profile.testnetRelay && profile.escrowOptions.length > 0 && (
+            <p className="text-[12px] leading-snug text-ink-3">
+              {profile.testnetRelay.status === 'unknown' ? 'Testnet: Pokter is checking that this agent answers relayed briefs. Try again in a minute.' : 'Not offered on testnet: it does not answer a brief Pokter relays to it.'}
+            </p>
+          )}
+          {canHire && (
+            <>
+              <span aria-hidden className="panel-extra flex items-center gap-3 py-0.5 text-[12px] text-ink-3 before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">
+                or
+              </span>
+              <CopyForAssistant prompt={assistantHirePrompt({ origin: siteUrl(), chainId: profile.chainId, tokenId: profile.tokenId })} />
+            </>
+          )}
+        </div>
+        <p className="panel-note border-t border-rule bg-sunken/50 px-5 py-2 text-[12px] leading-snug text-ink-3">
           You review everything before any wallet opens. {hireMoneySentence(profile)}
         </p>
-        {profile.hireable && !unreachable && !blocked && (
-          <>
-            <span aria-hidden className="rail-note flex items-center gap-3 text-[12px] text-ink-3 before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule">
-              or
-            </span>
-            <CopyForAssistant prompt={assistantHirePrompt({ origin: siteUrl(), chainId: profile.chainId, tokenId: profile.tokenId })} />
-          </>
-        )}
       </div>
+
       {/*
-        What protects the money. A tall screen has room for what each line
-        means; a short one keeps the lines, so who built the agent is still in
-        view. The full terms are one press away on both, in the wording every
-        page takes from PAYMENT_TERMS: the short lines are a way in to them,
-        never a softer version.
+        A tall window has room for what each line means and a short one keeps
+        the lines, so who built the agent is still in view. The full terms are
+        one press away on both, in the wording every page takes from
+        PAYMENT_TERMS.
       */}
-      <div className="flex-1 border-t border-rule py-3 text-[12.5px] text-ink-2">
-        <ul className="flex flex-col gap-1.5">
-          {[
-            { icon: Icon.Lock, text: 'Held in escrow, with time to dispute', more: 'The agent is paid only after it delivers and the review window passes.' },
-            { icon: Icon.Refresh, text: 'Reclaim it all if nothing is delivered', more: 'After the deadline, only to the wallet that funded it.' },
-            { icon: Icon.Key, text: 'No standing access to your wallet', more: 'One payment, one job.' },
-          ].map((line) => (
-            <li key={line.text} className="flex items-start gap-2.5">
-              <line.icon size={15} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
-              <span className="flex flex-col">
-                <span className="text-ink">{line.text}</span>
-                <span className="rail-terms text-[12px] leading-snug text-ink-3">{line.more}</span>
+      <div className={cn(CARD, 'flex flex-col lg:flex-[1_0_auto]')}>
+        <h2 className="panel-terms t-label border-b border-rule bg-sunken/50 px-5 py-2">How your payment is protected</h2>
+        <ul className="flex flex-1 flex-col divide-y divide-rule">
+          {PROTECTIONS.map((line) => (
+            <li key={line.text} className="flex flex-1 items-center gap-3 px-5 py-1.5">
+              <line.icon size={16} className="shrink-0 text-ink-2" aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[13px] font-medium leading-snug text-ink">{line.text}</span>
+                <span className="panel-terms text-[12px] leading-snug text-ink-3">{line.more}</span>
               </span>
             </li>
           ))}
         </ul>
-        <details className="group mt-2">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <details className="group border-t border-rule">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-2 text-[13px] font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
             How the payment works
-            <Icon.ChevronRight size={13} className="transition-transform duration-200 group-open:rotate-90" aria-hidden />
+            <Icon.ChevronRight size={14} className="text-ink-3 transition-transform duration-200 group-open:rotate-90" aria-hidden />
           </summary>
-          <div className="mt-2 flex flex-col gap-2 leading-snug">
+          <div className="flex flex-col gap-2 px-5 pb-3.5 text-[12.5px] leading-snug text-ink-2">
+            {next && <p>{next.charAt(0).toUpperCase() + next.slice(1)}.</p>}
             <p>
               On {chainLabel(profile.escrow.chainId)}. {PAYMENT_TERMS.held}
             </p>

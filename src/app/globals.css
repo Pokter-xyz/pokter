@@ -349,24 +349,29 @@ img { max-width: 100%; }
 @media (min-width: 1024px) { .frame { padding-inline: 40px; } }
 /*
  * Frames that stack on a phone, each edge to edge, and share one frame in two
- * columns from 1024px: the page, and a 356px panel that stays beside it.
+ * columns from 1024px: the page, and 356px of cards that stay beside it.
+ * Borders do the partitioning here, so they are a step darker than a hairline.
  */
+.frame-split { --rule: color-mix(in oklab, var(--rule-strong) 78%, var(--raised)); }
 @media (min-width: 1024px) {
   .frame-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 356px;
-    column-gap: 44px;
+    column-gap: 24px;
     max-width: 1240px;
     margin-inline: auto;
     padding-inline: 40px;
   }
   .frame-split .frame { padding-inline: 0; }
-  /* The panel's surface runs on to the edge of the window, so it reads as the side of the page and not a strip laid on it. */
-  .rail {
-    border-left: 1px solid var(--rule);
-    background: var(--raised);
-    box-shadow: 0 0 0 100vmax var(--raised);
-    clip-path: inset(0 -100vmax 0 0);
+  /* As tall as the window under the header and the breadcrumb, and held exactly there, so it never moves or leaves a hole as the page scrolls. The 4px keeps a focus ring from being cut. */
+  .agent-side {
+    position: sticky;
+    top: 112px;
+    height: calc(100dvh - 124px);
+    margin: 0 -4px;
+    padding: 0 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }
 
@@ -1105,16 +1110,13 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   50.01%, 100% { opacity: 0; }
 }
 
-/* ---------- The hire panel, by the height of the window ----------
- * The panel is as tall as the window, and its button and who built the agent
- * belong on one screen. So a shorter window gets fewer of its explanations,
- * in this order: what each protection means, the builder's figures, then the
- * notes. Each is also said elsewhere on the page or one press away. `!important`
- * because every one of them carries a display utility of its own.
+/* ---------- The cards beside an agent, by the height of the window ----------
+ * They are as tall as the window, and the Hire button and who built the agent
+ * belong on one screen. So a shorter window gets fewer of the explanations,
+ * the longest first. Each is also said elsewhere on the page or one press away.
+ * `!important` because most of them carry a display utility of their own.
  */
-@media (min-width: 1024px) {
-  body:has(.rail) footer { margin-top: 0 !important; }
-}
-@media (min-width: 1024px) and (max-height: 899px) { .rail-terms { display: none !important; } }
-@media (min-width: 1024px) and (max-height: 834px) { .rail-facts { display: none !important; } }
-@media (min-width: 1024px) and (max-height: 819px) { .rail-note { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 1078px) { .panel-extra { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 904px) { .panel-note { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 849px) { .panel-terms { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 765px) { .panel-facts { display: none !important; } }

@@ -125,6 +125,10 @@ const JOB_DATE: Record<'hired' | 'delivered' | 'due', string> = {
   due: 'Due',
 };
 
+/* The page's two kinds of ruled card: rows of facts, and a grid whose 1px gaps are its dividers. */
+const FACTS_CARD = 'overflow-hidden rounded-[14px] border border-rule bg-raised [&>div]:px-5 [&>div]:py-3';
+const GRID_CARD = 'grid gap-px overflow-hidden rounded-[14px] border border-rule bg-rule [&>*]:bg-raised [&>*]:p-5';
+
 type Params = Promise<{ chainId: string; tokenId: string }>;
 
 function parse(chainId: string, tokenId: string): { chainId: ChainId; tokenId: string } | null {
@@ -592,30 +596,30 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       />
       <ConversionBeacon event="listing_viewed" chainId={p.chainId} tokenId={p.tokenId} />
       {/*
-        Two columns from the top on a wide screen: the agent, its tabs and
-        their panels on the left; what it costs, how to hire it and who built
-        it on the right, on the first screen and staying there. Nothing on
-        the left runs under the right, so the band gives up its tint and rule
-        here and the tab bar's rule stops where its column does. On a phone
-        the band and the bar run edge to edge and the right column follows.
+        Two columns of bordered cards from the top on a wide screen: who the
+        agent is, its tabs and their panels on the left; what it costs, what
+        protects the payment and who built it on the right, on the first
+        screen and staying there. The breadcrumb sits above both, so the two
+        columns start on one line. On a phone the agent's card and the tab bar
+        run edge to edge and the right column follows them.
       */}
+      <div className="frame flex min-h-12 flex-wrap items-center justify-between gap-2 py-3">
+        <Breadcrumbs
+          items={[
+            { href: '/discover', label: 'Discover' },
+            ...(p.category ? [{ href: `/discover?category=${p.category.id}`, label: p.category.label }] : []),
+            { label: p.name },
+          ]}
+        />
+        <BackToResults />
+      </div>
       <div className="frame-split">
       {/* A tab slides in from 28px to the side, past the edge of a phone: clipped, or the page widens for a moment and the Hire bar jumps with it. */}
-      <div className="min-w-0 max-lg:overflow-x-clip lg:pb-20">
-      {/* Identity band */}
-      <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
-        <div className="frame pb-8 pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Breadcrumbs
-              items={[
-                { href: '/discover', label: 'Discover' },
-                ...(p.category ? [{ href: `/discover?category=${p.category.id}`, label: p.category.label }] : []),
-                { label: p.name },
-              ]}
-            />
-            <BackToResults />
-          </div>
-          <div className="mt-6 flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+      <div className="min-w-0 max-lg:overflow-x-clip">
+      {/* Who it is: the facts, then what it says it does, then the one thing to do that is only this agent's. */}
+      <div className="border-y border-rule bg-raised lg:overflow-hidden lg:rounded-[16px] lg:border-x">
+        <div className="frame py-5 lg:px-6 lg:py-6">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
             {/* On a phone the badges take the full width under the picture and the name; beside the picture they had 170px and stacked one to a line. */}
             <div className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)] gap-x-5 gap-y-3 sm:gap-y-2">
               {/* Two readings, answering different questions: the ring is
@@ -686,15 +690,6 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                     removing it, not that it was repetitive.
                   */}
                 </div>
-                {/* Touchstone's one job has a page that needs nothing written: the token is the brief. */}
-                {[p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase()) && (
-                  <p className="text-[14px] text-ink-2">
-                    <Link href="/check" className="link font-medium text-ink">
-                      Check a token in one step
-                    </Link>
-                    : paste its address and Touchstone answers, with no brief to write.
-                  </p>
-                )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -706,12 +701,27 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
               </MoreActions>
             </div>
           </div>
-          <p className="t-lede mt-6 max-w-3xl">{p.summary}</p>
-          <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} className="mt-4" />
-          <Suspense>
-            <EmailLinkNotice kind="agents" className="mt-6 max-w-3xl" />
-          </Suspense>
         </div>
+        <div className="border-t border-rule">
+          <div className="frame flex flex-col items-start gap-4 py-5 lg:px-6">
+            <p className="text-[16px] leading-relaxed text-ink-2">{p.summary}</p>
+            <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} />
+            <Suspense>
+              <EmailLinkNotice kind="agents" className="max-w-3xl" />
+            </Suspense>
+          </div>
+        </div>
+        {/* Touchstone's one job has a page that needs nothing written: the token is the brief. */}
+        {[p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase()) && (
+          <div className="border-t border-rule bg-sunken/50">
+            <p className="frame py-3 text-[13.5px] text-ink-2 lg:px-6">
+              <Link href="/check" className="link font-medium text-ink">
+                Check a token in one step
+              </Link>
+              : paste its address and Touchstone answers, with no brief to write.
+            </p>
+          </div>
+        )}
       </div>
 
       <AgentTabHint />
@@ -742,7 +752,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                 under "What it does", with the same unverified label. */}
             <StructuredProfile s={structuredProfile(p)} sampleAnchor="sample" onChain={p.onChain} />
             {p.category && (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div className={cn(GRID_CARD, 'grid-cols-1 sm:grid-cols-2')}>
                 {/*
                   "What it does" printed the category's blurb as a statement
                   about this agent. Centreline reviews a concentrated-liquidity
@@ -1072,7 +1082,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
           <Section id="work" label="Track record" title="Paid work and reviews">
             <div className="flex flex-col gap-8">
               {/* Six figures: two full rows at three columns and three at two, where five left one alone. */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div className={cn(GRID_CARD, 'grid-cols-2 sm:grid-cols-3')}>
                 {/*
                   Paid work only. A job the escrow paid Pokter's courier for
                   is listed below and said here, not counted: the agent
@@ -1271,6 +1281,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
           <Section id="pricing" label="Pricing" title="What a job costs">
             {p.quote ? (
               <Facts
+                className={FACTS_CARD}
                 rows={[
                   { label: p.quote.current ? 'Escrow quote' : 'Last signed escrow quote', value: <span className="t-readout">{p.quote.label}</span> },
                   /* The money, said once and plainly: a hire is funded in the
@@ -1355,6 +1366,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
           <AgentTabPanel id="technical">
           <Section id="technical" label="Technical" title="Identity and endpoints">
             <Facts
+              className={FACTS_CARD}
               rows={[
                 { label: 'Registry', value: `ERC-8004 · ${chainLabel(p.chainId)}` },
                 { label: 'Token ID', value: <span className="t-readout">#{p.tokenId}</span> },
@@ -1406,15 +1418,14 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       </div>
 
       {/*
-        One panel, from the header to the foot of the window, and its surface
-        on down to the footer: the price, the two ways to hire, what protects
-        the payment, and at its foot who built the agent. It was two short
-        cards in an empty column, which read as floating beside the page. An
-        agent with more to say than the window holds scrolls inside it. On a
-        phone it is one card under the tabs.
+        Three cards that fill the side of the window: how to hire it, what
+        protects the payment, and who built it. The middle one takes any spare
+        height, so there is never a hole under them. An agent with more to say
+        than the window holds scrolls inside the column. On a phone the same
+        cards follow the tabs.
       */}
-      <div className="frame rail max-lg:mt-12">
-        <div className="max-lg:rounded-[16px] max-lg:border max-lg:border-rule max-lg:bg-raised max-lg:px-5 max-lg:shadow-lift lg:sticky lg:top-14 lg:-mr-2 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:overflow-y-auto lg:pl-7 lg:pr-2 [scrollbar-width:thin]">
+      <div className="frame max-lg:mt-10">
+        <div className="agent-side flex flex-col gap-3">
           <HirePanel profile={p} />
           <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
           <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />

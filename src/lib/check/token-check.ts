@@ -41,3 +41,30 @@ export function tokenCheckBrief(address: Address, symbol: string): string {
 export function tokenCheckKey(address: string, at: number): string {
   return `token-check:${address.toLowerCase()}:${new Date(at).toISOString().slice(0, 10)}`;
 }
+
+/* What a token check is asked in, and what a request about a position or a pool is asked in instead. */
+const SAFETY_WORDS = /\b(?:safe|safety|honeypot|rug|rugpull|scam|legit|tax|taxes)\b/i;
+const NOT_A_TOKEN_CHECK = /\b(?:liquidat\w*|health factor|position|positions|pool|pools|lp|grid|yield|apy|apr|rebalanc\w*|loan|borrow\w*|lend\w*)\b/i;
+const ADDRESS = /0x[0-9a-fA-F]{40}/;
+
+/**
+ * Whether a request being written is a token check Touchstone does in one
+ * step, and the token it names, so the poster can be offered `/check`
+ * rather than a request and a wait for proposals. Null when it is not one.
+ *
+ * Narrow on purpose: a hint on a yield or loan request is noise. The
+ * category says so outright; otherwise the text must name an address and
+ * ask whether it is safe, and not be about a position, a pool or a loan.
+ */
+export function tokenCheckHint(input: { title: string; brief: string; category: string | null }): { token: string | null } | null {
+  const text = `${input.title}\n${input.brief}`;
+  const token = text.match(ADDRESS)?.[0] ?? null;
+  if (input.category === 'token-safety') return { token };
+  if (token && SAFETY_WORDS.test(text) && !NOT_A_TOKEN_CHECK.test(text)) return { token };
+  return null;
+}
+
+/** The `/check` page for a token, or for none yet. */
+export function tokenCheckPath(token: string | null): string {
+  return token ? `/check?token=${token}` : '/check';
+}

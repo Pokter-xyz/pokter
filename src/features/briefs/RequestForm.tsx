@@ -7,6 +7,7 @@ import { useAccount } from 'wagmi';
 
 import { amountWithinLimits, budgetLimitsFor } from '@/lib/hire/budget-limits';
 import { amountToRaw, briefMessage, listProblem, REQUEST_CATEGORIES, type BriefContent } from '@/lib/briefs/model';
+import { tokenCheckHint, tokenCheckPath } from '@/lib/check/token-check';
 import { CLOSING_OPTIONS, DELIVERY_OPTIONS, type RequestDraft as Draft } from '@/lib/briefs/request-draft';
 import { defaultEscrowChain, type EscrowChainId } from '@/lib/network/escrow';
 import { chainLabel, escrowMoney, shortNetworkLabel } from '@/lib/network/presentation';
@@ -143,6 +144,8 @@ export function RequestForm({ networks, initialTitle = '', copy = null, target =
     }),
     [draft, token, target],
   );
+  /* A request for one builder's agents is that builder's to answer: the one-step check is offered on an open request only. */
+  const checkHint = target ? null : tokenCheckHint({ title: draft.title, brief: draft.brief, category: draft.category });
 
   const saveDraft = () => {
     const at = new Date().toISOString();
@@ -347,6 +350,15 @@ export function RequestForm({ networks, initialTitle = '', copy = null, target =
             />
           )}
         </Field>
+        {checkHint && (
+          <Notice title="Only want a token checked before you buy?">
+            Touchstone, Pokter&rsquo;s token-check agent, checks it in one step for 0.05 USDT, with no request to post and no proposals to wait for.{' '}
+            <Link href={tokenCheckPath(checkHint.token)} className="font-medium underline">
+              {checkHint.token ? 'Check this token now' : 'Check a token now'}
+            </Link>
+            .
+          </Notice>
+        )}
 
         <Field label="Done when" hint="One line each: what the result must include to be accepted. Builders price against this." error={problems.acceptance}>
           {(p) => (

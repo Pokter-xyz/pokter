@@ -5,7 +5,7 @@ import { getAddress } from 'viem';
 
 import { aiProCheckPrompt, tokenCheckUrl } from '../src/lib/board/ai-pro-message';
 import { hireCallReply, hireShortReply, hireStoppedReply, hireWaitingReply } from '../src/lib/board/hire-reply';
-import { tokenCheckBrief, tokenCheckKey, tokenLabel } from '../src/lib/check/token-check';
+import { tokenCheckBrief, tokenCheckHint, tokenCheckKey, tokenCheckPath, tokenLabel } from '../src/lib/check/token-check';
 import { touchstone } from '../src/lib/house/agents/touchstone';
 import { readTouchstoneBrief } from '../src/lib/house/agents/touchstone-math';
 
@@ -75,4 +75,20 @@ test('every reply of a check sends AI Pro back to /check.txt, not to a board hir
   assert.match(short, /Touchstone by Pokter asks 0\.05 USDT and the wallet holds 0 USDT/);
   /* A board hire, given no link, still points at its own proposal. */
   assert.match(hireWaitingReply('https://pokter.xyz', WALLET, 'bid-1', '2026-12-21T12:00:00Z'), /board\/hire\.txt\?wallet=.*&proposal=bid-1$/);
+});
+
+test('a request that is a token check is offered the one-step check, with its token', () => {
+  const asked = tokenCheckHint({ title: 'Is this token safe?', brief: `Check ${CAKE} for a honeypot before I buy.`, category: null });
+  assert.deepEqual(asked, { token: CAKE });
+  assert.equal(tokenCheckPath(asked!.token), `/check?token=${CAKE}`);
+  /* The category says so outright, address or not. */
+  assert.deepEqual(tokenCheckHint({ title: 'Token check', brief: 'Tell me if a new meme coin is a rug.', category: 'token-safety' }), { token: null });
+  assert.equal(tokenCheckPath(null), '/check');
+});
+
+test('a request about a position, a pool or a loan, or with no token named, is not offered it', () => {
+  assert.equal(tokenCheckHint({ title: 'Is my loan safe?', brief: `Is my Venus position at ${CAKE} safe from liquidation?`, category: null }), null);
+  assert.equal(tokenCheckHint({ title: 'Grid plan', brief: `Is a grid on the pool ${CAKE} safe this week?`, category: null }), null);
+  assert.equal(tokenCheckHint({ title: 'Yield', brief: `Compare the APY of ${CAKE} vaults.`, category: 'yield' }), null);
+  assert.equal(tokenCheckHint({ title: 'Is this safe?', brief: 'Is it safe to bridge to BNB Chain?', category: null }), null, 'no token named');
 });

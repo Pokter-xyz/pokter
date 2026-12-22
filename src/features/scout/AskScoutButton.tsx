@@ -24,9 +24,9 @@ export function AskScoutButton({ chainId, tokenId, name, className }: { chainId:
       )}
     >
       <ScoutFigure size={30} near={240} />
-      {/* Two words on a phone, so the whole row stays on one line; the full name is still read out. */}
+      {/* Two words, so the whole row stays on one line; the full name is still read out. */}
       <span>
-        Ask Scout<span className="max-sm:sr-only"> about this agent</span>
+        Ask Scout<span className="sr-only"> about this agent</span>
       </span>
     </button>
   );

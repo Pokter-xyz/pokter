@@ -12,6 +12,7 @@ import { Fragment, Suspense, type ReactNode } from 'react';
 
 import { CHAIN_ID, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { teamWalletSet } from '@/lib/team/server';
+import { AVAILABILITY_LABEL, VERDICT_MEANING } from '@/lib/proof/engine';
 import { cn } from '@/lib/ui/cn';
 import { formatDelivery, formatMs, shortAddress } from '@/lib/ui/format';
 import type { ChainId } from '@/lib/scan/types';
@@ -22,7 +23,7 @@ import { AnswerValue, DeliveredAnswerView } from '@/features/delivery/AnswerView
 import { PlanChecks, planCheckTally } from '@/features/delivery/PlanChecks';
 import { planCheckPreviewForCategory } from '@/lib/delivery/plan-checks';
 import { planProofSpec } from '@/lib/delivery/plan-proof';
-import { clipAtWord } from '@/lib/ui/clip';
+import { clipAtWord, openingThought } from '@/lib/ui/clip';
 import { FollowButton, SaveButton, ShareButton } from '@/features/agent/AgentActions';
 import { AssistantHire, HirePanel, MobileHireBar } from '@/features/agent/HirePanel';
 import { loadProfile, type AgentProfile } from '@/features/agent/profile';
@@ -46,8 +47,8 @@ import { TestAgentPanel } from '@/features/proofrun/TestAgentPanel';
 import { EmailLinkNotice } from '@/features/workspace/EmailLinkNotice';
 import { EmptyState } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
-import { VerdictChip, VerdictLabel } from '@/ui/Verdict';
-import { MaturityLabel, MaturityLadder } from '@/ui/Maturity';
+import { VerdictLabel } from '@/ui/Verdict';
+import { MaturityLadder } from '@/ui/Maturity';
 import { Rating } from '@/ui/Rating';
 import { ConversionBeacon } from '@/features/conversion/ConversionBeacon';
 import { HOUSE_AGENT_WALLETS, isHouseAgent } from '@/lib/house/wallets';
@@ -507,6 +508,23 @@ function ClaimVsObserved({ p }: { p: AgentProfile }) {
   );
 }
 
+/** What the agent does, in its builder's first words. Touchstone's one job has a page that needs nothing written. */
+function Opening({ text, check }: { text: string; check: boolean }) {
+  return (
+    <>
+      {openingThought(text)}
+      {check && (
+        <>
+          {' '}
+          <Link href="/check" className="link whitespace-nowrap font-medium text-ink">
+            Check one now
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 export default async function AgentPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | undefined>> }) {
   const raw = await params;
   const sp = await searchParams;
@@ -559,6 +577,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
   /* Reviews from Pokter's own wallets are marked as such: a review Pokter wrote is not a buyer's verdict. */
   const teamWallets = teamWalletSet();
   const path = `/agents/${p.chainId}/${p.tokenId}`;
+  const isTouchstone = [p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase());
   // The agent's own example first, as on the hire page; Pokter's category wording only when it declares none.
   const declaredTemplates = templatesFromSkills(p.skills);
   const templates = declaredTemplates.length > 0 ? declaredTemplates : commissionTaskTemplates(p.category?.id ?? 'unclassified');
@@ -610,105 +629,65 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
               items={[
                 { href: '/discover', label: 'Discover' },
                 ...(p.category ? [{ href: `/discover?category=${p.category.id}`, label: p.category.label }] : []),
-                { label: p.name },
               ]}
             />
             <BackToResults />
           </div>
-          <div className="mt-6 flex flex-col gap-5">
-            {/* On a phone the badges take the full width under the picture and the name; beside the picture they had 170px and stacked one to a line. */}
-            <div className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)] gap-x-5 gap-y-3 sm:gap-y-2">
-              {/* Two readings, answering different questions: the ring is
-                  this page load, the dot is the record behind it. An agent
-                  can answer right now and have answered nothing for a
-                  month, and that is worth seeing without scrolling. */}
-              <AgentAvatar
-                name={p.name}
-                imageUrl={p.imageUrl}
-                seed={p.key}
-                size={76}
-                className="rounded-[16px] sm:row-span-2"
-                eager
-                status={answerState({ sinceAnswer: p.sinceAnswer })}
-                live={{
-                  answered: p.live.answered,
-                  label: p.live.answered
-                    ? `Answering now${p.live.medianMs ? ` \u00b7 ${formatMs(p.live.medianMs)}` : ''}`
-                    : 'No answer just now',
-                }}
-              />
-              <div className="flex min-w-0 flex-col gap-2">
-                <h1 className="t-h1 break-words">{p.name}</h1>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
-                  <span>
-                    by{' '}
-                    <Link href={`/builders/${p.owner}`} className="t-readout link text-ink-2">
-                      {p.owner.slice(0, 6)}…{p.owner.slice(-4)}
-                    </Link>
-                  </span>
-                  {/* Only between two things on one line: wrapped, it hung at the end of the first. */}
-                  <span aria-hidden className="hidden sm:inline">·</span>
-                  <span>
-                    ERC-8004 <span className="t-readout">#{p.tokenId}</span> on {shortNetworkLabel(p.chainId).toLowerCase()}
-                  </span>
-                </p>
-              </div>
-              <div className="col-span-2 flex min-w-0 flex-col gap-2 sm:col-span-1 sm:col-start-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <MaturityLabel maturity={p.maturity} className="h-7 py-0" />
-                  <VerdictChip verdict={p.verdict.id} prefix="Availability" />
+          {/* One left edge from the name down; on a phone everything after the name takes the full width. */}
+          <div className="mt-7 grid min-w-0 grid-cols-[76px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:items-start sm:gap-x-6">
+            {/* Two readings, answering different questions: the ring is this page load, the dot is the record behind it. An agent can answer right now and have answered nothing for a month. */}
+            <AgentAvatar
+              name={p.name}
+              imageUrl={p.imageUrl}
+              seed={p.key}
+              size={76}
+              className="rounded-[16px]"
+              eager
+              status={answerState({ sinceAnswer: p.sinceAnswer })}
+              live={{
+                answered: p.live.answered,
+                label: p.live.answered ? `Answering now${p.live.medianMs ? ` \u00b7 ${formatMs(p.live.medianMs)}` : ''}` : 'No answer just now',
+              }}
+            />
+            <div className="flex min-w-0 flex-col gap-2.5">
+              <h1 className="t-h1 break-words">{p.name}</h1>
+              <p className="t-lede max-w-[34em] max-sm:hidden">
+                <Opening text={p.description || p.summary} check={isTouchstone} />
+              </p>
+            </div>
+            <p className="t-lede col-span-2 sm:hidden">
+              <Opening text={p.description || p.summary} check={isTouchstone} />
+            </p>
+            <div className="col-span-2 flex min-w-0 flex-col gap-5 sm:col-span-1 sm:col-start-2">
+              {/* What Pokter saw, as one line of words: this page load first, then the record behind it. The separator that starts a line falls outside the box. */}
+              <div className="overflow-hidden">
+                <ul className="-ml-6 flex flex-wrap gap-y-1 text-[13.5px] text-ink-2 [&>li]:flex [&>li]:items-center [&>li]:before:w-6 [&>li]:before:shrink-0 [&>li]:before:text-center [&>li]:before:text-ink-3 [&>li]:before:content-['·']">
+                  <li className="font-medium text-ink">
+                    <span aria-hidden className={cn('mr-2 size-2 rounded-full', p.live.answered ? 'bg-ok' : 'bg-ink-3')} />
+                    {p.live.answered ? 'Answering now' : 'No answer just now'}
+                  </li>
+                  <li title={VERDICT_MEANING[p.verdict.id]} className={p.verdict.id === 'failing' ? 'text-bad' : undefined}>
+                    {AVAILABILITY_LABEL[p.verdict.id]}
+                  </li>
+                  <li title={`Evidence: ${p.maturity.summary}`}>{p.maturity.label}</li>
                   {/* Said where a reader judges the agent: Pokter runs it, and does not feature it. */}
                   {isHouseAgent({ owner_address: p.owner, agent_wallet: p.agentWallet }) && (
-                    <span
-                      className="inline-flex h-7 items-center rounded-full border border-rule-strong bg-sunken px-2.5 text-[12.5px] font-medium text-ink-2"
-                      title="Pokter runs this agent from its own wallet. It is measured like any other and never placed in Pokter’s picks or spotlight."
-                    >
-                      Run by Pokter
-                    </span>
+                    <li title="Pokter runs this agent from its own wallet. It is measured like any other and never placed in Pokter’s picks or spotlight.">Run by Pokter</li>
                   )}
-                  {/*
-                    The live check is the ring around the picture now, which
-                    is read before any of these chips and leaves the row to
-                    the facts that do not change between page loads. The
-                    sentence it replaced is that ring's title, and is still
-                    in the accessibility tree.
-                  */}
-                  {/*
-                    "Hired on BNB Testnet · test tokens" was here. The hire
-                    panel says it four times over — the network row, "On
-                    BNB Testnet", "Test tokens only" and "escrowed on" —
-                    and it renders at every width, in the sidebar on wide
-                    screens and under the content on narrow ones. This chip
-                    was the fifth, in the row a reader scans first.
-
-                    It is still said somewhere a buyer cannot miss it: the
-                    panel they fund from. That was the condition for
-                    removing it, not that it was repetitive.
-                  */}
-                </div>
-                {/* Touchstone's one job has a page that needs nothing written: the token is the brief. */}
-                {[p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase()) && (
-                  <p className="text-[14px] text-ink-2">
-                    <Link href="/check" className="link font-medium text-ink">
-                      Check a token in one step
-                    </Link>
-                    : paste its address and Touchstone answers, with no brief to write.
-                  </p>
-                )}
+                </ul>
+              </div>
+              {/* What a reader can do with this agent short of hiring it. */}
+              <div className="flex flex-wrap items-center gap-2 [&_button]:rounded-full">
+                <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} />
+                <FollowButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} compact />
+                <SaveButton agent={{ chainId: p.chainId, tokenId: p.tokenId, name: p.name, imageUrl: p.imageUrl, category: p.category?.id ?? 'unclassified', description: p.summary }} compact />
+                <MoreActions label={`More for ${p.name}`}>
+                  <ShareButton title={p.name} path={path} className={menuRow} />
+                  <CompareToggle agentKey={p.key} className={menuRow} />
+                </MoreActions>
               </div>
             </div>
-            {/* What a reader can do with this agent short of hiring it, in one row under who it is. */}
-            <div className="flex flex-wrap items-center gap-2">
-              <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} />
-              <FollowButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} compact />
-              <SaveButton agent={{ chainId: p.chainId, tokenId: p.tokenId, name: p.name, imageUrl: p.imageUrl, category: p.category?.id ?? 'unclassified', description: p.summary }} compact />
-              <MoreActions label={`More for ${p.name}`}>
-                <ShareButton title={p.name} path={path} className={menuRow} />
-                <CompareToggle agentKey={p.key} className={menuRow} />
-              </MoreActions>
-            </div>
           </div>
-          <p className="t-lede mt-6 max-w-3xl">{p.summary}</p>
           <Suspense>
             <EmailLinkNotice kind="agents" className="mt-6 max-w-3xl" />
           </Suspense>

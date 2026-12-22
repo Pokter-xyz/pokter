@@ -81,6 +81,21 @@ test('a browser that refuses the copy shows the text to select instead', async (
   await expect(page.getByRole('textbox', { name: 'The text to copy' })).toHaveValue(/\?task=/);
 });
 
+for (const width of [1440, 1024, 360]) {
+  test(`at ${width}px the header keeps its actions on one line and its status whole`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(PROFILE);
+    const actions = [/^Ask Scout about this agent$/, /^Follow/, /^Save/, /^More for /].map((name) => page.getByRole('main').getByRole('button', { name }).first());
+    const middles = await Promise.all(actions.map(async (action) => { const box = (await action.boundingBox())!; return Math.round(box.y + box.height / 2); }));
+    expect(new Set(middles).size).toBe(1);
+    // The ring's meaning is also said in words, starting on the edge the actions start on.
+    const status = page.getByRole('main').getByRole('listitem').filter({ hasText: /^(Answering now|No answer just now)$/ });
+    await expect(status).toBeVisible();
+    const words = await status.evaluate((el) => { const dot = el.querySelector('span')!.getBoundingClientRect(); return dot.left; });
+    expect(words).toBeCloseTo((await actions[0].boundingBox())!.x, 0);
+  });
+}
+
 test('on a phone the hire card follows the tabs and the bar carries the button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(PROFILE);

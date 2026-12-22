@@ -15,18 +15,22 @@ export function AgentProfileLoading() {
       <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
         <div className="frame pb-8 pt-6">
           <Skeleton className="h-4 w-48" />
-          <div className="mt-6 flex gap-5">
+          <div className="mt-7 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:items-start sm:gap-x-6">
             <Skeleton className="size-[76px] rounded-[16px]" />
-            <div className="flex flex-1 flex-col gap-3">
+            <div className="flex flex-col gap-3">
               <Skeleton className="h-9 w-72 max-w-full" />
-              <Skeleton className="h-4 w-60" />
+              <Skeleton className="h-5 w-96 max-w-full max-sm:hidden" />
+            </div>
+            <Skeleton className="col-span-2 h-5 w-full sm:hidden" />
+            <div className="col-span-2 flex flex-col gap-5 sm:col-span-1 sm:col-start-2">
+              <Skeleton className="h-5 w-80 max-w-full" />
               <div className="flex gap-2">
-                <Skeleton className="h-7 w-24 rounded-full" />
-                <Skeleton className="h-7 w-36 rounded-full" />
+                <Skeleton className="h-9 w-32 rounded-full" />
+                <Skeleton className="h-9 w-20 rounded-full" />
+                <Skeleton className="h-9 w-20 rounded-full" />
               </div>
             </div>
           </div>
-          <Skeleton className="mt-6 h-5 w-full max-w-2xl" />
         </div>
       </div>
       <div className="frame pt-10">

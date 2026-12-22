@@ -10,9 +10,10 @@ import { LoadingRegion, Skeleton } from '@/ui/Feedback';
 export function AgentProfileLoading() {
   return (
     <LoadingRegion label="Checking this agent">
-      <div className="relative">
-      <div className="border-b border-rule bg-raised/50">
-        <div className="frame frame-beside pb-8 pt-6">
+      <div className="frame-split">
+      <div className="min-w-0">
+      <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
+        <div className="frame pb-8 pt-6">
           <Skeleton className="h-4 w-48" />
           <div className="mt-6 flex gap-5">
             <Skeleton className="size-[76px] rounded-[16px]" />
@@ -28,7 +29,7 @@ export function AgentProfileLoading() {
           <Skeleton className="mt-6 h-5 w-full max-w-2xl" />
         </div>
       </div>
-      <div className="frame frame-beside pt-10">
+      <div className="frame pt-10">
         <div className="flex flex-col gap-6">
           <ol className="flex flex-col gap-2 rounded-[12px] border border-rule bg-raised p-5 text-[13px] text-ink-3">
             {['Reading its ERC-8004 identity', 'Probing its endpoint', 'Loading its probe history', 'Retrieving published evidence'].map((step, i) => (
@@ -42,9 +43,11 @@ export function AgentProfileLoading() {
           <Skeleton className="h-48 w-full" />
         </div>
       </div>
-      {/* Where the hire card lands: beside the name, not under the band. */}
-      <div className="frame pointer-events-none absolute inset-x-0 top-6 hidden justify-end lg:flex">
-        <Skeleton className="h-[600px] w-[340px] rounded-[16px]" />
+      </div>
+      {/* Where the hire card and the builder's land: beside the name. */}
+      <div className="hidden pt-6 lg:block">
+        <Skeleton className="h-[500px] w-full rounded-[16px]" />
+        <Skeleton className="mt-3 h-[84px] w-full rounded-[16px]" />
       </div>
       </div>
     </LoadingRegion>

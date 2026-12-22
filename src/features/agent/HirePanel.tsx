@@ -65,9 +65,10 @@ export function hireMoneySentence(p: Pick<AgentProfile, 'quote' | 'escrow'>): st
  */
 
 /**
- * The sticky decision panel. It answers, in order: what will it cost, what
- * protects me, what could go wrong, and then offers the one action. The
- * warnings sit above the button, not below it.
+ * The decision panel, beside the page from the agent's name down. It
+ * answers, in order: what will it cost, in what money, what could go wrong,
+ * and then offers the one action, with what protects the payment under it.
+ * The warnings sit above the button, not below it.
  */
 export function HirePanel({ profile }: { profile: AgentProfile }) {
   const price = priceSummary(profile);
@@ -83,9 +84,11 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
    * agent — withdrawing the buttons over one would hide a working agent.
    */
   const unreachable = profile.hireBlocker?.code === 'no-endpoint' && !profile.hireBlocker.transient;
+  /* Hired on mainnet by default, and on testnet for free as well. */
+  const testnetToo = !unreachable && profile.escrowOptions.length > 1 && profile.escrowOptions.includes(97) && profile.escrow.chainId !== 97;
   return (
     <aside aria-label="Hire this agent" data-scout-avoid className="flex flex-col overflow-hidden rounded-[16px] border border-rule bg-raised shadow-lift">
-      <div className="flex flex-col gap-1 px-5 pb-4 pt-5">
+      <div className="flex flex-col gap-1 px-5 pb-3 pt-4">
         <span className="t-label">Price per job</span>
         <span className="t-readout text-[1.75rem] leading-tight tracking-[-0.03em]">{price.headline}</span>
         <span className="flex items-start gap-1.5 text-[12.5px] text-ink-3">
@@ -93,21 +96,7 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
           {price.caption}
         </span>
       </div>
-      <NetworkRow chainId={profile.escrow.chainId} className="border-t border-rule px-5 py-3" />
-      <ul className="flex flex-col gap-2.5 border-t border-rule px-5 py-4 text-[13px] text-ink-2">
-        <li className="flex gap-2.5">
-          <Icon.Lock size={16} className="mt-px shrink-0 text-ink-3" />
-          On {chainLabel(profile.escrow.chainId)}. {PAYMENT_TERMS.held}
-        </li>
-        <li className="flex gap-2.5">
-          <Icon.Refresh size={16} className="mt-px shrink-0 text-ink-3" />
-          Nothing delivered by the deadline: you reclaim the full amount.
-        </li>
-        <li className="flex gap-2.5">
-          <Icon.Key size={16} className="mt-px shrink-0 text-ink-3" />
-          No standing access to your wallet. One payment, one job.
-        </li>
-      </ul>
+      <NetworkRow chainId={profile.escrow.chainId} className="border-t border-rule px-5 py-2.5" />
       {/*
         Why it cannot be priced, from the latest sweep: said where its owner
         looks, with the part of the integration kit that explains the fix.
@@ -135,7 +124,7 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
         /* Folded so the price and the hire button stay together; the
            heading keeps the count and the warning colour, so closing it
            never hides that there is something to read. */
-        <details className="group border-t border-rule bg-watch-wash/60 px-5 py-3.5">
+        <details className="group border-t border-rule bg-watch-wash/60 px-5 py-2.5">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-watch [&::-webkit-details-marker]:hidden">
             <Icon.Alert size={15} /> Before you hire
             <span className="font-normal text-ink-2">
@@ -150,7 +139,7 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
           </ul>
         </details>
       )}
-      <div className="flex flex-col gap-2 border-t border-rule p-5">
+      <div className="flex flex-col gap-2.5 border-t border-rule px-5 py-3.5">
         {unreachable ? (
           /*
            * Said for all three `no-endpoint` cases, so it claims only what
@@ -170,31 +159,68 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
         ) : (
           <p className="text-[13px] text-ink-2">{profile.testnetRelay && profile.escrowOptions.length === 0 ? profile.testnetRelay.note : 'Pokter cannot route a paid job to this agent: no reachable provider wallet was found.'}</p>
         )}
-        {!unreachable && profile.escrowOptions.length > 1 && profile.escrowOptions.includes(97) && profile.escrow.chainId !== 97 && (
-          blocked ? (
-            <LinkButton href={`${hireHref}?escrow=97`} intent="secondary" className="w-full">
-              Try free on testnet instead
-            </LinkButton>
-          ) : (
-            <a href={`${hireHref}?escrow=97`} className="text-center text-[13px] font-medium text-ink-2 hover:text-ink">
-              Or hire free on testnet
-            </a>
-          )
+        {(testnetToo && blocked) && (
+          <LinkButton href={`${hireHref}?escrow=97`} intent="secondary" className="w-full">
+            Try free on testnet instead
+          </LinkButton>
+        )}
+        {/* The two ways in that cost nothing, on one line under the one that does. */}
+        {((testnetToo && !blocked) || (!unreachable && profile.trialAvailable)) && (
+          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[13px] font-medium text-ink-2">
+            {testnetToo && !blocked && (
+              <a href={`${hireHref}?escrow=97`} className="hover:text-ink">
+                Hire free on testnet
+              </a>
+            )}
+            {/* A plain anchor: native hash navigation fires hashchange, which the tabs listen for. */}
+            {!unreachable && profile.trialAvailable && (
+              <a href="#try" className="hover:text-ink">
+                Try it free first
+              </a>
+            )}
+          </p>
         )}
         {profile.testnetRelay && profile.escrowOptions.length > 0 && (
           <p className="text-center text-[12px] leading-snug text-ink-3">
             {profile.testnetRelay.status === 'unknown' ? 'Testnet: Pokter is checking that this agent answers relayed briefs. Try again in a minute.' : 'Not offered on testnet: it does not answer a brief Pokter relays to it.'}
           </p>
         )}
-        {/* A plain anchor: native hash navigation fires hashchange, which the tabs listen for. */}
-        {!unreachable && profile.trialAvailable && (
-          <a href="#try" className="text-center text-[13px] font-medium text-ink-2 hover:text-ink">
-            Try it free first
-          </a>
-        )}
-        <p className="pt-1 text-center text-[11.5px] text-ink-3">
+        <p className="text-center text-[11.5px] leading-snug text-ink-3">
           You review everything before any wallet opens. {hireMoneySentence(profile)}
         </p>
+      </div>
+      {/*
+        What protects the money, one line each, so the card and the builder's
+        fit a laptop screen together. The full terms are one press away, in
+        the wording every page takes from PAYMENT_TERMS: the short lines are
+        a way in to them, never a softer version.
+      */}
+      <div className="border-t border-rule px-5 py-2.5 text-[12.5px] text-ink-2">
+        <ul className="flex flex-col gap-1">
+          {[
+            { icon: Icon.Lock, text: 'Held in escrow, with time to dispute' },
+            { icon: Icon.Refresh, text: 'Reclaim it all if nothing is delivered' },
+            { icon: Icon.Key, text: 'No standing access to your wallet' },
+          ].map((line) => (
+            <li key={line.text} className="flex items-center gap-2.5">
+              <line.icon size={15} className="shrink-0 text-ink-3" aria-hidden />
+              {line.text}
+            </li>
+          ))}
+        </ul>
+        <details className="group mt-1.5">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 font-medium text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
+            How the payment works
+            <Icon.ChevronRight size={13} className="transition-transform duration-200 group-open:rotate-90" aria-hidden />
+          </summary>
+          <div className="mt-2 flex flex-col gap-2 leading-snug">
+            <p>
+              On {chainLabel(profile.escrow.chainId)}. {PAYMENT_TERMS.held}
+            </p>
+            <p>{PAYMENT_TERMS.undelivered}</p>
+            <p>One payment, one job: nothing is granted over your wallet, so there is nothing to revoke.</p>
+          </div>
+        </details>
       </div>
     </aside>
   );

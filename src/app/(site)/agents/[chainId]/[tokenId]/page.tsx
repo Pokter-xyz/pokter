@@ -87,18 +87,18 @@ function BuilderIdentity({ owner, chainId, tokenId }: { owner: string; chainId: 
   const services = published ? getServiceStore().byBuilder(owner).filter((service) => service.status === 'active' && service.chainId === chainId && service.tokenId === tokenId) : [];
   const name = published?.displayName || (published?.handle ? `@${published.handle}` : `${owner.slice(0, 6)}…${owner.slice(-4)}`);
   return (
-    <section aria-label="Builder identity" className="mt-4 rounded-[14px] border border-rule bg-raised p-4">
-      <span className="t-label">Built by</span>
-      <div className="mt-3 flex items-center gap-3">
-        <AvatarImage src={avatarSrc(published?.avatar ?? '')} fallback={avatarUrl(owner.toLowerCase())} name={name} size={40} className="shrink-0 rounded-full" />
-        <div className="flex min-w-0 flex-col">
+    /* Short enough to be read beside the hire card without scrolling: who, what is known about them, and the way to more. */
+    <section aria-label="Builder identity" data-scout-avoid className="mt-2.5 rounded-[16px] border border-rule bg-raised px-5 py-3">
+      <div className="flex items-center gap-3">
+        <AvatarImage src={avatarSrc(published?.avatar ?? '')} fallback={avatarUrl(owner.toLowerCase())} name={name} size={36} className="shrink-0 rounded-full" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="t-label">Built by</span>
           <Link href={profilePath(owner, published?.handle)} className="truncate text-[14px] font-semibold hover:underline">{name}</Link>
-          {published && <span className="t-readout text-[12px] text-ink-3">@{published.handle} · {owner.slice(0, 6)}…{owner.slice(-4)}</span>}
+          <p className="text-[12px] leading-snug text-ink-3">{published ? <>Name is self-provided; <span className="t-readout">{owner.slice(0, 6)}…{owner.slice(-4)}</span> owns the agent.</> : 'Registry owner, no profile yet'}</p>
         </div>
+        <Link href={profilePath(owner, published?.handle)} aria-label="View builder and services" className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium hover:underline">View <Icon.Arrow size={12} aria-hidden /></Link>
       </div>
-      <p className="mt-3 text-[12px] leading-relaxed text-ink-3">{published ? 'Builder name and bio are self-provided; this wallet owns the agent in the registry.' : 'Registry owner. No public builder profile has been published yet.'}</p>
-      <Link href={profilePath(owner, published?.handle)} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium hover:underline">View builder and services <Icon.Arrow size={12} aria-hidden /></Link>
-      {services.length > 0 && <div className="mt-4 border-t border-rule pt-4"><span className="t-label">Published services for this agent</span><ul className="mt-2 flex flex-col gap-2">{services.map((service) => <li key={service.id}><Link href={`/services/${service.id}`} className="text-[13px] font-medium hover:underline">{service.title} →</Link></li>)}</ul></div>}
+      {services.length > 0 && <div className="mt-3 border-t border-rule pt-3"><span className="t-label">Published services for this agent</span><ul className="mt-2 flex flex-col gap-2">{services.map((service) => <li key={service.id}><Link href={`/services/${service.id}`} className="text-[13px] font-medium hover:underline">{service.title} →</Link></li>)}</ul></div>}
     </section>
   );
 }
@@ -612,26 +612,26 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
   });
 
   return (
-    <div className="pb-32 lg:pb-0">
+    <div>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <ConversionBeacon event="listing_viewed" chainId={p.chainId} tokenId={p.tokenId} />
       {/*
-        On a wide screen the hire card runs beside the whole page, from the
-        agent's name down, so the price and the button are on the first
-        screen and stay there. Three things share one grid column: the
-        identity band, the tabs with their panels, and the card laid over
-        the right of both. The band and the tab bar keep their full-width
-        grounds; `frame-beside` keeps their words clear of the card. The
-        second row takes any spare height, so a short tab never lets the
-        card run into the footer.
+        Two columns from the top on a wide screen: the agent, its tabs and
+        their panels on the left; what it costs, how to hire it and who built
+        it on the right, on the first screen and staying there. Nothing on
+        the left runs under the right, so the band gives up its tint and rule
+        here and the tab bar's rule stops where its column does. On a phone
+        the band and the bar run edge to edge and the right column follows.
       */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      <div className="frame-split">
+      {/* A tab slides in from 28px to the side, past the edge of a phone: clipped, or the page widens for a moment and the Hire bar jumps with it. */}
+      <div className="min-w-0 max-lg:overflow-x-clip">
       {/* Identity band */}
-      <div className="border-b border-rule bg-raised/50 lg:col-start-1 lg:row-start-1">
-        <div className="frame frame-beside pb-8 pt-6">
+      <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
+        <div className="frame pb-8 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Breadcrumbs
               items={[
@@ -643,7 +643,8 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             <BackToResults />
           </div>
           <div className="mt-6 flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
-            <div className="flex min-w-0 gap-5">
+            {/* On a phone the badges take the full width under the picture and the name; beside the picture they had 170px and stacked one to a line. */}
+            <div className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)] gap-x-5 gap-y-3 sm:gap-y-2">
               {/* Two readings, answering different questions: the ring is
                   this page load, the dot is the record behind it. An agent
                   can answer right now and have answered nothing for a
@@ -653,7 +654,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                 imageUrl={p.imageUrl}
                 seed={p.key}
                 size={76}
-                className="rounded-[16px]"
+                className="rounded-[16px] sm:row-span-2"
                 eager
                 status={answerState({ sinceAnswer: p.sinceAnswer })}
                 live={{
@@ -672,12 +673,15 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                       {p.owner.slice(0, 6)}…{p.owner.slice(-4)}
                     </Link>
                   </span>
-                  <span aria-hidden>·</span>
+                  {/* Only between two things on one line: wrapped, it hung at the end of the first. */}
+                  <span aria-hidden className="hidden sm:inline">·</span>
                   <span>
                     ERC-8004 <span className="t-readout">#{p.tokenId}</span> on {shortNetworkLabel(p.chainId).toLowerCase()}
                   </span>
                 </p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
+              </div>
+              <div className="col-span-2 flex min-w-0 flex-col gap-2 sm:col-span-1 sm:col-start-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <MaturityLabel maturity={p.maturity} className="h-7 py-0" />
                   <VerdictChip verdict={p.verdict.id} prefix="Availability" />
                   {/* Said where a reader judges the agent: Pokter runs it, and does not feature it. */}
@@ -738,10 +742,9 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       </div>
 
       <AgentTabHint />
-      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
       <AgentTabBar />
 
-      <div className="frame frame-beside pt-10">
+      <div className="frame pt-10">
         <div id="agent-tab-panels" className="flex min-w-0 flex-col gap-14">
           {/* Overview */}
           <AgentTabPanel id="overview">
@@ -1076,10 +1079,10 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                   <Details summary="How the score breaks down">
                     <ul className="ruled text-[13px]">
                       {p.score.dimensions.map((d) => (
-                        <li key={d.label} className="grid grid-cols-[120px_80px_minmax(0,1fr)] gap-3 py-2.5">
+                        <li key={d.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[120px_80px_minmax(0,1fr)]">
                           <span className="font-medium">{d.label}</span>
                           <span className="t-readout text-ink-2">{d.earned === null ? 'n/m' : `${d.earned.toFixed(0)}/${d.weight}`}</span>
-                          <span className="text-ink-3">{d.explanation}</span>
+                          <span className="col-span-2 text-ink-3 sm:col-span-1">{d.explanation}</span>
                         </li>
                       ))}
                     </ul>
@@ -1432,12 +1435,12 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       {/*
         One copy at every width: under the tabs on a phone, beside them on a
         wide screen. It rests where it sticks, 24px under the header, so it
-        does not move at all as the page scrolls. The hire card is first, so
-        on a short screen it is the builder's card that waits for the end of
-        the page, never the button.
+        does not move at all as the page scrolls. The hire card and the
+        builder's fit a 720px screen together; on a shorter one the hire card
+        is first, so the button is never what has to wait.
       */}
-      <div className="frame mt-12 lg:pointer-events-none lg:z-30 lg:col-start-1 lg:row-start-1 lg:row-end-3 lg:mt-0">
-        <div className="lg:pointer-events-auto lg:sticky lg:top-16 lg:ml-auto lg:w-[340px] lg:pt-6">
+      <div className="frame mt-12 lg:mt-0">
+        <div className="lg:sticky lg:top-16 lg:pt-6">
           <HirePanel profile={p} />
           <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
           <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />

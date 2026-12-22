@@ -347,8 +347,21 @@ img { max-width: 100%; }
 }
 @media (min-width: 640px) { .frame { padding-inline: 28px; } }
 @media (min-width: 1024px) { .frame { padding-inline: 40px; } }
-/* A frame with a 340px card laid over its right side: the edge, the card, and 56px between. */
-@media (min-width: 1024px) { .frame-beside { padding-right: calc(40px + 340px + 56px); } }
+/*
+ * Frames that stack on a phone, each edge to edge, and share one frame in two
+ * columns from 1024px: the page, and a 340px column that stays beside it.
+ */
+@media (min-width: 1024px) {
+  .frame-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    column-gap: 56px;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 40px;
+  }
+  .frame-split .frame { padding-inline: 0; }
+}
 
 .rule-t { border-top: 1px solid var(--rule); }
 .rule-b { border-bottom: 1px solid var(--rule); }
@@ -862,6 +875,10 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   }
 }
 @supports selector(:has(*)) {
+  /* The bar covers the foot of the page, so the footer ends above it rather than the page leaving a gap before the footer. */
+  @media (max-width: 1023px) {
+    body:has([data-hire-bar]) footer { padding-bottom: 5rem; }
+  }
   @media (max-width: 767px) {
     body:has([data-hire-bar]) .mobile-tab-bar {
       display: none;

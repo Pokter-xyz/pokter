@@ -1387,9 +1387,10 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
               <h2 id="alt-title" className="t-label mb-4">
                 Also measured in {p.category?.label ?? 'this category'}
               </h2>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {/* Each as wide as a name needs, and together the width of the column, whether there are three or one. */}
+              <ul className="flex flex-wrap gap-3">
                 {p.alternatives.map((a) => (
-                  <li key={a.key}>
+                  <li key={a.key} className="min-w-0 flex-[1_1_220px]">
                     <Link href={`/agents/${a.chainId}/${a.tokenId}`} className="flex items-center gap-3 rounded-[12px] border border-rule bg-raised p-3 transition-colors hover:border-rule-strong">
                       <AgentAvatar name={a.name} imageUrl={a.imageUrl} seed={a.key} size={36} />
                       <span className="flex min-w-0 flex-col">

@@ -945,19 +945,29 @@ export function listSearchableWithStatus(options: { chainId?: ChainId; limit?: n
  */
 const OWNERS_FRESH_MS = 10 * 60_000;
 const OWNERS_WAIT_MS = 4_000;
-let ownersCached: { at: number; value: ReadonlySet<string> } | null = null;
-let ownersInflight: Promise<ReadonlySet<string>> | null = null;
+let ownersCached: { at: number; value: ReadonlyMap<string, number> } | null = null;
+let ownersInflight: Promise<ReadonlyMap<string, number>> | null = null;
 
-async function buildListedOwners(): Promise<ReadonlySet<string>> {
+async function buildListedOwners(): Promise<ReadonlyMap<string, number>> {
   const { entries, unreachable } = await listSearchableWithStatus({ limit: 400 });
   /* A registry that did not answer is not a listing with no owners in it. */
   if (unreachable) throw new Error('listing unreachable');
-  return new Set(
-    entries.flatMap(({ listing }) => (typeof listing.agent.owner_address === 'string' ? [listing.agent.owner_address.toLowerCase()] : [])),
-  );
+  return listingsPerOwner(entries);
 }
 
+/** The owners themselves, for asking whether a buyer is one. */
 export async function listedOwnerSet(): Promise<ReadonlySet<string> | null> {
+  const owners = await listedOwners();
+  return owners && new Set(owners.keys());
+}
+
+/** How many agents this wallet has listed, on both registry chains. Null when the listing was not read, never zero. */
+export async function listedAgentsBy(owner: string): Promise<number | null> {
+  const owners = await listedOwners();
+  return owners && (owners.get(owner.toLowerCase()) ?? 0);
+}
+
+async function listedOwners(): Promise<ReadonlyMap<string, number> | null> {
   if (ownersCached && Date.now() - ownersCached.at < OWNERS_FRESH_MS) return ownersCached.value;
   if (!ownersInflight) {
     ownersInflight = buildListedOwners()

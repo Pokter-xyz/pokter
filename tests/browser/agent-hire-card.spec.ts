@@ -4,9 +4,10 @@ import { TEST_AGENT } from './support/test-agent.mjs';
 
 /*
  * The price and the way to hire are on an agent's first screen, and stay
- * there, with who built the agent under them. Layout only a browser can
- * answer for: the card has a column of its own beside the whole page, nothing
- * on the left runs behind it, and it holds still as the page scrolls.
+ * there, with who built the agent at the foot. Layout only a browser can
+ * answer for: the panel runs down the side from the header to the foot of the
+ * window, nothing on the left runs behind it, and it stays as the page
+ * scrolls.
  */
 const PROFILE = `/agents/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`;
 
@@ -14,7 +15,7 @@ for (const [name, viewport] of [
   ['a laptop', { width: 1280, height: 720 }],
   ['the narrowest wide screen', { width: 1024, height: 768 }],
 ] as const) {
-  test(`on ${name} the hire card starts beside the name and holds still`, async ({ page }) => {
+  test(`on ${name} the hire panel fills the side of the window and stays there`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(PROFILE);
     const card = page.getByRole('complementary', { name: 'Hire this agent' });
@@ -24,6 +25,13 @@ for (const [name, viewport] of [
     await expect(hire).toBeInViewport({ ratio: 1 });
 
     const top = (await card.boundingBox())!;
+    // From the header down to the foot of the window, with nothing inside it out of reach.
+    const panel = card.locator('..');
+    const header = (await page.locator('header').first().boundingBox())!;
+    const filled = (await panel.boundingBox())!;
+    expect(filled.y).toBeCloseTo(header.y + header.height, 0);
+    expect(filled.y + filled.height).toBeCloseTo(viewport.height, 0);
+    expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
     const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
     expect(top.y).toBeLessThan(title.y);
     expect(title.x + title.width).toBeLessThanOrEqual(top.x);
@@ -38,11 +46,34 @@ for (const [name, viewport] of [
 
     await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
-    expect((await card.boundingBox())!.y).toBeCloseTo(top.y, 0);
+    // The header is 8px shorter once scrolled, and the panel moves up with it and no further.
+    expect(Math.abs((await card.boundingBox())!.y - top.y)).toBeLessThanOrEqual(8);
     await expect(hire).toBeInViewport({ ratio: 1 });
     await expect(builder).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('the panel copies a prompt that ends at this agent’s hire page', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(PROFILE);
+  await page.getByRole('button', { name: 'Copy for your AI assistant' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Now paste it into your assistant.' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}?task=`);
+  // The agent's own name is text a stranger typed, so it never travels in the buyer's words.
+  const name = (await page.getByRole('heading', { level: 1 }).textContent())!.trim();
+  expect(copied).not.toContain(name);
+});
+
+test('a browser that refuses the copy shows the text to select instead', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('refused')) } });
+    document.execCommand = () => false;
+  });
+  await page.goto(PROFILE);
+  await page.getByRole('button', { name: 'Copy for your AI assistant' }).click();
+  await expect(page.getByRole('textbox', { name: 'The text to copy' })).toHaveValue(/\?task=/);
+});
 
 test('on a phone the hire card follows the tabs and the bar carries the button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -9,7 +9,6 @@ import { headers } from 'next/headers';
 import { AgentProfileLoading } from '@/features/agent/AgentProfileLoading';
 import { isCrawler } from '@/lib/seo/crawlers';
 import { Fragment, Suspense, type ReactNode } from 'react';
-import { getServiceStore } from '@/lib/services/store';
 
 import { CHAIN_ID, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { teamWalletSet } from '@/lib/team/server';
@@ -56,13 +55,10 @@ import { BackToResults } from '@/features/discover/ReturnToResults';
 import { agentJsonLd } from '@/lib/seo/agent-jsonld';
 import { siteUrl } from '@/lib/site';
 import { StructuredProfile } from '@/features/agent/StructuredProfile';
+import { BuilderIdentity } from '@/features/agent/BuilderIdentity';
 import { TradesForYouCard } from '@/features/trading/TradesForYouCard';
 import { structuredProfile } from '@/features/agent/structured';
 import { hireBlocker } from '@/lib/hire/blocker';
-import { avatarSrc, profilePath } from '@/lib/profiles/model';
-import { getProfileStore } from '@/lib/profiles/store';
-import { AvatarImage } from '@/ui/AvatarImage';
-import { avatarUrl } from '@/lib/ui/avatar-art';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,29 +74,6 @@ export const dynamic = 'force-dynamic';
    a testnet job says testnet.bscscan.com because that is where its link goes. */
 function explorerHost(chainId: number): string {
   return explorerBaseFor(chainId).replace('https://', '');
-}
-
-/** Registry ownership is observed; the name and bio are signed, self-provided profile content. */
-function BuilderIdentity({ owner, chainId, tokenId }: { owner: string; chainId: number; tokenId: string }) {
-  const profile = getProfileStore().get(owner);
-  const published = profile?.published ? profile : null;
-  const services = published ? getServiceStore().byBuilder(owner).filter((service) => service.status === 'active' && service.chainId === chainId && service.tokenId === tokenId) : [];
-  const name = published?.displayName || (published?.handle ? `@${published.handle}` : `${owner.slice(0, 6)}…${owner.slice(-4)}`);
-  return (
-    /* Short enough to be read beside the hire card without scrolling: who, what is known about them, and the way to more. */
-    <section aria-label="Builder identity" data-scout-avoid className="mt-2.5 rounded-[16px] border border-rule bg-raised px-5 py-3">
-      <div className="flex items-center gap-3">
-        <AvatarImage src={avatarSrc(published?.avatar ?? '')} fallback={avatarUrl(owner.toLowerCase())} name={name} size={36} className="shrink-0 rounded-full" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="t-label">Built by</span>
-          <Link href={profilePath(owner, published?.handle)} className="truncate text-[14px] font-semibold hover:underline">{name}</Link>
-          <p className="text-[12px] leading-snug text-ink-3">{published ? <>Name is self-provided; <span className="t-readout">{owner.slice(0, 6)}…{owner.slice(-4)}</span> owns the agent.</> : 'Registry owner, no profile yet'}</p>
-        </div>
-        <Link href={profilePath(owner, published?.handle)} aria-label="View builder and services" className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium hover:underline">View <Icon.Arrow size={12} aria-hidden /></Link>
-      </div>
-      {services.length > 0 && <div className="mt-3 border-t border-rule pt-3"><span className="t-label">Published services for this agent</span><ul className="mt-2 flex flex-col gap-2">{services.map((service) => <li key={service.id}><Link href={`/services/${service.id}`} className="text-[13px] font-medium hover:underline">{service.title} →</Link></li>)}</ul></div>}
-    </section>
-  );
 }
 
 const REVIEW_SPEED: Record<string, string> = {
@@ -628,7 +601,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       */}
       <div className="frame-split">
       {/* A tab slides in from 28px to the side, past the edge of a phone: clipped, or the page widens for a moment and the Hire bar jumps with it. */}
-      <div className="min-w-0 max-lg:overflow-x-clip">
+      <div className="min-w-0 max-lg:overflow-x-clip lg:pb-20">
       {/* Identity band */}
       <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
         <div className="frame pb-8 pt-6">
@@ -1433,17 +1406,18 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       </div>
 
       {/*
-        One copy at every width: under the tabs on a phone, beside them on a
-        wide screen. It rests where it sticks, 24px under the header, so it
-        does not move at all as the page scrolls. The hire card and the
-        builder's fit a 720px screen together; on a shorter one the hire card
-        is first, so the button is never what has to wait.
+        One panel, from the header to the foot of the window, and its surface
+        on down to the footer: the price, the two ways to hire, what protects
+        the payment, and at its foot who built the agent. It was two short
+        cards in an empty column, which read as floating beside the page. An
+        agent with more to say than the window holds scrolls inside it. On a
+        phone it is one card under the tabs.
       */}
-      <div className="frame mt-12 lg:mt-0">
-        <div className="lg:sticky lg:top-16 lg:pt-6">
+      <div className="frame rail max-lg:mt-12">
+        <div className="max-lg:rounded-[16px] max-lg:border max-lg:border-rule max-lg:bg-raised max-lg:px-5 max-lg:shadow-lift lg:sticky lg:top-14 lg:-mr-2 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:overflow-y-auto lg:pl-7 lg:pr-2 [scrollbar-width:thin]">
           <HirePanel profile={p} />
-          <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
           <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
+          <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
         </div>
       </div>
       </div>

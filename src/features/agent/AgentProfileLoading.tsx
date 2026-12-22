@@ -44,10 +44,16 @@ export function AgentProfileLoading() {
         </div>
       </div>
       </div>
-      {/* Where the hire card and the builder's land: beside the name. */}
-      <div className="hidden pt-6 lg:block">
-        <Skeleton className="h-[500px] w-full rounded-[16px]" />
-        <Skeleton className="mt-3 h-[84px] w-full rounded-[16px]" />
+      {/* Where the hire panel lands: down the side, from the header to the foot of the window. */}
+      <div className="rail max-lg:hidden">
+        <div className="flex h-[calc(100dvh-4rem)] flex-col gap-4 pb-5 pl-7 pt-5">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-12 w-full rounded-[10px]" />
+          <Skeleton className="h-10 w-full rounded-[10px]" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="mt-auto h-20 w-full" />
+        </div>
       </div>
       </div>
     </LoadingRegion>

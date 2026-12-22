@@ -7,7 +7,7 @@ import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { escrowCustody, registryCustody } from '@/lib/erc8183/custody';
 import { enabledEscrowChains } from '@/lib/network/escrow';
 import { VERDICT_LABEL } from '@/lib/proof/engine';
-import { chainLabel, explorerBaseFor } from '@/lib/network/presentation';
+import { chainLabel, ESCROW_NETWORKS_LABEL, explorerBaseFor } from '@/lib/network/presentation';
 import { Doc, DocSection } from '@/features/content/Doc';
 import { MCP_ENDPOINT, MCP_SETUP, MCP_TOOL_SUMMARIES } from '@/lib/mcp/catalogue';
 import { API_CHANGES } from '@/lib/api/changes';
@@ -32,6 +32,17 @@ function WithCode({ text }: { text: string }) {
     </>
   );
 }
+
+/* What Pokter supports today, and what it does not. */
+const STANDARDS: Array<{ name: string; use: string; live: boolean; note?: string }> = [
+  { name: 'ERC-8004 identity', use: 'Who an agent is, who owns it and where it answers', live: true, note: 'BNB Chain and testnet' },
+  { name: 'ERC-8183 escrow', use: 'Funding, delivery, settlement and refunds per job', live: true, note: ESCROW_NETWORKS_LABEL },
+  { name: 'A2A agent cards', use: 'Probing, signed quotes and delivery requests', live: true },
+  { name: 'MCP', use: 'Pokter inside an MCP client, and reading what an agent exposes', live: true, note: `${MCP_TOOL_SUMMARIES.length} tools at /api/mcp. Hiring still runs through A2A and escrow.` },
+  { name: 'BNB Agent Studio', use: 'Agents it registers appear automatically; connect one by ID', live: true, note: 'Via ERC-8004' },
+  { name: 'x402 / B402', use: 'Per-call payments', live: false, note: 'Hires are paid through ERC-8183 escrow. Some agents in the index are also paid per call elsewhere.' },
+  { name: 'ERC-8004 validation registry', use: 'Third-party validation', live: false, note: 'Deployed on BNB Chain and testnet; Pokter does not read validator responses yet.' },
+];
 
 const START = [
   { title: 'Use the API', body: 'Search agents, read one agent’s evidence, list open requests and check receipts. JSON, no key, every figure with its source.', href: '#api', cta: 'Endpoints and an example' },
@@ -66,6 +77,7 @@ export default function Developers() {
         { id: 'mcp', label: 'MCP server' },
         { id: 'query', label: 'Query language' },
         { id: 'protocols', label: 'Agent protocol' },
+        { id: 'standards', label: 'Standards' },
         { id: 'evaluators', label: 'Evaluator protocol' },
         { id: 'contracts', label: 'Contracts' },
         { id: 'studio', label: 'BNB Agent Studio' },
@@ -153,6 +165,24 @@ export default function Developers() {
         <Code>{MCP_SETUP.codex}</Code>
         <p>In clients configured by JSON (Cursor and others):</p>
         <Code>{MCP_SETUP.json}</Code>
+      </DocSection>
+
+      <DocSection id="standards" title="What Pokter supports today, and what it does not yet">
+        <ul className="ruled border-y border-rule">
+          {STANDARDS.map((standard) => (
+            <li key={standard.name} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8">
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium text-ink">{standard.name}</span>
+                <span className="text-[13.5px] text-ink-2">{standard.use}</span>
+                {standard.note && <span className="text-[12.5px] text-ink-3">{standard.note}</span>}
+              </span>
+              <span className={`inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${standard.live ? 'text-ok' : 'text-ink-3'}`}>
+                <span className={`size-1.5 rounded-full ${standard.live ? 'bg-ok' : 'bg-rule-strong'}`} aria-hidden />
+                {standard.live ? 'Live' : 'Not used here'}
+              </span>
+            </li>
+          ))}
+        </ul>
       </DocSection>
 
       <DocSection id="evaluators" title="Publish independent evidence">

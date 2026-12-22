@@ -5,7 +5,7 @@ import { getAddress } from 'viem';
 
 import { aiProCheckPrompt, tokenCheckUrl } from '../src/lib/board/ai-pro-message';
 import { hireCallReply, hireShortReply, hireStoppedReply, hireWaitingReply } from '../src/lib/board/hire-reply';
-import { tokenCheckBrief, tokenCheckHint, tokenCheckKey, tokenCheckPath, tokenLabel } from '../src/lib/check/token-check';
+import { tokenCheckBrief, tokenCheckHint, tokenCheckKey, tokenCheckPath, tokenLabel, tokenToCheck } from '../src/lib/check/token-check';
 import { touchstone } from '../src/lib/house/agents/touchstone';
 import { readTouchstoneBrief } from '../src/lib/house/agents/touchstone-math';
 
@@ -91,4 +91,18 @@ test('a request about a position, a pool or a loan, or with no token named, is n
   assert.equal(tokenCheckHint({ title: 'Grid plan', brief: `Is a grid on the pool ${CAKE} safe this week?`, category: null }), null);
   assert.equal(tokenCheckHint({ title: 'Yield', brief: `Compare the APY of ${CAKE} vaults.`, category: 'yield' }), null);
   assert.equal(tokenCheckHint({ title: 'Is this safe?', brief: 'Is it safe to bridge to BNB Chain?', category: null }), null, 'no token named');
+});
+
+test('a token address typed into a search box is a token to check', () => {
+  const cake = '0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82';
+  for (const typed of [cake, ` ${cake} `, `check ${cake}`, `Is ${cake} safe to buy?`, `https://bscscan.com/token/${cake}`, `https://pancakeswap.finance/swap?outputCurrency=${cake}`]) {
+    assert.equal(tokenToCheck(typed), cake, typed);
+  }
+});
+
+test('an address inside any other task, a hash and plain words are left to the search', () => {
+  const address = '0x071044a5a92f6c90cf9d08d5059921da734d19e7';
+  for (const typed of ['', 'Compare DeFi yields', `Check the liquidation risk of my position at ${address}`, `Report what ${address} holds`, `https://bscscan.com/address/${address}`, `0x${'a'.repeat(64)}`]) {
+    assert.equal(tokenToCheck(typed), null, typed);
+  }
 });

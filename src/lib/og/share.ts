@@ -5,8 +5,8 @@ import type { Metadata } from 'next';
  *
  * Next merges metadata shallowly: a page that sets only `title` inherits
  * the root layout's whole `openGraph` and `twitter` objects, titles
- * included. So every page posted to X or Discord read "Most agents never
- * answer. These do." over its own card. A page that wants its own words
+ * included. So every page posted to X or Discord read "Most agents
+ * can't be hired. These can." over its own card. A page that wants its own words
  * on the preview has to set both objects, and in full, because setting
  * either replaces the root's rather than adding to it.
  */

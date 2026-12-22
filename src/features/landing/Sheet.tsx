@@ -24,7 +24,7 @@ export function SheetRails() {
 /** A full-width rule with a cross where it meets each edge of the frame. */
 export function SheetRule({ className }: { className?: string }) {
   return (
-    <div aria-hidden className={cn('relative border-t border-rule', className)}>
+    <div aria-hidden className={cn('relative overflow-x-clip border-t border-rule', className)}>
       <div className="frame relative hidden lg:block">
         <span className="sheet-cross" style={{ left: 0 }} />
         <span className="sheet-cross" style={{ left: '100%' }} />

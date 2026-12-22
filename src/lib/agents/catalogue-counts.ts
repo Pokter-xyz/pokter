@@ -1,5 +1,6 @@
 import { isPromotableAgent } from '@/lib/agents/eligibility';
 import { distinctAgentCount } from '@/lib/agents/distinct';
+import type { Category } from '@/lib/agents/categories';
 import { offersDirectHire, type SearchableAgent } from '@/lib/search/match';
 
 /**
@@ -21,4 +22,9 @@ export function catalogueCounts(entries: SearchableAgent[]): { hireable: number;
     /* Of those, the ones placed in a marketplace category; this does not imply a passed check. */
     pricedInCategories: distinctAgentCount(priced.filter((entry) => entry.listing.category !== 'unclassified').map((entry) => entry.listing.agent)),
   };
+}
+
+/** How many of the hireable agents are in one category: the same rule, so the parts never exceed the whole. */
+export function hireableInCategory(entries: SearchableAgent[], category: Category): number {
+  return distinctAgentCount(entries.filter((entry) => entry.listing.category === category && isPromotableAgent(entry.listing.agent) && offersDirectHire(entry)).map((entry) => entry.listing.agent));
 }

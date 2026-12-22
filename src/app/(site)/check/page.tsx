@@ -87,7 +87,11 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
         {read.state === 'invalid' && <p role="alert">&ldquo;{read.given}&rdquo; is not a contract address. A BNB Chain address starts with 0x and has 40 more characters.</p>}
         {read.state === 'not-token' && (
           <p role="alert">
-            {read.address} is not a token Touchstone can check: {read.reason}.
+            {read.address} is not a token Touchstone can check: {read.reason}. If it is a wallet,{' '}
+            <Link href={`/builders/${read.address}`} className="link">
+              see its agents on Pokter
+            </Link>
+            .
           </p>
         )}
         {read.state === 'unread' && <p role="alert">BNB Chain could not be read just now, so Pokter could not check that this is a token. Try again in a minute.</p>}

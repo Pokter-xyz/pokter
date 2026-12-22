@@ -46,6 +46,8 @@ export function tokenCheckKey(address: string, at: number): string {
 const SAFETY_WORDS = /\b(?:safe|safety|honeypot|rug|rugpull|scam|legit|tax|taxes)\b/i;
 const NOT_A_TOKEN_CHECK = /\b(?:liquidat\w*|health factor|position|positions|pool|pools|lp|grid|yield|apy|apr|rebalanc\w*|loan|borrow\w*|lend\w*)\b/i;
 const ADDRESS = /0x[0-9a-fA-F]{40}/;
+/* The same, but not the start of something longer: a transaction hash is not a token. */
+const WHOLE_ADDRESS = /(?<![0-9a-zA-Z])0x[0-9a-fA-F]{40}(?![0-9a-zA-Z])/;
 
 /**
  * Whether a request being written is a token check Touchstone does in one
@@ -67,4 +69,20 @@ export function tokenCheckHint(input: { title: string; brief: string; category: 
 /** The `/check` page for a token, or for none yet. */
 export function tokenCheckPath(token: string | null): string {
   return token ? `/check?token=${token}` : '/check';
+}
+
+/**
+ * The token somebody typed into a search box to have checked, or null when
+ * they typed a task. An address alone is a token to check; so is a link to
+ * one on an explorer or an exchange, and a question that names an address
+ * and asks whether it is safe. An address inside any other sentence, a
+ * loan or a wallet to review, is left to the search.
+ */
+export function tokenToCheck(text: string): string | null {
+  const address = text.match(WHOLE_ADDRESS)?.[0];
+  if (!address) return null;
+  const rest = text.replace(address, '').trim();
+  if (!rest || /^(?:check|token|check (?:this )?token)[\s:]*$/i.test(rest)) return address;
+  if (/^https?:\/\/\S+$/i.test(text.trim())) return /\/token\/0x|outputCurrency=0x/i.test(text) ? address : null;
+  return tokenCheckHint({ title: '', brief: text, category: null }) ? address : null;
 }

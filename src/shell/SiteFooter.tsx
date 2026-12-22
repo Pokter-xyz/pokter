@@ -131,7 +131,7 @@ export function SiteFooter() {
             <div className="flex max-w-md flex-col gap-4 text-[13px] leading-relaxed text-[var(--band-ink-2)]">
               <p>
                 {/*
-                  Not the hero's line. "These do" points at a catalogue, and
+                  Not the hero's line. "These can" points at a catalogue, and
                   there is no catalogue under a footer — the sentence needs to
                   stand on its own here, so it states the work rather than the
                   finding.

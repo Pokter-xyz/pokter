@@ -1,17 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { CATEGORIES } from '@/lib/agents/categories';
-import { FLAGSHIP_CATEGORY_ORDER } from '@/lib/agents/flagship-playbooks';
 import { CAMPAIGN_END_LABEL, isCampaignLive } from '@/lib/campaign/window';
-import { ESCROW_NETWORKS_LABEL, escrowAvailabilityLine, IS_TESTNET, MAINNET_ESCROW } from '@/lib/network/presentation';
+import { escrowAvailabilityLine, IS_TESTNET, MAINNET_ESCROW } from '@/lib/network/presentation';
 import { moneyWords } from '@/lib/integration/currencies';
 import { measuredRecord } from '@/lib/census/history';
 import { loadHome } from '@/features/home/data';
 import { MeasuredOverTime } from '@/features/landing/MeasuredOverTime';
 import { Inspection } from '@/features/home/Inspection';
 import { TaskSearch } from '@/features/home/TaskSearch';
-import { OUTCOMES } from '@/features/home/outcomes';
+import { StartWithJob } from '@/features/home/StartWithJob';
 import { StepRail } from '@/features/home/StepRail';
 import { AgentBoard } from '@/features/landing/AgentBoard';
 import { CountUp } from '@/features/landing/CountUp';
@@ -24,9 +22,7 @@ import { HeroField, SectionHead, SheetRails, SheetRule, SignalRule } from '@/fea
 import { PointerGrid } from '@/ui/PointerGrid';
 import { FILM_JOB } from '@/lib/landing/film-chapters';
 import { filmRecordFor } from '@/lib/landing/film-record';
-import { AgentAvatar } from '@/ui/Agent';
 import { LinkButton } from '@/ui/Button';
-import { VERDICT_LABEL } from '@/lib/proof/engine';
 import { Icon } from '@/ui/icons';
 import { Reveal } from '@/ui/Reveal';
 import { lastCheckAt } from '@/lib/history/last-check';
@@ -58,9 +54,9 @@ function count(value: number | null | undefined) {
  * something different was happening, which on a page arguing that one
  * process is measured one way was the wrong thing to say.
  *
- * The order is the argument: the claim, then a real hire filmed end to end,
- * then the record moving in a row, then the agents that can be hired, how a
- * hire works, how the record is kept, where to start, and where to check.
+ * The order is a buyer's: the claim, what they want handled, the agents that
+ * can be hired for it, a real hire filmed end to end with the record moving
+ * under it, how a hire works, and how the record is kept.
  */
 export default async function HomePage() {
   const [home, film] = await Promise.all([loadHome(), filmRecordFor(FILM_JOB.chainId, FILM_JOB.jobId).catch(() => null)]);
@@ -130,17 +126,6 @@ export default async function HomePage() {
     },
   ];
 
-  /* One list for the standards cell and the table under it, so the two never disagree. */
-  const standards: Array<[string, string, string, string]> = [
-    ['ERC-8004 identity', 'Who an agent is, who owns it, where it answers', 'Live', 'BNB Chain and testnet'],
-    ['ERC-8183 escrow', 'Funding, delivery, settlement and refunds per job', 'Live', ESCROW_NETWORKS_LABEL],
-    ['A2A agent cards', 'Probing, signed quotes and delivery requests', 'Live', ''],
-    ['MCP', 'Pokter inside an MCP client, and reading what an agent exposes', 'Live', 'Five tools at /api/mcp; an agent’s own tools/list read and shown as its capabilities. Hiring still runs through A2A and escrow.'],
-    ['BNB Agent Studio', 'Agents it registers appear automatically; connect one by ID', 'Live', 'Via ERC-8004'],
-    ['x402 / B402', 'Per-call payments', 'Not used here', 'Pokter hires through ERC-8183 escrow and does not pay or read x402 payments; some agents in the index are paid that way elsewhere'],
-    ['ERC-8004 validation registry', 'Third-party validation', 'Not used here', 'Deployed on BNB Chain and testnet; Pokter does not read validator responses yet'],
-  ];
-
   return (
     <div className="relative">
 
@@ -159,7 +144,7 @@ export default async function HomePage() {
       >
         <HeroField />
         <SheetRails />
-        {home.measured.monitored > 0 && <HeroIntro called={home.measured.monitored} answered={home.measured.answering} />}
+        {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroIntro called={home.measured.monitored} hireable={home.catalogue.hireable} />}
         <div className="frame relative flex flex-col items-center gap-5 py-12 text-center sm:py-14">
           {/*
             Two marks: what is switched on, and how much is actually
@@ -189,8 +174,8 @@ export default async function HomePage() {
             )}
           </p>
           {/*
-            The finding, not the promise: Pokter rang every number and wrote
-            down who picked up, so the headline reports that. Kept at its
+            The finding, not the promise: Pokter calls every agent it lists and
+            counts the ones a buyer can hire, so the headline reports that. Kept at its
             full display size, with the finding on a line of its own and the
             line under it taking turns (HeroHeadline).
           */}
@@ -227,23 +212,10 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ───────────── A real hire, filmed ───────────── */}
-      <section aria-labelledby="film-title" className="relative">
-        <SignalRule />
-        <div className="graph-paper relative bg-sunken/35">
-          <div className="frame py-12 sm:py-16">
-            <h2 id="film-title" className="t-label mb-8 flex items-center justify-center gap-2 text-center">
-              <span aria-hidden className="size-[7px] bg-signal" />A real hire, start to finish
-            </h2>
-            <HireDemo
-              caption={film ? { jobId: film.job.jobId, href: film.job.href, network: film.job.network, fundedByTeam: film.fundedByTeam } : null}
-            />
-          </div>
-        </div>
-      </section>
+      {/* ───────────── Start with the job ───────────── */}
+      <StartWithJob outcomes={home.outcomes} hireable={home.catalogue.hireable} />
 
-      {/* ───────────── The record, moving ───────────── */}
-      <LiveTicker items={home.ticker} registered={home.stats?.registered ?? null} delivered={home.activity.answeredJobs} />
+      <SheetRule />
 
       {/* ───────────── Hireable via escrow ───────────── */}
       <section className="frame py-16 sm:py-24" aria-labelledby="board-title">
@@ -276,7 +248,23 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <SheetRule />
+      {/* ───────────── A real hire, filmed ───────────── */}
+      <section aria-labelledby="film-title" className="relative">
+        <SignalRule />
+        <div className="graph-paper relative bg-sunken/35">
+          <div className="frame py-12 sm:py-16">
+            <h2 id="film-title" className="t-label mb-8 flex items-center justify-center gap-2 text-center">
+              <span aria-hidden className="size-[7px] bg-signal" />A real hire, start to finish
+            </h2>
+            <HireDemo
+              caption={film ? { jobId: film.job.jobId, href: film.job.href, network: film.job.network, fundedByTeam: film.fundedByTeam } : null}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ───────────── The record, moving ───────────── */}
+      <LiveTicker items={home.ticker} registered={home.stats?.registered ?? null} delivered={home.activity.answeredJobs} />
 
       {/* ───────────── How hiring works ───────────── */}
       <section className="frame py-16 sm:py-24" aria-labelledby="how-title">
@@ -414,14 +402,6 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap gap-2">
-              <LinkButton href="/proof" intent="secondary" trailing={<Icon.ArrowUpRight size={14} />}>
-                Every job, with receipts
-              </LinkButton>
-              <LinkButton href="/methodology" intent="secondary" trailing={<Icon.ArrowUpRight size={14} />}>
-                How it is measured
-              </LinkButton>
-            </div>
           </Reveal>
           <Reveal delay={80} className="lg:sticky lg:top-24 lg:self-start">
             <Inspection specimens={home.specimens} />
@@ -430,203 +410,20 @@ export default async function HomePage() {
             </p>
           </Reveal>
         </div>
-      </section>
 
-      <SheetRule />
-
-      {/* ───────────── Start with the job ───────────── */}
-      <section className="frame py-16 sm:py-24" aria-labelledby="outcomes-title">
-        <Reveal>
-          <SectionHead
-            label="Start with the job"
-            id="outcomes-title"
-            title="What do you want handled?"
-            aside={
-              <nav aria-label="Guides for the four BNB Chain tasks" className="flex max-w-[21rem] flex-wrap gap-2 sm:justify-end">
-                {FLAGSHIP_CATEGORY_ORDER.map((category) => (
-                  <Link key={category} href={`/task-guides/${category}`} className="rounded-full border border-rule-strong px-3 py-1.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink">
-                    {CATEGORIES.find((item) => item.id === category)?.label} guide
-                  </Link>
-                ))}
-              </nav>
-            }
-          >
-            <p className="t-body text-ink-2">Pick an outcome. Pokter turns it into a short list of agents that have been measured doing it, with the reasons each one made the list.</p>
-          </SectionHead>
-        </Reveal>
-        <ol className="mt-10 grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4">
-          {CATEGORIES.map((category, index) => {
-            const outcome = OUTCOMES[category.id];
-            const entry = home.outcomes.find((o) => o.id === category.id);
-            /*
-             * An outcome with no agent listed yet invites the builder who
-             * could fill it, rather than showing "0 listed" on the front
-             * page. The card stays, so the grid keeps its shape.
-             */
-            const empty = (entry?.count ?? 0) === 0;
-            return (
-              <li key={category.id} className="border-b border-r border-rule">
-                <Link
-                  href={empty ? '/guides/list-your-agent' : `/discover?q=${encodeURIComponent(outcome.query)}`}
-                  className="group flex h-full flex-col gap-2 p-5 transition-colors sm:min-h-[208px] duration-200 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink sm:p-6"
-                >
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="t-readout text-[12px] text-ink-3">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="flex -space-x-2 group-hover:space-x-0.5" aria-hidden>
-                      {(entry?.top ?? []).slice(0, 3).map((row) => (
-                        <AgentAvatar key={row.key} name={row.name} imageUrl={row.imageUrl} seed={row.key} size={26} className="rounded-full border-2 border-paper transition-[margin] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]" />
-                      ))}
-                    </span>
-                  </span>
-                  <span className="mt-2 text-[1.15rem] font-semibold leading-snug tracking-[-0.02em] sm:mt-4">{outcome.verb}</span>
-                  <span className="text-[13px] leading-relaxed text-ink-3">{outcome.detail}</span>
-                  <span className="mt-auto flex items-center justify-between gap-3 pt-3">
-                    <span className="t-readout text-[12px] text-ink-3">{empty ? 'No agent yet: list the first' : `${entry?.count} listed`}</span>
-                    <span className="grid size-8 place-items-center rounded-full border border-rule-strong text-ink-2 transition-colors group-hover:border-ink group-hover:bg-ink group-hover:text-paper">
-                      <Icon.Arrow size={15} />
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <SheetRule />
-
-      {/* ───────────── Check our work ───────────── */}
-      <section className="frame py-16 sm:py-24" aria-labelledby="trust-title">
-        <Reveal>
-          <SectionHead
-            label="Check our work"
-            id="trust-title"
-            title={
-              <>
-                Everything Pokter says can be traced. <span className="text-ink-3">Four places to check it yourself.</span>
-              </>
-            }
-          />
-        </Reveal>
-        {/*
-          Four cells, each with a small panel of what the page behind it
-          holds: the verdicts the method computes, the three things the risk
-          page answers, the life of a job the proof page lists, and the
-          standards the table below spells out. On graph paper, in the
-          page's own ink, rather than on four fills of their own.
-        */}
-        <InView as="ul" className="mt-10 -mr-4 flex snap-x snap-mandatory overflow-x-auto border-l border-t border-rule [scrollbar-width:none] sm:mr-0 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+        <p className="mt-14 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[15px] text-ink-3">
+          Check our work
           {[
-            {
-              href: '/methodology',
-              icon: Icon.Flask,
-              title: 'Methodology',
-              body: 'How every verdict is computed, and the thresholds behind it, imported from the code that applies them.',
-              cta: 'Read the method',
-              panel: <PanelChips items={Object.values(VERDICT_LABEL).map((label) => ({ label }))} />,
-            },
-            {
-              href: '/risk',
-              icon: Icon.Shield,
-              title: 'Risks and limits',
-              body: 'What the escrow protects, what it does not, and which parts are still testnet. Written to be uncomfortable.',
-              cta: 'See the limits',
-              panel: (
-                <PanelRows
-                  rows={[
-                    { mark: 'yes', text: 'What the escrow protects' },
-                    { mark: 'no', text: 'What it does not' },
-                    { mark: 'part', text: 'Which parts are still testnet' },
-                  ]}
-                />
-              ),
-            },
-            {
-              href: '/proof',
-              icon: Icon.Doc,
-              title: 'Production proof',
-              body: 'Every escrow job, the misses included, with a verifier you can run against the chain yourself.',
-              cta: 'Check the record',
-              panel: (
-                <PanelRows
-                  rows={[
-                    { mark: 'step', text: 'Funded in escrow' },
-                    { mark: 'step', text: 'Delivered with a hash on chain' },
-                    { mark: 'step', text: 'Checked against the file' },
-                    { mark: 'step', text: 'Paid, refunded, or missed' },
-                  ]}
-                />
-              ),
-            },
-            {
-              href: '/developers#protocols',
-              icon: Icon.Layers,
-              title: 'Standards',
-              body: 'What Pokter supports today, and what it does not yet: the standards live here, and the two it does not use.',
-              cta: 'See the protocols',
-              panel: <PanelChips items={standards.map(([name, , status]) => ({ label: name, live: status === 'Live' }))} />,
-            },
-          ].map((card) => (
-            <li key={card.href} className="flex w-[80vw] max-w-[320px] shrink-0 snap-start border-b border-r border-rule sm:w-auto sm:max-w-none flex-col">
-              <div className="graph-paper relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-rule bg-sunken/30 p-5">
-                <card.icon size={17} className="absolute left-4 top-4 text-ink-3" aria-hidden />
-                {card.panel}
-              </div>
-              <div className="flex flex-1 flex-col gap-2 p-5 sm:p-6">
-                <h3 className="text-[17px] font-semibold tracking-[-0.015em]">{card.title}</h3>
-                <p className="text-[13.5px] leading-relaxed text-ink-2">{card.body}</p>
-                <Link href={card.href} className="mt-auto inline-flex w-fit items-center gap-1.5 pt-3 text-[13.5px] font-medium text-ink hover:underline">
-                  {card.cta} <Icon.ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </li>
+            ['/proof', 'Every job, with receipts'],
+            ['/methodology', 'How it is measured'],
+            ['/risk', 'Risks and limits'],
+            ['/developers#standards', 'Standards'],
+          ].map(([href, label]) => (
+            <Link key={href} href={href} className="font-medium text-ink hover:underline">
+              {label}
+            </Link>
           ))}
-        </InView>
-        <details className="group mt-8">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
-            <Icon.ChevronRight size={15} className="transition-transform duration-200 group-open:rotate-90" />
-            What Pokter supports today, and what it does not yet
-          </summary>
-          <div className="pt-4">
-            <div className="overflow-hidden border border-rule">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-sunken/70">
-                  <tr>
-                    <th scope="col" className="t-label px-5 py-3 font-medium">
-                      Standard
-                    </th>
-                    <th scope="col" className="t-label hidden px-5 py-3 font-medium sm:table-cell">
-                      Used for
-                    </th>
-                    <th scope="col" className="t-label px-5 py-3 font-medium">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rule bg-raised">
-                  {standards.map(([name, use, status, note]) => (
-                    <tr key={name}>
-                      <th scope="row" className="px-5 py-4 font-medium">
-                        {name}
-                        <span className="mt-0.5 block text-[12.5px] font-normal text-ink-3 sm:hidden">{use}</span>
-                      </th>
-                      <td className="hidden px-5 py-4 text-ink-2 sm:table-cell">{use}</td>
-                      <td className="px-5 py-4">
-                        <span className="flex flex-col gap-0.5">
-                          <span className={`inline-flex w-fit items-center gap-1.5 text-[13px] font-medium ${status === 'Live' ? 'text-ok' : status === 'Partial' ? 'text-watch' : 'text-ink-3'}`}>
-                            <span className={`size-1.5 rounded-full ${status === 'Live' ? 'bg-ok' : status === 'Partial' ? 'bg-watch' : 'bg-rule-strong'}`} aria-hidden />
-                            {status}
-                          </span>
-                          {note && <span className="text-[12px] text-ink-3">{note}</span>}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </details>
+        </p>
       </section>
 
       {/* ───────────── For builders ───────────── */}
@@ -777,38 +574,5 @@ export default async function HomePage() {
         </Reveal>
       </section>
     </div>
-  );
-}
-
-/* The small things inside the check-our-work panels: the page's own ink on graph paper. */
-function PanelChips({ items }: { items: Array<{ label: string; live?: boolean }> }) {
-  return (
-    <ul className="flex max-w-[16rem] flex-wrap justify-center gap-1.5">
-      {items.map((item, i) => (
-        <li key={item.label} style={{ ['--i' as string]: i + 2 }} className="seq-item inline-flex h-6 items-center gap-1.5 rounded-full border border-rule bg-raised px-2.5 text-[11.5px] font-medium text-ink-2">
-          {item.live !== undefined && <span className={`size-1.5 shrink-0 rounded-full ${item.live ? 'bg-ok' : 'border border-ink-3'}`} aria-hidden />}
-          {item.label}
-          {item.live === false && <span className="sr-only"> (not live)</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PanelRows({ rows }: { rows: Array<{ mark: 'yes' | 'no' | 'part' | 'step'; text: string }> }) {
-  const Mark = { yes: Icon.Check, no: Icon.Cross, part: Icon.Dash, step: null };
-  const tone = { yes: 'text-ok', no: 'text-bad', part: 'text-watch', step: 'text-ink-3' };
-  return (
-    <ul className="flex w-full max-w-[16rem] flex-col divide-y divide-rule border border-rule bg-raised px-3.5 text-[12.5px] text-ink-2">
-      {rows.map((row, i) => {
-        const Glyph = Mark[row.mark];
-        return (
-          <li key={row.text} style={{ ['--i' as string]: i + 2 }} className="seq-item flex items-center gap-2.5 py-2">
-            {Glyph ? <Glyph size={13} className={`shrink-0 ${tone[row.mark]}`} aria-hidden /> : <span className="t-readout w-3.5 shrink-0 text-[11px] text-ink-3">{i + 1}</span>}
-            {row.text}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

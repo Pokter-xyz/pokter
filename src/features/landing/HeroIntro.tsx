@@ -10,17 +10,18 @@ import { FIELD_CELL, FIELD_COLS } from '@/lib/landing/hero-field';
  *
  * A scan line in the signal colour crosses the field and the squares it
  * passes flash and fade, while a small log in the frame's corner types what
- * the checking has found so far, and the rule under "These do" is drawn
+ * the checking has found so far, and the rule under "These can" is drawn
  * last. About three seconds, and the words never wait for it: the headline,
  * the lede and the search are there from the first frame, and the only
  * thing held back is the underline.
  *
  * It shows the act, not a proportion. Every square it touches flashes the
  * same way, because Pokter's own counts do not support a picture of most
- * calls going unanswered — two in three agents it has called have answered
- * at least once — and the registry is not the denominator of those calls,
- * so no part of the field stands for it. The log's two figures are one
- * scope, the record's own "Agents Pokter has called", read from the page.
+ * calls going unanswered — nearly every agent it has called has answered at
+ * least once — and the registry is not the denominator of those calls, so no
+ * part of the field stands for it. The log's two figures are the record's
+ * own: agents called on BNB Chain, and agents that can be hired today, each
+ * counted once across both chains. Neither is drawn as a share of the other.
  *
  * Plays once per browser session and never under reduced motion; then the
  * log is simply there and the underline draws as it always did. With no
@@ -70,10 +71,10 @@ function shouldPlay(): boolean {
 /* Layout effect on the client, so an empty log is set before the first paint after hydration; a no-op on the server. */
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export function HeroIntro({ called, answered }: { called: number; answered: number }) {
+export function HeroIntro({ called, hireable }: { called: number; hireable: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const first = '> ask every agent we list';
-  const second = `${called.toLocaleString('en-US')} called · ${answered.toLocaleString('en-US')} ever answered`;
+  const second = `${called.toLocaleString('en-US')} called · ${hireable.toLocaleString('en-US')} hireable today`;
   /* The server renders the finished log; a visit that plays the opening empties it before anything is painted. */
   const [typed, setTyped] = useState<[number, number]>([first.length, second.length]);
   const [live, setLive] = useState(false);
@@ -206,7 +207,7 @@ export function HeroIntro({ called, answered }: { called: number; answered: numb
       */}
       <div className="frame pointer-events-none absolute inset-x-0 top-0 hidden lg:block">
         <p className="sr-only">
-          Pokter has called {called.toLocaleString('en-US')} agents; {answered.toLocaleString('en-US')} have ever answered.
+          Pokter has called {called.toLocaleString('en-US')} agents; {hireable.toLocaleString('en-US')} can be hired today.
         </p>
         <div aria-hidden className="t-readout mt-7 flex flex-col gap-1.5 text-[11.5px] leading-none">
           <span className="text-ink-3">

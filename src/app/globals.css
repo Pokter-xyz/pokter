@@ -347,6 +347,8 @@ img { max-width: 100%; }
 }
 @media (min-width: 640px) { .frame { padding-inline: 28px; } }
 @media (min-width: 1024px) { .frame { padding-inline: 40px; } }
+/* A frame with a 340px card laid over its right side: the edge, the card, and 56px between. */
+@media (min-width: 1024px) { .frame-beside { padding-right: calc(40px + 340px + 56px); } }
 
 .rule-t { border-top: 1px solid var(--rule); }
 .rule-b { border-bottom: 1px solid var(--rule); }

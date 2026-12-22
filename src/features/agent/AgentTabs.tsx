@@ -26,7 +26,7 @@ export function AgentTabBar() {
       label="Agent details"
       panelsId="agent-tab-panels"
       className="sticky top-14 z-20 border-b border-rule bg-[color-mix(in_oklab,var(--paper)_92%,transparent)] backdrop-blur-md"
-      innerClassName="frame"
+      innerClassName="frame frame-beside"
     />
   );
 }

@@ -88,8 +88,8 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
       <div className="flex flex-col gap-1 px-5 pb-4 pt-5">
         <span className="t-label">Price per job</span>
         <span className="t-readout text-[1.75rem] leading-tight tracking-[-0.03em]">{price.headline}</span>
-        <span className="flex items-center gap-1.5 text-[12.5px] text-ink-3">
-          {price.signed && <Icon.Shield size={13} className="text-ok" />}
+        <span className="flex items-start gap-1.5 text-[12.5px] text-ink-3">
+          {price.signed && <Icon.Shield size={13} className="mt-[3px] shrink-0 text-ok" />}
           {price.caption}
         </span>
       </div>

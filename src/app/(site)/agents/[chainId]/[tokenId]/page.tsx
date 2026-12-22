@@ -618,9 +618,20 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <ConversionBeacon event="listing_viewed" chainId={p.chainId} tokenId={p.tokenId} />
+      {/*
+        On a wide screen the hire card runs beside the whole page, from the
+        agent's name down, so the price and the button are on the first
+        screen and stay there. Three things share one grid column: the
+        identity band, the tabs with their panels, and the card laid over
+        the right of both. The band and the tab bar keep their full-width
+        grounds; `frame-beside` keeps their words clear of the card. The
+        second row takes any spare height, so a short tab never lets the
+        card run into the footer.
+      */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       {/* Identity band */}
-      <div className="border-b border-rule bg-raised/50">
-        <div className="frame pb-8 pt-6">
+      <div className="border-b border-rule bg-raised/50 lg:col-start-1 lg:row-start-1">
+        <div className="frame frame-beside pb-8 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Breadcrumbs
               items={[
@@ -631,7 +642,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             />
             <BackToResults />
           </div>
-          <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="mt-6 flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div className="flex min-w-0 gap-5">
               {/* Two readings, answering different questions: the ring is
                   this page load, the dot is the record behind it. An agent
@@ -727,9 +738,10 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       </div>
 
       <AgentTabHint />
+      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
       <AgentTabBar />
 
-      <div className="frame grid grid-cols-1 gap-12 pt-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
+      <div className="frame frame-beside pt-10">
         <div id="agent-tab-panels" className="flex min-w-0 flex-col gap-14">
           {/* Overview */}
           <AgentTabPanel id="overview">
@@ -1414,19 +1426,23 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             </section>
           )}
         </div>
+      </div>
+      </div>
 
-        <div className="hidden lg:block">
-          <div className="sticky top-32">
-            <HirePanel profile={p} />
-            <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
-            <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
-          </div>
+      {/*
+        One copy at every width: under the tabs on a phone, beside them on a
+        wide screen. It rests where it sticks, 24px under the header, so it
+        does not move at all as the page scrolls. The hire card is first, so
+        on a short screen it is the builder's card that waits for the end of
+        the page, never the button.
+      */}
+      <div className="frame mt-12 lg:pointer-events-none lg:z-30 lg:col-start-1 lg:row-start-1 lg:row-end-3 lg:mt-0">
+        <div className="lg:pointer-events-auto lg:sticky lg:top-16 lg:ml-auto lg:w-[340px] lg:pt-6">
+          <HirePanel profile={p} />
+          <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
+          <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
         </div>
       </div>
-      <div className="frame mt-12 lg:hidden">
-        <HirePanel profile={p} />
-        <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
-        <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
       </div>
       <MobileHireBar profile={p} />
       {/*

@@ -109,7 +109,7 @@ test('the dossier, profile and API carry the counts, from the leaderboard’s ow
   const page = code('app/(site)/agents/[chainId]/[tokenId]/page.tsx');
   assert.match(page, /label="Outside buyers"\s*value=\{p\.buyers\.wallets\}/);
   assert.match(page, /buyerNote\(p\.buyers\)/);
-  assert.match(page, /cn\(GRID_CARD, 'grid-cols-2 sm:grid-cols-3'\)/, 'six figures in rows of three');
+  assert.match(page, /<div className="grid grid-cols-2 gap-4 sm:grid-cols-3">/, 'six figures in rows of three');
   assert.doesNotMatch(page, /lg:grid-cols-5/);
 
   const route = code('app/api/v1/agents/[chainId]/[tokenId]/route.ts');

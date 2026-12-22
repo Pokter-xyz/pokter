@@ -5,9 +5,9 @@ import { TEST_AGENT } from './support/test-agent.mjs';
 /*
  * The price and the way to hire are on an agent's first screen, and stay
  * there, with who built the agent at the foot. Layout only a browser can
- * answer for: the cards run down the side from the top of the agent's own to
- * the foot of the window, nothing on the left runs behind them, and they do
- * not move as the page scrolls.
+ * answer for: the hire card and the builder's fit the window together,
+ * nothing on the left runs behind them, and they do not move as the page
+ * scrolls.
  */
 const PROFILE = `/agents/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`;
 
@@ -15,7 +15,7 @@ for (const [name, viewport] of [
   ['a laptop', { width: 1280, height: 720 }],
   ['the narrowest wide screen', { width: 1024, height: 768 }],
 ] as const) {
-  test(`on ${name} the cards fill the side of the window and stay there`, async ({ page }) => {
+  test(`on ${name} the hire card and the builder’s fit the window and stay there`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(PROFILE);
     const card = page.getByRole('complementary', { name: 'Hire this agent' });
@@ -28,10 +28,9 @@ for (const [name, viewport] of [
     // Who built it is read with the price, not after a scroll.
     const builder = page.getByRole('region', { name: 'Builder identity' });
     await expect(builder).toBeInViewport({ ratio: 1 });
-    // From the agent's own card down to 12px off the foot of the window, with nothing inside out of reach.
+    // One under the other, with nothing inside either out of reach.
     const panel = card.locator('..');
-    const foot = (await builder.boundingBox())!;
-    expect(viewport.height - (foot.y + foot.height)).toBeCloseTo(12, 0);
+    expect((await builder.boundingBox())!.y).toBeGreaterThan(top.y + top.height);
     const fits = () => panel.evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(await fits()).toBeLessThanOrEqual(0);
     const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;

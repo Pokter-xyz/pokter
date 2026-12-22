@@ -278,3 +278,16 @@ test('a builder profile keeps its target through composition and reaches the bui
   await builderPage.close();
   expect((await walletCalls(page)).filter((call) => ['eth_sendTransaction', 'wallet_sendCalls'].includes(call.method))).toEqual([]);
 });
+
+test('a published service is one line on the agent page and never pushes the builder out of the window', async ({ page }) => {
+  // The service and the profile are the ones the tests above published.
+  const builder = page.getByRole('region', { name: 'Builder identity' });
+  const offer = builder.getByRole('link', { name: 'Venus position review' });
+  for (const [height, shown] of [[720, false], [768, false], [890, true]] as const) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.goto(`/agents/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`);
+    await expect(builder.getByRole('link', { name: 'Risk fixture: view builder and services' })).toBeVisible();
+    await expect(offer).toBeVisible({ visible: shown });
+    await expect(builder).toBeInViewport({ ratio: 1 });
+  }
+});

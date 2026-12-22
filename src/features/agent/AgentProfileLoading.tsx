@@ -10,27 +10,23 @@ import { LoadingRegion, Skeleton } from '@/ui/Feedback';
 export function AgentProfileLoading() {
   return (
     <LoadingRegion label="Checking this agent">
-      <div className="frame flex min-h-12 items-center py-3">
-        <Skeleton className="h-4 w-48" />
-      </div>
       <div className="frame-split">
       <div className="min-w-0">
-      <div className="border-y border-rule bg-raised lg:overflow-hidden lg:rounded-[16px] lg:border-x">
-        <div className="frame flex gap-5 py-5 lg:px-6 lg:py-6">
-          <Skeleton className="size-[76px] rounded-[16px]" />
-          <div className="flex flex-1 flex-col gap-3">
-            <Skeleton className="h-9 w-72 max-w-full" />
-            <Skeleton className="h-4 w-60" />
-            <div className="flex gap-2">
-              <Skeleton className="h-7 w-24 rounded-full" />
-              <Skeleton className="h-7 w-36 rounded-full" />
+      <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
+        <div className="frame pb-8 pt-6">
+          <Skeleton className="h-4 w-48" />
+          <div className="mt-6 flex gap-5">
+            <Skeleton className="size-[76px] rounded-[16px]" />
+            <div className="flex flex-1 flex-col gap-3">
+              <Skeleton className="h-9 w-72 max-w-full" />
+              <Skeleton className="h-4 w-60" />
+              <div className="flex gap-2">
+                <Skeleton className="h-7 w-24 rounded-full" />
+                <Skeleton className="h-7 w-36 rounded-full" />
+              </div>
             </div>
           </div>
-        </div>
-        <div className="border-t border-rule">
-          <div className="frame py-5 lg:px-6">
-            <Skeleton className="h-5 w-full max-w-2xl" />
-          </div>
+          <Skeleton className="mt-6 h-5 w-full max-w-2xl" />
         </div>
       </div>
       <div className="frame pt-10">
@@ -48,12 +44,11 @@ export function AgentProfileLoading() {
         </div>
       </div>
       </div>
-      {/* Where the three cards land: beside the agent's, down to the foot of the window. */}
+      {/* Where the hire card and the builder's land: beside the name. */}
       <div className="max-lg:hidden">
         <div className="agent-side flex flex-col gap-3">
-          <Skeleton className="h-[370px] w-full shrink-0 rounded-[16px]" />
-          <Skeleton className="w-full flex-1 rounded-[16px]" />
-          <Skeleton className="h-[58px] w-full shrink-0 rounded-[16px]" />
+          <Skeleton className="h-[480px] w-full shrink-0 rounded-[16px]" />
+          <Skeleton className="h-[120px] w-full shrink-0 rounded-[16px]" />
         </div>
       </div>
       </div>

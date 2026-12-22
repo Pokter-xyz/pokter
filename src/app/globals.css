@@ -361,7 +361,7 @@ img { max-width: 100%; }
     padding-inline: 40px;
   }
   .frame-split .frame { padding-inline: 0; }
-  /* The hire and builder cards. They rest where they stick, so they never move; the padding is room for their shadow, which a scroller would cut. */
+  /* The cards about hiring and the builder. They rest where they stick, so they never move; the padding is room for their shadow, which a scroller would cut. */
   .agent-side {
     position: sticky;
     top: 64px;
@@ -1113,6 +1113,7 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
  * window gets fewer of the explanations. Each is also one press away.
  * `!important` because they carry display utilities of their own.
  */
-@media (min-width: 1024px) and (max-height: 889px) { .side-services { display: none !important; } }
-@media (min-width: 1024px) and (max-height: 860px) { .side-more { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 899px) { .side-bio { -webkit-line-clamp: 1; } }
+@media (min-width: 1024px) and (max-height: 884px) { .side-services { display: none !important; } }
+@media (min-width: 1024px) and (max-height: 851px) { .side-more { display: none !important; } }
 @media (min-width: 1024px) and (max-height: 767px) { .side-facts { display: none !important; } }

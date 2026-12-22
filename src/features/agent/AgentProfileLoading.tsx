@@ -46,8 +46,9 @@ export function AgentProfileLoading() {
       </div>
       {/* Where the hire card and the builder's land: beside the name. */}
       <div className="max-lg:hidden">
-        <div className="agent-side flex flex-col gap-3">
-          <Skeleton className="h-[480px] w-full shrink-0 rounded-[16px]" />
+        <div className="agent-side flex flex-col gap-2.5">
+          <Skeleton className="h-[470px] w-full shrink-0 rounded-[16px]" />
+          <Skeleton className="h-[58px] w-full shrink-0 rounded-[16px]" />
           <Skeleton className="h-[120px] w-full shrink-0 rounded-[16px]" />
         </div>
       </div>

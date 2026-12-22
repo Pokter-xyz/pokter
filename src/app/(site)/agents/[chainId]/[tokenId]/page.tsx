@@ -24,7 +24,7 @@ import { planCheckPreviewForCategory } from '@/lib/delivery/plan-checks';
 import { planProofSpec } from '@/lib/delivery/plan-proof';
 import { clipAtWord } from '@/lib/ui/clip';
 import { FollowButton, SaveButton, ShareButton } from '@/features/agent/AgentActions';
-import { HirePanel, MobileHireBar } from '@/features/agent/HirePanel';
+import { AssistantHire, HirePanel, MobileHireBar } from '@/features/agent/HirePanel';
 import { loadProfile, type AgentProfile } from '@/features/agent/profile';
 import { buyerNote } from '@/lib/agent/buyers';
 import { TrialPanel } from '@/features/agent/TrialPanel';
@@ -615,7 +615,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             />
             <BackToResults />
           </div>
-          <div className="mt-6 flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+          <div className="mt-6 flex flex-col gap-5">
             {/* On a phone the badges take the full width under the picture and the name; beside the picture they had 170px and stacked one to a line. */}
             <div className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)] gap-x-5 gap-y-3 sm:gap-y-2">
               {/* Two readings, answering different questions: the ring is
@@ -697,7 +697,9 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                 )}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            {/* What a reader can do with this agent short of hiring it, in one row under who it is. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} />
               <FollowButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} compact />
               <SaveButton agent={{ chainId: p.chainId, tokenId: p.tokenId, name: p.name, imageUrl: p.imageUrl, category: p.category?.id ?? 'unclassified', description: p.summary }} compact />
               <MoreActions label={`More for ${p.name}`}>
@@ -707,7 +709,6 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             </div>
           </div>
           <p className="t-lede mt-6 max-w-3xl">{p.summary}</p>
-          <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} className="mt-4" />
           <Suspense>
             <EmailLinkNotice kind="agents" className="mt-6 max-w-3xl" />
           </Suspense>
@@ -1406,13 +1407,15 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       </div>
 
       {/*
-        Two cards: how to hire it, and who built it. One copy at every width,
+        How to hire it, the same through the buyer's own assistant, and who
+        built it. One copy at every width,
         under the tabs on a phone and beside them on a wide screen, where they
         rest where they stick and so do not move as the page scrolls.
       */}
       <div className="frame mt-12 lg:mt-0">
-        <div className="agent-side flex flex-col gap-3">
+        <div className="agent-side flex flex-col gap-2.5">
           <HirePanel profile={p} />
+          <AssistantHire profile={p} />
           <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
           <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
         </div>

@@ -11,7 +11,7 @@ import { AvatarImage } from '@/ui/AvatarImage';
 import { Icon } from '@/ui/icons';
 
 /**
- * Who built the agent: the second card beside the page, under how to hire it.
+ * Who built the agent: the last card beside the page, under how to hire it.
  *
  * Two kinds of fact, never mixed. The name and the line under it are what
  * the builder wrote about themselves, signed and published. The figures are
@@ -32,7 +32,7 @@ export async function BuilderIdentity({ owner, chainId, tokenId }: { owner: stri
   const href = profilePath(owner, published?.handle);
 
   return (
-    <section aria-label="Builder identity" data-scout-avoid className="flex shrink-0 flex-col gap-3 rounded-[16px] border border-rule bg-raised px-5 py-4">
+    <section aria-label="Builder identity" data-scout-avoid className="flex shrink-0 flex-col gap-3 rounded-[16px] border border-rule bg-raised px-5 py-3">
       <Link href={href} aria-label={`${name}: view builder and services`} className="group flex items-center gap-3">
         <AvatarImage src={avatarSrc(published?.avatar ?? '')} fallback={avatarUrl(owner.toLowerCase())} name={name} size={40} className="shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -41,7 +41,7 @@ export async function BuilderIdentity({ owner, chainId, tokenId }: { owner: stri
         </span>
         <Icon.ChevronRight size={16} className="shrink-0 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
       </Link>
-      <p className="side-more line-clamp-2 text-[12.5px] leading-snug text-ink-2">{says || (published ? 'The name is self-provided; this wallet owns the agent in the registry.' : 'Registry owner. No public builder profile yet.')}</p>
+      <p className="side-more side-bio line-clamp-2 text-[12.5px] leading-snug text-ink-2">{says || (published ? 'The name is self-provided; this wallet owns the agent in the registry.' : 'Registry owner. No public builder profile yet.')}</p>
       <dl className="side-facts flex justify-between gap-3 text-[12px]">
         {listed !== null && listed > 0 && (
           <div className="flex flex-col">

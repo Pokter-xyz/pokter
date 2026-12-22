@@ -5,8 +5,8 @@ import { TEST_AGENT } from './support/test-agent.mjs';
 /*
  * The price and the way to hire are on an agent's first screen, and stay
  * there, with who built the agent at the foot. Layout only a browser can
- * answer for: the hire card and the builder's fit the window together,
- * nothing on the left runs behind them, and they do not move as the page
+ * answer for: the hire card, the assistant's and the builder's fit the window
+ * together, nothing on the left runs behind them, and they do not move as the page
  * scrolls.
  */
 const PROFILE = `/agents/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`;
@@ -15,7 +15,7 @@ for (const [name, viewport] of [
   ['a laptop', { width: 1280, height: 720 }],
   ['the narrowest wide screen', { width: 1024, height: 768 }],
 ] as const) {
-  test(`on ${name} the hire card and the builder’s fit the window and stay there`, async ({ page }) => {
+  test(`on ${name} the hire, assistant and builder cards fit the window and stay there`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(PROFILE);
     const card = page.getByRole('complementary', { name: 'Hire this agent' });
@@ -30,7 +30,10 @@ for (const [name, viewport] of [
     await expect(builder).toBeInViewport({ ratio: 1 });
     // One under the other, with nothing inside either out of reach.
     const panel = card.locator('..');
-    expect((await builder.boundingBox())!.y).toBeGreaterThan(top.y + top.height);
+    const assistant = page.getByRole('region', { name: 'Hire with your AI assistant' });
+    const between = (await assistant.boundingBox())!;
+    expect(between.y).toBeGreaterThan(top.y + top.height);
+    expect((await builder.boundingBox())!.y).toBeGreaterThan(between.y + between.height);
     const fits = () => panel.evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(await fits()).toBeLessThanOrEqual(0);
     const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
@@ -50,16 +53,16 @@ for (const [name, viewport] of [
 
     // Copying says what to do next without pushing anything out of the window.
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await card.getByRole('button', { name: 'Copy for your AI assistant' }).click();
-    await expect(card.getByRole('button', { name: 'Copied. Paste it into your assistant' })).toBeVisible();
-    expect(await fits()).toBeLessThanOrEqual(0);
+    await assistant.getByRole('button', { name: /^I have an AI assistant/ }).click();
+    await expect(assistant.getByRole('button', { name: /^Prompt copied Now paste it into your assistant/ })).toBeVisible();
+    expect((await assistant.boundingBox())!.height).toBeCloseTo(between.height, 0);
   });
 }
 
-test('the panel copies a prompt that ends at this agent’s hire page', async ({ page, context }) => {
+test('the assistant card copies a prompt that ends at this agent’s hire page', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(PROFILE);
-  await page.getByRole('button', { name: 'Copy for your AI assistant' }).click();
+  await page.getByRole('button', { name: /^I have an AI assistant/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Now paste it into your assistant.' })).toBeAttached();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}?task=`);
@@ -74,7 +77,7 @@ test('a browser that refuses the copy shows the text to select instead', async (
     document.execCommand = () => false;
   });
   await page.goto(PROFILE);
-  await page.getByRole('button', { name: 'Copy for your AI assistant' }).click();
+  await page.getByRole('button', { name: /^I have an AI assistant/ }).click();
   await expect(page.getByRole('textbox', { name: 'The text to copy' })).toHaveValue(/\?task=/);
 });
 

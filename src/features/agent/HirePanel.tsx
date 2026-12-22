@@ -76,8 +76,7 @@ const PROTECTIONS = [
 
 /**
  * The hire card: one plain surface, read top to bottom as what it costs,
- * what protects the payment, and how to hire, in a browser or through the
- * buyer's own assistant. Space separates the parts; nothing inside is ruled
+ * what protects the payment, and how to hire. Space separates the parts; nothing inside is ruled
  * or boxed. The warnings sit above the button, not below it.
  */
 export function HirePanel({ profile }: { profile: AgentProfile }) {
@@ -99,7 +98,6 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
   /* Hired on mainnet by default, and on testnet for free as well. */
   const testnetToo = !unreachable && profile.escrowOptions.length > 1 && profile.escrowOptions.includes(97) && profile.escrow.chainId !== 97;
   const trial = !unreachable && profile.trialAvailable;
-  const canHire = profile.hireable && !unreachable && !blocked;
   return (
     <aside aria-label="Hire this agent" data-scout-avoid className="flex shrink-0 flex-col gap-4 rounded-[16px] border border-rule bg-raised p-5 shadow-lift">
       <div>
@@ -211,7 +209,6 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
             Try free on testnet instead
           </LinkButton>
         )}
-        {canHire && <CopyForAssistant prompt={assistantHirePrompt({ origin: siteUrl(), chainId: profile.chainId, tokenId: profile.tokenId })} />}
         {/* The two ways in that cost nothing, on one line under the one that does. */}
         {((testnetToo && !blocked) || trial) && (
           <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-0.5 text-[13px] font-medium text-ink-2">
@@ -239,6 +236,13 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
       </div>
     </aside>
   );
+}
+
+/** The same hire through the buyer's own assistant, offered only where the hire card has a button of its own to offer. */
+export function AssistantHire({ profile }: { profile: AgentProfile }) {
+  const unreachable = profile.hireBlocker?.code === 'no-endpoint' && !profile.hireBlocker.transient;
+  if (!profile.hireable || unreachable || mainnetHireBlocked(profile)) return null;
+  return <CopyForAssistant prompt={assistantHirePrompt({ origin: siteUrl(), chainId: profile.chainId, tokenId: profile.tokenId })} />;
 }
 
 /** Phones get the decision as a bar at the thumb, above the tab bar. */

@@ -120,16 +120,30 @@ export function HeaderSearch() {
   return (
     /* Positioned against the header on a phone, where the icon sits mid-row and a field anchored to it ran off the left edge; against the icon from `sm` up. */
     <div ref={root} className="sm:relative">
+      {/*
+        From `xl` the trigger is drawn as the field it opens, with its
+        shortcut: a bare magnifier beside the theme icon did not say that a
+        name or a job number can be typed here. Below that there is only
+        room for the icon. One control in two shapes, not two, so "/" opens
+        one search. Never hidden while focused: Chrome drops focus from an
+        element that is hidden, and the field covers it anyway.
+      */}
       <button
         type="button"
         onClick={openSearch}
         aria-label="Search agents, jobs and builders"
         title="Search (/)"
         aria-expanded={open}
-        /* Never hidden while focused: Chrome drops focus from an element that is hidden, and the field covers it anyway. */
-        className="grid size-9 place-items-center rounded-[8px] text-ink-2 hover:bg-sunken hover:text-ink"
+        className={cn(
+          'grid size-9 place-items-center rounded-full text-ink-2 hover:bg-sunken hover:text-ink',
+          'xl:flex xl:h-10 xl:w-56 xl:gap-2.5 xl:border xl:border-rule-strong xl:bg-raised xl:pl-3.5 xl:pr-2 xl:text-ink-3 xl:transition-[border-color,color] xl:hover:border-ink-3 xl:hover:bg-raised xl:hover:text-ink-2',
+        )}
       >
-        <Icon.Search size={17} />
+        <Icon.Search size={17} className="shrink-0" />
+        <span className="hidden flex-1 truncate text-left text-[13.5px] xl:block">Search agents, jobs…</span>
+        <kbd aria-hidden className="t-readout hidden h-6 min-w-6 place-items-center rounded-full border border-rule px-1.5 text-[11.5px] text-ink-3 xl:grid">
+          /
+        </kbd>
       </button>
 
       {open && (
@@ -140,7 +154,7 @@ export function HeaderSearch() {
               e.preventDefault();
               submit();
             }}
-            className="anim-search flex h-10 items-center gap-2 rounded-[10px] border border-rule-strong bg-raised pl-3 pr-1 shadow-sm focus-within:border-ink"
+            className="anim-search flex h-10 items-center gap-2 rounded-[10px] xl:rounded-full border border-rule-strong bg-raised pl-3 pr-1 shadow-sm focus-within:border-ink"
           >
             <Icon.Search size={16} className="shrink-0 text-ink-3" />
             <input

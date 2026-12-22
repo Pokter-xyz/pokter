@@ -33,9 +33,10 @@ export function NetworkRow({ chainId, className }: { chainId: number; className?
   const money = escrowMoney(chainId);
   const stage = chainId === 56 ? 'Mainnet' : chainId === 97 ? 'Testnet' : null;
   return (
-    <div className={cn('flex items-center gap-3', className)}>
+    <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-0.5', className)}>
       <BnbMark size={24} />
-      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
+      {/* Never cut short: "Mainnet" is the word that matters, so on a very narrow screen the money goes to a second line instead. */}
+      <span className="grow text-[14px] font-semibold text-ink">
         {stage ? `BNB Chain · ${stage}` : money.network}
       </span>
       {money.money && (

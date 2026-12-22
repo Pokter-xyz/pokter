@@ -82,7 +82,7 @@ export function VerdictLabel({ verdict, className }: { verdict: Verdict; classNa
 export function VerdictChip({ verdict, className, prefix }: { verdict: Verdict; className?: string; prefix?: string }) {
   return (
     <span
-      className={cn('inline-flex h-7 items-center gap-2 rounded-full px-2.5 text-[13px] font-medium', TONE_WASH[VERDICT_TONE[verdict]], className)}
+      className={cn('inline-flex h-7 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium', TONE_WASH[VERDICT_TONE[verdict]], className)}
       title={`${prefix ? `${prefix}: ` : ''}${VERDICT_MEANING[verdict]}`}
     >
       <VerdictGlyph verdict={verdict} />

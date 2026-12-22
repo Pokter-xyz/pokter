@@ -210,12 +210,15 @@ export function ScoutDock() {
     soon();
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', soon);
+    /* A disclosure opening moves what is under it. `toggle` does not bubble, so it is caught on the way down. */
+    document.addEventListener('toggle', soon, true);
     /* Pages render their panels after navigation; look again when the page changes. */
     const watch = new MutationObserver(soon);
     watch.observe(document.body, { childList: true, subtree: true });
     return () => {
       window.removeEventListener('scroll', soon);
       window.removeEventListener('resize', soon);
+      document.removeEventListener('toggle', soon, true);
       watch.disconnect();
       window.cancelAnimationFrame(frame);
     };

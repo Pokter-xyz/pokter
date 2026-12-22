@@ -9,10 +9,10 @@ import { headers } from 'next/headers';
 import { AgentProfileLoading } from '@/features/agent/AgentProfileLoading';
 import { isCrawler } from '@/lib/seo/crawlers';
 import { Fragment, Suspense, type ReactNode } from 'react';
-import { getServiceStore } from '@/lib/services/store';
 
 import { CHAIN_ID, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { teamWalletSet } from '@/lib/team/server';
+import { AVAILABILITY_LABEL, VERDICT_MEANING } from '@/lib/proof/engine';
 import { cn } from '@/lib/ui/cn';
 import { formatDelivery, formatMs, shortAddress } from '@/lib/ui/format';
 import type { ChainId } from '@/lib/scan/types';
@@ -23,9 +23,9 @@ import { AnswerValue, DeliveredAnswerView } from '@/features/delivery/AnswerView
 import { PlanChecks, planCheckTally } from '@/features/delivery/PlanChecks';
 import { planCheckPreviewForCategory } from '@/lib/delivery/plan-checks';
 import { planProofSpec } from '@/lib/delivery/plan-proof';
-import { clipAtWord } from '@/lib/ui/clip';
+import { clipAtWord, openingThought } from '@/lib/ui/clip';
 import { FollowButton, SaveButton, ShareButton } from '@/features/agent/AgentActions';
-import { HirePanel, MobileHireBar } from '@/features/agent/HirePanel';
+import { AssistantHire, HirePanel, MobileHireBar } from '@/features/agent/HirePanel';
 import { loadProfile, type AgentProfile } from '@/features/agent/profile';
 import { buyerNote } from '@/lib/agent/buyers';
 import { TrialPanel } from '@/features/agent/TrialPanel';
@@ -47,8 +47,8 @@ import { TestAgentPanel } from '@/features/proofrun/TestAgentPanel';
 import { EmailLinkNotice } from '@/features/workspace/EmailLinkNotice';
 import { EmptyState } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
-import { VerdictChip, VerdictLabel } from '@/ui/Verdict';
-import { MaturityLabel, MaturityLadder } from '@/ui/Maturity';
+import { VerdictLabel } from '@/ui/Verdict';
+import { MaturityLadder } from '@/ui/Maturity';
 import { Rating } from '@/ui/Rating';
 import { ConversionBeacon } from '@/features/conversion/ConversionBeacon';
 import { HOUSE_AGENT_WALLETS, isHouseAgent } from '@/lib/house/wallets';
@@ -56,13 +56,10 @@ import { BackToResults } from '@/features/discover/ReturnToResults';
 import { agentJsonLd } from '@/lib/seo/agent-jsonld';
 import { siteUrl } from '@/lib/site';
 import { StructuredProfile } from '@/features/agent/StructuredProfile';
+import { BuilderIdentity } from '@/features/agent/BuilderIdentity';
 import { TradesForYouCard } from '@/features/trading/TradesForYouCard';
 import { structuredProfile } from '@/features/agent/structured';
 import { hireBlocker } from '@/lib/hire/blocker';
-import { avatarSrc, profilePath } from '@/lib/profiles/model';
-import { getProfileStore } from '@/lib/profiles/store';
-import { AvatarImage } from '@/ui/AvatarImage';
-import { avatarUrl } from '@/lib/ui/avatar-art';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,29 +75,6 @@ export const dynamic = 'force-dynamic';
    a testnet job says testnet.bscscan.com because that is where its link goes. */
 function explorerHost(chainId: number): string {
   return explorerBaseFor(chainId).replace('https://', '');
-}
-
-/** Registry ownership is observed; the name and bio are signed, self-provided profile content. */
-function BuilderIdentity({ owner, chainId, tokenId }: { owner: string; chainId: number; tokenId: string }) {
-  const profile = getProfileStore().get(owner);
-  const published = profile?.published ? profile : null;
-  const services = published ? getServiceStore().byBuilder(owner).filter((service) => service.status === 'active' && service.chainId === chainId && service.tokenId === tokenId) : [];
-  const name = published?.displayName || (published?.handle ? `@${published.handle}` : `${owner.slice(0, 6)}…${owner.slice(-4)}`);
-  return (
-    <section aria-label="Builder identity" className="mt-4 rounded-[14px] border border-rule bg-raised p-4">
-      <span className="t-label">Built by</span>
-      <div className="mt-3 flex items-center gap-3">
-        <AvatarImage src={avatarSrc(published?.avatar ?? '')} fallback={avatarUrl(owner.toLowerCase())} name={name} size={40} className="shrink-0 rounded-full" />
-        <div className="flex min-w-0 flex-col">
-          <Link href={profilePath(owner, published?.handle)} className="truncate text-[14px] font-semibold hover:underline">{name}</Link>
-          {published && <span className="t-readout text-[12px] text-ink-3">@{published.handle} · {owner.slice(0, 6)}…{owner.slice(-4)}</span>}
-        </div>
-      </div>
-      <p className="mt-3 text-[12px] leading-relaxed text-ink-3">{published ? 'Builder name and bio are self-provided; this wallet owns the agent in the registry.' : 'Registry owner. No public builder profile has been published yet.'}</p>
-      <Link href={profilePath(owner, published?.handle)} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium hover:underline">View builder and services <Icon.Arrow size={12} aria-hidden /></Link>
-      {services.length > 0 && <div className="mt-4 border-t border-rule pt-4"><span className="t-label">Published services for this agent</span><ul className="mt-2 flex flex-col gap-2">{services.map((service) => <li key={service.id}><Link href={`/services/${service.id}`} className="text-[13px] font-medium hover:underline">{service.title} →</Link></li>)}</ul></div>}
-    </section>
-  );
 }
 
 const REVIEW_SPEED: Record<string, string> = {
@@ -534,6 +508,23 @@ function ClaimVsObserved({ p }: { p: AgentProfile }) {
   );
 }
 
+/** What the agent does, in its builder's first words. Touchstone's one job has a page that needs nothing written. */
+function Opening({ text, check }: { text: string; check: boolean }) {
+  return (
+    <>
+      {openingThought(text)}
+      {check && (
+        <>
+          {' '}
+          <Link href="/check" className="link whitespace-nowrap font-medium text-ink">
+            Check one now
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
 export default async function AgentPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | undefined>> }) {
   const raw = await params;
   const sp = await searchParams;
@@ -586,6 +577,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
   /* Reviews from Pokter's own wallets are marked as such: a review Pokter wrote is not a buyer's verdict. */
   const teamWallets = teamWalletSet();
   const path = `/agents/${p.chainId}/${p.tokenId}`;
+  const isTouchstone = [p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase());
   // The agent's own example first, as on the hire page; Pokter's category wording only when it declares none.
   const declaredTemplates = templatesFromSkills(p.skills);
   const templates = declaredTemplates.length > 0 ? declaredTemplates : commissionTaskTemplates(p.category?.id ?? 'unclassified');
@@ -612,114 +604,90 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
   });
 
   return (
-    <div className="pb-32 lg:pb-0">
+    <div>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <ConversionBeacon event="listing_viewed" chainId={p.chainId} tokenId={p.tokenId} />
+      {/*
+        Two columns from the top on a wide screen: the agent, its tabs and
+        their panels on the left; what it costs, how to hire it and who built
+        it on the right, on the first screen and staying there. Nothing on
+        the left runs under the right, so the band gives up its tint and rule
+        here and the tab bar's rule stops where its column does. On a phone
+        the band and the bar run edge to edge and the right column follows.
+      */}
+      <div className="frame-split">
+      {/* A tab slides in from 28px to the side, past the edge of a phone: clipped, or the page widens for a moment and the Hire bar jumps with it. */}
+      <div className="min-w-0 max-lg:overflow-x-clip">
       {/* Identity band */}
-      <div className="border-b border-rule bg-raised/50">
+      <div className="border-b border-rule bg-raised/50 lg:border-b-0 lg:bg-transparent">
         <div className="frame pb-8 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Breadcrumbs
               items={[
                 { href: '/discover', label: 'Discover' },
                 ...(p.category ? [{ href: `/discover?category=${p.category.id}`, label: p.category.label }] : []),
-                { label: p.name },
               ]}
             />
             <BackToResults />
           </div>
-          <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 gap-5">
-              {/* Two readings, answering different questions: the ring is
-                  this page load, the dot is the record behind it. An agent
-                  can answer right now and have answered nothing for a
-                  month, and that is worth seeing without scrolling. */}
-              <AgentAvatar
-                name={p.name}
-                imageUrl={p.imageUrl}
-                seed={p.key}
-                size={76}
-                className="rounded-[16px]"
-                eager
-                status={answerState({ sinceAnswer: p.sinceAnswer })}
-                live={{
-                  answered: p.live.answered,
-                  label: p.live.answered
-                    ? `Answering now${p.live.medianMs ? ` \u00b7 ${formatMs(p.live.medianMs)}` : ''}`
-                    : 'No answer just now',
-                }}
-              />
-              <div className="flex min-w-0 flex-col gap-2">
-                <h1 className="t-h1 break-words">{p.name}</h1>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
-                  <span>
-                    by{' '}
-                    <Link href={`/builders/${p.owner}`} className="t-readout link text-ink-2">
-                      {p.owner.slice(0, 6)}…{p.owner.slice(-4)}
-                    </Link>
-                  </span>
-                  <span aria-hidden>·</span>
-                  <span>
-                    ERC-8004 <span className="t-readout">#{p.tokenId}</span> on {shortNetworkLabel(p.chainId).toLowerCase()}
-                  </span>
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <MaturityLabel maturity={p.maturity} className="h-7 py-0" />
-                  <VerdictChip verdict={p.verdict.id} prefix="Availability" />
+          {/* One left edge from the name down; on a phone everything after the name takes the full width. */}
+          <div className="mt-7 grid min-w-0 grid-cols-[76px_minmax(0,1fr)] items-center gap-x-5 gap-y-5 sm:items-start sm:gap-x-6">
+            {/* Two readings, answering different questions: the ring is this page load, the dot is the record behind it. An agent can answer right now and have answered nothing for a month. */}
+            <AgentAvatar
+              name={p.name}
+              imageUrl={p.imageUrl}
+              seed={p.key}
+              size={76}
+              className="rounded-[16px]"
+              eager
+              status={answerState({ sinceAnswer: p.sinceAnswer })}
+              live={{
+                answered: p.live.answered,
+                label: p.live.answered ? `Answering now${p.live.medianMs ? ` \u00b7 ${formatMs(p.live.medianMs)}` : ''}` : 'No answer just now',
+              }}
+            />
+            <div className="flex min-w-0 flex-col gap-2.5">
+              <h1 className="t-h1 break-words">{p.name}</h1>
+              <p className="t-lede max-w-[34em] max-sm:hidden">
+                <Opening text={p.description || p.summary} check={isTouchstone} />
+              </p>
+            </div>
+            <p className="t-lede col-span-2 sm:hidden">
+              <Opening text={p.description || p.summary} check={isTouchstone} />
+            </p>
+            <div className="col-span-2 flex min-w-0 flex-col gap-5 sm:col-span-1 sm:col-start-2">
+              {/* What Pokter saw, as one line of words: this page load first, then the record behind it. The separator that starts a line falls outside the box. */}
+              <div className="overflow-hidden">
+                <ul className="-ml-6 flex flex-wrap gap-y-1 text-[13.5px] text-ink-2 [&>li]:flex [&>li]:items-center [&>li]:before:w-6 [&>li]:before:shrink-0 [&>li]:before:text-center [&>li]:before:text-ink-3 [&>li]:before:content-['·']">
+                  <li className="font-medium text-ink">
+                    <span aria-hidden className={cn('mr-2 size-2 rounded-full', p.live.answered ? 'bg-ok' : 'bg-ink-3')} />
+                    {p.live.answered ? 'Answering now' : 'No answer just now'}
+                  </li>
+                  <li title={VERDICT_MEANING[p.verdict.id]} className={p.verdict.id === 'failing' ? 'text-bad' : undefined}>
+                    {AVAILABILITY_LABEL[p.verdict.id]}
+                  </li>
+                  <li title={`Evidence: ${p.maturity.summary}`}>{p.maturity.label}</li>
                   {/* Said where a reader judges the agent: Pokter runs it, and does not feature it. */}
                   {isHouseAgent({ owner_address: p.owner, agent_wallet: p.agentWallet }) && (
-                    <span
-                      className="inline-flex h-7 items-center rounded-full border border-rule-strong bg-sunken px-2.5 text-[12.5px] font-medium text-ink-2"
-                      title="Pokter runs this agent from its own wallet. It is measured like any other and never placed in Pokter’s picks or spotlight."
-                    >
-                      Run by Pokter
-                    </span>
+                    <li title="Pokter runs this agent from its own wallet. It is measured like any other and never placed in Pokter’s picks or spotlight.">Run by Pokter</li>
                   )}
-                  {/*
-                    The live check is the ring around the picture now, which
-                    is read before any of these chips and leaves the row to
-                    the facts that do not change between page loads. The
-                    sentence it replaced is that ring's title, and is still
-                    in the accessibility tree.
-                  */}
-                  {/*
-                    "Hired on BNB Testnet · test tokens" was here. The hire
-                    panel says it four times over — the network row, "On
-                    BNB Testnet", "Test tokens only" and "escrowed on" —
-                    and it renders at every width, in the sidebar on wide
-                    screens and under the content on narrow ones. This chip
-                    was the fifth, in the row a reader scans first.
-
-                    It is still said somewhere a buyer cannot miss it: the
-                    panel they fund from. That was the condition for
-                    removing it, not that it was repetitive.
-                  */}
-                </div>
-                {/* Touchstone's one job has a page that needs nothing written: the token is the brief. */}
-                {[p.owner, p.agentWallet].some((address) => typeof address === 'string' && address.toLowerCase() === HOUSE_AGENT_WALLETS.touchstone?.toLowerCase()) && (
-                  <p className="text-[14px] text-ink-2">
-                    <Link href="/check" className="link font-medium text-ink">
-                      Check a token in one step
-                    </Link>
-                    : paste its address and Touchstone answers, with no brief to write.
-                  </p>
-                )}
+                </ul>
+              </div>
+              {/* What a reader can do with this agent short of hiring it. */}
+              <div className="flex flex-wrap items-center gap-2 [&_button]:rounded-full">
+                <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} />
+                <FollowButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} compact />
+                <SaveButton agent={{ chainId: p.chainId, tokenId: p.tokenId, name: p.name, imageUrl: p.imageUrl, category: p.category?.id ?? 'unclassified', description: p.summary }} compact />
+                <MoreActions label={`More for ${p.name}`}>
+                  <ShareButton title={p.name} path={path} className={menuRow} />
+                  <CompareToggle agentKey={p.key} className={menuRow} />
+                </MoreActions>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <FollowButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} compact />
-              <SaveButton agent={{ chainId: p.chainId, tokenId: p.tokenId, name: p.name, imageUrl: p.imageUrl, category: p.category?.id ?? 'unclassified', description: p.summary }} compact />
-              <MoreActions label={`More for ${p.name}`}>
-                <ShareButton title={p.name} path={path} className={menuRow} />
-                <CompareToggle agentKey={p.key} className={menuRow} />
-              </MoreActions>
-            </div>
           </div>
-          <p className="t-lede mt-6 max-w-3xl">{p.summary}</p>
-          <AskScoutButton chainId={p.chainId} tokenId={p.tokenId} name={p.name} className="mt-4" />
           <Suspense>
             <EmailLinkNotice kind="agents" className="mt-6 max-w-3xl" />
           </Suspense>
@@ -729,7 +697,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
       <AgentTabHint />
       <AgentTabBar />
 
-      <div className="frame grid grid-cols-1 gap-12 pt-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
+      <div className="frame pt-10">
         <div id="agent-tab-panels" className="flex min-w-0 flex-col gap-14">
           {/* Overview */}
           <AgentTabPanel id="overview">
@@ -1064,10 +1032,10 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                   <Details summary="How the score breaks down">
                     <ul className="ruled text-[13px]">
                       {p.score.dimensions.map((d) => (
-                        <li key={d.label} className="grid grid-cols-[120px_80px_minmax(0,1fr)] gap-3 py-2.5">
+                        <li key={d.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[120px_80px_minmax(0,1fr)]">
                           <span className="font-medium">{d.label}</span>
                           <span className="t-readout text-ink-2">{d.earned === null ? 'n/m' : `${d.earned.toFixed(0)}/${d.weight}`}</span>
-                          <span className="text-ink-3">{d.explanation}</span>
+                          <span className="col-span-2 text-ink-3 sm:col-span-1">{d.explanation}</span>
                         </li>
                       ))}
                     </ul>
@@ -1398,9 +1366,10 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
               <h2 id="alt-title" className="t-label mb-4">
                 Also measured in {p.category?.label ?? 'this category'}
               </h2>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {/* Each as wide as a name needs, and together the width of the column, whether there are three or one. */}
+              <ul className="flex flex-wrap gap-3">
                 {p.alternatives.map((a) => (
-                  <li key={a.key}>
+                  <li key={a.key} className="min-w-0 flex-[1_1_220px]">
                     <Link href={`/agents/${a.chainId}/${a.tokenId}`} className="flex items-center gap-3 rounded-[12px] border border-rule bg-raised p-3 transition-colors hover:border-rule-strong">
                       <AgentAvatar name={a.name} imageUrl={a.imageUrl} seed={a.key} size={36} />
                       <span className="flex min-w-0 flex-col">
@@ -1414,19 +1383,23 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
             </section>
           )}
         </div>
+      </div>
+      </div>
 
-        <div className="hidden lg:block">
-          <div className="sticky top-32">
-            <HirePanel profile={p} />
-            <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
-            <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
-          </div>
+      {/*
+        How to hire it, the same through the buyer's own assistant, and who
+        built it. One copy at every width,
+        under the tabs on a phone and beside them on a wide screen, where they
+        rest where they stick and so do not move as the page scrolls.
+      */}
+      <div className="frame mt-12 lg:mt-0">
+        <div className="agent-side flex flex-col gap-2.5">
+          <HirePanel profile={p} />
+          <AssistantHire profile={p} />
+          <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
+          <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
         </div>
       </div>
-      <div className="frame mt-12 lg:hidden">
-        <HirePanel profile={p} />
-        <BuilderIdentity owner={p.owner} chainId={p.chainId} tokenId={p.tokenId} />
-        <TradesForYouCard chainId={p.chainId} tokenId={p.tokenId} />
       </div>
       <MobileHireBar profile={p} />
       {/*

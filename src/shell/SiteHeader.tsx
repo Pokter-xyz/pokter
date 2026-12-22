@@ -19,8 +19,8 @@ import { LazyHeaderWallet } from './wallet/LazyHeaderWallet';
 const PILL = 'rounded-full border border-rule bg-[color-mix(in_oklab,var(--raised)_94%,transparent)] transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
 /** Added once the page scrolls: the pills lift off the content passing under them. */
 const LIFT = 'shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_28px_-14px_rgb(0_0_0/0.22)]';
-/** How far the row draws in once the page scrolls, from the frame's 1240px. */
-const GATHERED = 1080;
+/** How far the row draws in once the page scrolls, from the frame's 1240px: no further than the search field, the bell and a connected wallet still fit. */
+const GATHERED = 1140;
 
 /**
  * The site header, on every page including Hiring and Building. Four menus
@@ -30,7 +30,8 @@ const GATHERED = 1080;
  *
  * It floats: no bar and no rule, only its pieces over the page. The mark
  * stands on its own, the navigation sits in one pill, theme and search in a
- * smaller one, and the account control keeps its square corners.
+ * smaller one, and the account control keeps its square corners. On a wide
+ * screen search is a field in that smaller pill's place, with theme beside it.
  *
  * Scrolling is what moves it. The bar this replaced tightened as the page
  * scrolled; with no bar, an 8px change in height alone cannot be seen, so the
@@ -94,10 +95,17 @@ export function SiteHeader() {
           <HeaderMenus className={cn(PILL, scrolled && LIFT, 'mx-auto h-10 px-1.5')} />
 
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
-            <div className={cn(PILL, scrolled && LIFT, 'flex h-10 items-center gap-0.5 px-1 [&_button]:rounded-full')}>
-              <ThemeToggle className="hidden lg:grid" />
-              <span aria-hidden className="hidden size-1 rounded-full bg-rule-strong lg:block" />
+            {/* One pill while search is an icon. From `xl` search is a field with an edge of its own, so the pill gives way to it and theme stands beside it. */}
+            <div
+              className={cn(
+                PILL,
+                scrolled && LIFT,
+                'flex h-10 items-center gap-0.5 px-1 xl:gap-1 xl:border-transparent xl:bg-transparent xl:px-0 xl:shadow-none [&_button]:rounded-full',
+              )}
+            >
               <HeaderSearch />
+              <span aria-hidden className="hidden size-1 rounded-full bg-rule-strong lg:block xl:hidden" />
+              <ThemeToggle className="hidden lg:grid" />
               <button
                 type="button"
                 onClick={() => setMenu(true)}

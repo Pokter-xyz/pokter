@@ -50,9 +50,10 @@ export async function BuilderIdentity({ owner, chainId, tokenId }: { owner: stri
           </div>
         )}
         {taken.since !== null && (
-          <div className="flex flex-col" title="Mainnet jobs funded by buyers outside Pokter while this wallet owned the agent">
-            <dt className="whitespace-nowrap text-ink-3">Jobs delivered</dt>
-            <dd className="text-[13.5px] font-semibold tabular-nums text-ink">{taken.mainnet.funded === 0 ? 'None yet' : `${taken.mainnet.submitted} of ${taken.mainnet.funded}`}</dd>
+          <div className="flex flex-col" title="Mainnet jobs delivered, of those funded by buyers outside Pokter while this wallet owned the agent">
+            {/* Not "Jobs delivered": the agent's own count beside it takes in every paid job, and the two read as a contradiction. */}
+            <dt className="whitespace-nowrap text-ink-3">Outside jobs</dt>
+            <dd className="whitespace-nowrap text-[13.5px] font-semibold tabular-nums text-ink">{taken.mainnet.funded === 0 ? 'None yet' : `${taken.mainnet.submitted} of ${taken.mainnet.funded} done`}</dd>
           </div>
         )}
         <div className="flex flex-col">

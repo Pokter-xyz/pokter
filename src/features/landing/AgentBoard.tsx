@@ -12,7 +12,6 @@ import { Ago } from '@/ui/Ago';
 import { AgentAvatar, ProbeStrip } from '@/ui/Agent';
 import { Icon } from '@/ui/icons';
 import { NetworkTag } from '@/ui/Network';
-import { PointerGrid } from '@/ui/PointerGrid';
 import { VERDICT_TONE, VerdictGlyph } from '@/ui/Verdict';
 
 /**
@@ -23,7 +22,7 @@ import { VERDICT_TONE, VerdictGlyph } from '@/ui/Verdict';
  * each other; ruled into one lattice they read as a sheet of the catalogue
  * with eight of it filled in, which is what this is. The other cells carry
  * work somebody funded, a request somebody posted and the figure the page
- * rests on, and the blank ones show the graph paper underneath — a cell
+ * rests on, and the blank ones are left open — a cell
  * with nothing in it is not an agent Pokter declined to name, so blanks are
  * hidden from assistive technology.
  *
@@ -172,15 +171,7 @@ export function AgentBoard({ agents, cards }: { agents: BoardAgent[]; cards: She
   const cells = Array.from({ length: CELLS }, (_, slot) => ({ slot, item: placed.get(slot) ?? null }));
 
   return (
-    /*
-     * The paper lies under the whole sheet and shows only through its blank
-     * cells, so those are the cells that answer the pointer: the lattice
-     * brightens as it comes near, the squares it crosses light, and one it
-     * rests on answers. The cells with something in them sit on top,
-     * opaque, and stay still.
-     */
-    <div data-grid-host className="relative">
-      <PointerGrid className="graph-paper hidden lg:block" />
+    <div className="relative">
     {/*
      * A row to swipe on a phone, a sheet from a tablet up. Stacked, eleven
      * cells were three screens between the film and everything else; the

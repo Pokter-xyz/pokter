@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 
+import { SantaCap } from '@/features/season/SantaCap';
+import { useWinter } from '@/features/season/useWinter';
 import { cn } from '@/lib/ui/cn';
 
 /**
@@ -138,6 +140,7 @@ export function ScoutFigure({
   }, [mood]);
 
   const met = mood === 'met';
+  const winter = useWinter();
 
   return (
     <svg
@@ -171,6 +174,8 @@ export function ScoutFigure({
           ))}
         </g>
       </g>
+      {/* A cap for the season, standing above the box the figure is measured by. */}
+      {winter && <SantaCap transform="translate(63 27) rotate(-5) scale(0.187)" />}
     </svg>
   );
 }

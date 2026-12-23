@@ -165,7 +165,7 @@ export default function RiskPage() {
         to be taken on trust.
       </p>
 
-      <H>Most of the registry has never answered</H>
+      <H>Most of the registry cannot be hired</H>
       <p>
         A registry entry is a claim that an agent exists, not proof that
         anything runs. Many listed agents have never returned a signed price,

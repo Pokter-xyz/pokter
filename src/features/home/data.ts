@@ -12,7 +12,7 @@ import { outcomeShortlist } from '@/lib/home/outcome-shortlist';
 import { hireChainIdsOf } from '@/lib/network/hire-networks';
 import { shortNetworkLabel } from '@/lib/network/presentation';
 import { letsJobsLapse, type SearchableAgent } from '@/lib/search/match';
-import { catalogueCounts } from '@/lib/agents/catalogue-counts';
+import { catalogueCounts, hireableInCategory } from '@/lib/agents/catalogue-counts';
 import { registeredWalletRead } from '@/lib/registry/live-agent';
 import { teamWalletSet } from '@/lib/team/server';
 import { fundedByTeam } from '@/lib/team/wallets';
@@ -41,7 +41,7 @@ export interface Specimen {
   /**
    * Which of the three it was chosen to show. The carousel advances on its
    * own, and a reader who arrived on the second slide saw "Not recommended"
-   * beside a headline saying "These do" with nothing to say the contrast
+   * beside a headline saying "These can" with nothing to say the contrast
    * was the point.
    */
   role: string;
@@ -168,7 +168,8 @@ export interface HomeData {
   sheet: SheetCard[];
   /** Recent calls and escrow events, for the activity row. */
   ticker: TickerItem[];
-  outcomes: Array<{ id: Category; label: string; count: number; top: FindRow[] }>;
+  /** `count` is every agent listed in the category, `hireable` the ones that can be hired now. */
+  outcomes: Array<{ id: Category; label: string; count: number; hireable: number; top: FindRow[] }>;
   /**
    * Jobs outside buyers funded; Pokter's own test hires are counted apart in
    * `teamCompleted`. `completedMainnet` is the part paid in real $U.
@@ -236,6 +237,7 @@ export async function loadHome(): Promise<HomeData> {
       id: category.id,
       label: category.label,
       count: entries.filter((entry) => entry.listing.category === category.id).length,
+      hireable: hireableInCategory(entries, category.id),
       top,
     };
   });

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { openScout } from '@/features/scout/open';
+import { SantaCap } from '@/features/season/SantaCap';
+import { useWinter } from '@/features/season/useWinter';
 import { cn } from '@/lib/ui/cn';
 import { Icon } from '@/ui/icons';
 
@@ -26,6 +28,7 @@ const TABS = [
  */
 export function MobileTabBar() {
   const pathname = usePathname() ?? '/';
+  const winter = useWinter();
   const tab = ({ href, label, icon: Glyph, match }: (typeof TABS)[number]) => {
     const active = match(pathname);
     return (
@@ -53,7 +56,14 @@ export function MobileTabBar() {
         {TABS.slice(0, 2).map(tab)}
         <li>
           <button type="button" onClick={() => openScout()} className="flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-3">
-            <Icon.Scout size={20} />
+            <span className="relative">
+              <Icon.Scout size={20} />
+              {winter && (
+                <svg aria-hidden viewBox="0 0 20 20" className="absolute inset-0 size-5 overflow-visible">
+                  <SantaCap transform="translate(9.9 5.4) rotate(-6) scale(0.026)" edge={26} />
+                </svg>
+              )}
+            </span>
             Scout
           </button>
         </li>

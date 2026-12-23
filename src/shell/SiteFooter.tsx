@@ -2,6 +2,7 @@
 // import { FooterAssembly } from './FooterAssembly';
 import Link from 'next/link';
 
+import { SheetColumns } from '@/features/landing/Sheet';
 import { GUIDES } from '@/lib/guides/catalogue';
 import { POKTER_SOCIAL_LINKS } from '@/lib/social/links';
 import { SUPPORT_EMAIL } from '@/lib/support/contact';
@@ -91,8 +92,8 @@ export function SiteFooter() {
         the name at the foot, and the signal held back to one glow where the
         page ends. It holds still; the edge is what moves.
       */}
-      <div className="relative overflow-hidden bg-[var(--band)] text-[var(--band-ink)]" style={{ ['--graph-line' as string]: 'rgb(238 236 229 / 0.055)' }}>
-        <div aria-hidden className="graph-paper pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent_8%,black_70%)]" />
+      <div className="relative overflow-hidden bg-[var(--band)] text-[var(--band-ink)]" style={{ ['--column-line' as string]: 'rgb(238 236 229 / 0.05)' }}>
+        <SheetColumns className="[mask-image:linear-gradient(to_bottom,transparent_8%,black_70%)]" />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_85%_110%,rgb(240_185_11/0.10),transparent_60%)]" />
         <div className="frame relative">
           {/*
@@ -131,7 +132,7 @@ export function SiteFooter() {
             <div className="flex max-w-md flex-col gap-4 text-[13px] leading-relaxed text-[var(--band-ink-2)]">
               <p>
                 {/*
-                  Not the hero's line. "These do" points at a catalogue, and
+                  Not the hero's line. "These can" points at a catalogue, and
                   there is no catalogue under a footer — the sentence needs to
                   stand on its own here, so it states the work rather than the
                   finding.

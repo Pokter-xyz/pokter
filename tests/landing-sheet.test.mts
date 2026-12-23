@@ -2,13 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { FILM_CHAPTERS, FILM_END, chapterLabel, chapterSays } from '../src/lib/landing/film-chapters';
-import { FIELD_ANSWERED, FIELD_COLS, FIELD_ROWS, FIELD_SIZE, heroFieldCells, inTextZone } from '../src/lib/landing/hero-field';
 import { oneLine } from '../src/lib/landing/one-line';
 
 /*
  * The home page set as one ruled sheet: the parts of it that are logic
- * rather than layout. A board cell's one line, the film's chapters, and the
- * hero's field of cells.
+ * rather than layout. A board cell's one line, and the film's chapters.
  */
 
 test('a cell gets one line of what the agent does, not its registration restated', () => {
@@ -40,24 +38,6 @@ test('the film’s chapters run in order, each inside the recording, each once',
     assert.equal(chapterLabel(chapter.key), chapter.label);
     assert.ok(chapterSays(chapter.key).length > 40, `${chapter.key} says what the screen shows`);
   }
-});
-
-test('the hero’s field keeps off the words, stays on the paper, and lights only a few cells for long', () => {
-  const cells = heroFieldCells();
-  assert.equal(cells.length, FIELD_SIZE);
-  for (const cell of cells) {
-    assert.ok(!inTextZone(cell.col, cell.row), `${cell.col}:${cell.row} is behind the headline`);
-    assert.ok(cell.col >= 0 && cell.col < FIELD_COLS && cell.row >= 0 && cell.row < FIELD_ROWS);
-    assert.ok(cell.offset <= 0, 'already mid-cycle when the page opens');
-  }
-  assert.equal(new Set(cells.map((c) => `${c.col}:${c.row}`)).size, cells.length, 'no two in one square');
-  const held = cells.filter((c) => c.answered).length;
-  assert.ok(held > 0 && held <= FIELD_ANSWERED, `${held} held`);
-});
-
-test('the field is the same on the server and on every visit', () => {
-  assert.deepEqual(heroFieldCells(), heroFieldCells());
-  assert.notDeepEqual(heroFieldCells(1), heroFieldCells(2));
 });
 
 test('the footer’s edge thins out from the yellow toward the paper, and is the same edge every time', async () => {

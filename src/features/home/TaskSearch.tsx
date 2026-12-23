@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
+import { tokenCheckPath, tokenToCheck } from '@/lib/check/token-check';
 import { cn } from '@/lib/ui/cn';
 import { Spinner } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
@@ -14,17 +15,18 @@ import { Icon } from '@/ui/icons';
  * read as a menu rather than as examples. On a phone the third is left off
  * so the line never wraps.
  */
-export const TASK_SUGGESTIONS = [
+export const TASK_SUGGESTIONS: Array<{ label: string; query: string; href?: string }> = [
   { label: 'Check my lending risk', query: 'Check my lending risk' },
-  { label: 'Is a token safe to buy?', query: 'Check if a token is safe to buy' },
+  { label: 'Is a token safe to buy?', query: 'Check if a token is safe to buy', href: '/check' },
   { label: 'Compare DeFi yields', query: 'Compare DeFi yield opportunities' },
 ];
 
 /**
  * The natural-language front door. A task goes to Discover as `?q=`, where
  * it is read for intent (category and matched terms are shown back to the
- * person) and ranked against measured agents. Suggestions are real searches,
- * not decoration.
+ * person) and ranked against measured agents. A token's address goes to the
+ * check for that token, which needs nothing else written. Suggestions are
+ * real, not decoration.
  */
 export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }: { size?: 'l' | 'm'; autoFocus?: boolean; className?: string; align?: 'start' | 'center' }) {
   const router = useRouter();
@@ -33,7 +35,8 @@ export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }
 
   const submit = (text: string) => {
     const q = text.trim();
-    start(() => router.push(q ? `/discover?q=${encodeURIComponent(q)}` : '/discover'));
+    const token = tokenToCheck(q);
+    start(() => router.push(token ? tokenCheckPath(token) : q ? `/discover?q=${encodeURIComponent(q)}` : '/discover'));
   };
 
   return (
@@ -51,19 +54,26 @@ export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }
       >
         <Icon.Search size={18} className="shrink-0 text-ink-3" />
         <label htmlFor="task-search" className="sr-only">
-          What do you need an agent to do?
+          What do you need an agent to do? A task, or a token address to check.
         </label>
-        <input
-          id="task-search"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="What do you need done?"
-          autoComplete="off"
-          enterKeyHint="search"
-          maxLength={400}
-          autoFocus={autoFocus}
-          className={cn('h-full min-w-0 flex-1 bg-transparent text-ink placeholder:text-ink-3 focus:outline-none', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}
-        />
+        <span className="relative h-full min-w-0 flex-1">
+          <input
+            id="task-search"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder=" "
+            autoComplete="off"
+            enterKeyHint="search"
+            maxLength={400}
+            autoFocus={autoFocus}
+            className={cn('peer size-full bg-transparent text-ink focus:outline-none', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}
+          />
+          {/* Drawn rather than set as the placeholder, so a phone gets the wording that fits it. */}
+          <span aria-hidden className={cn('pointer-events-none absolute inset-0 hidden items-center overflow-hidden whitespace-nowrap text-ink-3 peer-placeholder-shown:flex', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}>
+            <span className="sm:hidden">A task, or a token address</span>
+            <span className="max-sm:hidden">What do you need done? Or paste a token address</span>
+          </span>
+        </span>
         <button
           type="submit"
           className={cn(
@@ -76,11 +86,11 @@ export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }
           <span className="sm:hidden">{pending ? '' : <Icon.Arrow size={16} />}</span>
         </button>
       </form>
-      <ul className={cn('flex flex-nowrap gap-2 overflow-hidden', align === 'center' && 'justify-center')} aria-label="Example tasks">
+      <ul className={cn('flex flex-nowrap gap-2 overflow-hidden max-[359px]:flex-wrap', align === 'center' && 'justify-center')} aria-label="Example tasks">
         {TASK_SUGGESTIONS.map((suggestion, i) => (
           <li key={suggestion.query} className={cn('shrink-0', i === 2 && 'max-sm:hidden')}>
             <Link
-              href={`/discover?q=${encodeURIComponent(suggestion.query)}`}
+              href={suggestion.href ?? `/discover?q=${encodeURIComponent(suggestion.query)}`}
               className={cn('inline-flex items-center whitespace-nowrap rounded-full border border-rule bg-paper text-ink-2 transition-colors hover:border-ink hover:text-ink', size === 'l' ? 'h-8 px-3 text-[13px]' : 'h-7 px-2.5 text-[12.5px]')}
             >
               {suggestion.label}

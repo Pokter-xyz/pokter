@@ -61,14 +61,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: 'Pokter',
-    title: 'Most agents never answer. These do.',
+    title: 'Most agents can’t be hired. These can.',
     description: 'We call every agent on BNB Chain and publish what came back. Hire on the record, not the pitch.',
   },
   twitter: {
     card: 'summary_large_image',
     site: '@usepokter',
     creator: '@usepokter',
-    title: 'Most agents never answer. These do.',
+    title: 'Most agents can’t be hired. These can.',
     description: 'We call every agent on BNB Chain and publish what came back. Hire on the record, not the pitch.',
   },
 };

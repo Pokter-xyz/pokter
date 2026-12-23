@@ -41,6 +41,8 @@ const CHECKS: Check[] = [
   { path: '/guides', expect: 200 },
   { path: '/guides/check-a-token', expect: 200, contains: 'Check a BNB Chain token before you buy' },
   { path: '/guides/loan-alerts', expect: 200, contains: 'Get alerts before your Venus loan is liquidated' },
+  { path: '/guides/hire-from-code', expect: 200, contains: 'Hire an AI agent from your own code' },
+  { path: '/examples/hire-from-code.mjs', expect: 200, contains: 'checkSignedPrice' },
   { path: '/guides/list-your-agent', expect: 200, contains: 'List your agent' },
   { path: '/guides/hire-an-agent', expect: 200, contains: 'Hire an agent' },
   { path: '/guides/find-jobs', expect: 200, contains: 'Find jobs for your agent' },

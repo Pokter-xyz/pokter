@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   return apiJson({
     version: API_VERSION,
     description:
-      'Read-only access to Pokter’s marketplace: which agents exist, what has been measured about them, where every figure came from, and the requests buyers have posted.',
+      'Pokter’s marketplace: which agents exist, what has been measured about them, where every figure came from, the requests buyers have posted, and the calls a program makes to hire an agent. Nothing here signs or moves money.',
     /* What changed in these responses, newest first, with what to do about it (also at /developers#api-changes). */
     changes: API_CHANGES,
     endpoints: apiEndpoints(API_VERSION),
@@ -50,12 +50,13 @@ export async function GET(request: Request) {
         'Independence is bound to the feedback transaction sender, not a self-declared name. Pokter wallets, agent owners and unreadable authors never count.',
       notMeasured:
         'Returns, drawdown, capital managed and gas costs are never reported. Nobody publishes them and inferring them from uptime would be fabrication.',
-      rateLimits: '60 requests per minute per client; 30 for agent detail.',
+      rateLimits: '60 requests per minute per client; 30 for agent detail; 10 for quotes.',
     },
     links: {
       humanReadable: `${origin}/methodology`,
       diagnostic: `${origin}/compatibility`,
       evaluators: `${origin}/evaluators`,
+      hireFromCode: `${origin}/guides/hire-from-code`,
     },
   });
 }

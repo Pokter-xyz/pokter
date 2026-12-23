@@ -12,6 +12,7 @@ import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { deliverySecondsFor } from '@/lib/erc8183/deadline';
 import { getJobStore } from '@/lib/erc8183/store';
 import { AGENTIC_CHAIN_ID, nextAgenticCall, type AgenticNext, type AgenticQuote, type AgenticReader, type AgenticTerms } from './agentic';
+import type { InnerRequest } from '@/lib/api/inner-request';
 
 /**
  * The next call of a prepared hire for a wallet that signs one call at a
@@ -23,20 +24,6 @@ import { AGENTIC_CHAIN_ID, nextAgenticCall, type AgenticNext, type AgenticQuote,
  * The routes it reaches (the agent's fresh price, the job index, the
  * agent's notice) are passed in, so this module never imports a route.
  */
-
-/** A request to one of Pokter's own routes, carrying the caller's headers so it is rate-limited and logged as them. */
-export type InnerRequest = (path: string, payload: unknown) => Request;
-
-export function innerRequestFor(request: Request): InnerRequest {
-  const passed: Record<string, string> = Object.fromEntries(
-    ['fly-client-ip', 'x-forwarded-for', 'user-agent', 'x-forwarded-host', 'x-forwarded-proto'].flatMap((header) =>
-      request.headers.get(header) ? [[header, request.headers.get(header) as string]] : [],
-    ),
-  );
-  const origin = new URL(request.url).origin;
-  return (path, payload) =>
-    new Request(new URL(path, origin).href, { method: 'POST', headers: { ...passed, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-}
 
 export interface AgenticRoutes {
   /** `/api/hire/quote`: the agent's signed price for the brief. */

@@ -900,6 +900,35 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   }
 }
 
+/*
+ * The winter dressing (`WinterSnow`). Flake colours are bare "r g b" so the
+ * canvas can fade each one to nothing in its own hue. The light theme also
+ * gets a pale sky, because white snow on cream paper is invisible.
+ */
+.winter-snow {
+  --snow: 255 255 255;
+  --snow-rim: 104 138 174;
+  --snow-rim-held: 0.3;
+  --snow-crystal: 122 154 188;
+  --drift: #ffffff;
+  --drift-far: 0.6;
+  --drift-near: 1;
+}
+:root[data-theme="dark"] .winter-snow { --snow-rim: 214 228 243; --snow-rim-held: 0.42; --snow-crystal: 214 226 240; --drift: #c6d4e3; --drift-far: 0.2; --drift-near: 0.5; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .winter-snow { --snow-rim: 214 228 243; --snow-rim-held: 0.42; --snow-crystal: 214 226 240; --drift: #c6d4e3; --drift-far: 0.2; --drift-near: 0.5; }
+}
+/*
+ * The sky is the page's own paper turned cold, not a wash laid over it, so
+ * the header, the chips and the ruled lines turn with it. While the snow is
+ * on the page, light theme only.
+ */
+:root:has([data-winter-snow]) body { transition: background-color 500ms var(--ease-out); }
+:root[data-theme="light"]:has([data-winter-snow]) { --paper: #dee8f0; --sunken: #d3dfe9; --rule: #c6d3de; --rule-strong: #a5b5c3; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):has([data-winter-snow]) { --paper: #dee8f0; --sunken: #d3dfe9; --rule: #c6d3de; --rule-strong: #a5b5c3; }
+}
+
 /* ---------- Landing: the ruled sheet ----------
  *
  * The home page is set as one sheet: the frame's two edges run the length of

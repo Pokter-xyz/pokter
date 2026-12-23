@@ -340,7 +340,7 @@ export function ScoutDock() {
           className="anim-rise fixed inset-0 z-[55] flex flex-col bg-raised md:inset-auto md:bottom-6 md:right-6 md:h-[min(640px,calc(100dvh-6rem))] md:w-[400px] md:overflow-hidden md:rounded-[16px] md:border md:border-rule md:shadow-float print:hidden"
         >
           <header className="flex items-center gap-3 border-b border-rule px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] md:pt-3">
-            <span className="flex h-8 w-11 shrink-0 items-end justify-center overflow-hidden">
+            <span className="flex h-8 w-11 shrink-0 items-end justify-center [clip-path:inset(-14px_-6px_0)]">
               <ScoutFigure size={44} mood={busy ? 'reading' : 'watching'} near={900} className="translate-y-[2px]" />
             </span>
             <div className="min-w-0 flex-1">
@@ -483,7 +483,7 @@ export function ScoutDock() {
 function Welcome({ onAccept, pending, onLink }: { onAccept: () => void; pending: string | null; onLink: () => void }) {
   return (
     <div className="flex flex-1 flex-col overflow-y-auto px-5 py-6">
-      <div className="flex justify-center pb-2">
+      <div className="flex justify-center pb-2 has-[[data-winter-cap]]:pt-5">
         <ScoutFigure size={112} mood="met" />
       </div>
       <h3 className="t-h3 mt-4 text-ink">Hi, I&rsquo;m Scout.</h3>

@@ -19,6 +19,7 @@ import { HeroHeadline } from '@/features/landing/HeroHeadline';
 import { HeroIntro } from '@/features/landing/HeroIntro';
 import { InView } from '@/features/landing/InView';
 import { HeroField, SectionHead, SheetRails, SheetRule, SignalRule } from '@/features/landing/Sheet';
+import { SnowDrift, WinterSnow } from '@/features/season/WinterSnow';
 import { PointerGrid } from '@/ui/PointerGrid';
 import { FILM_JOB } from '@/lib/landing/film-chapters';
 import { filmRecordFor } from '@/lib/landing/film-record';
@@ -127,7 +128,8 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
+      <WinterSnow />
 
       {/* ───────────── Hero ───────────── */}
       {/*
@@ -144,6 +146,7 @@ export default async function HomePage() {
       >
         <HeroField />
         <SheetRails />
+        <SnowDrift />
         {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroIntro called={home.measured.monitored} hireable={home.catalogue.hireable} />}
         <div className="frame relative flex flex-col items-center gap-5 py-12 text-center sm:py-14">
           {/*

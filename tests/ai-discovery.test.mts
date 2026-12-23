@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import * as robotsModule from '../src/app/robots';
 import { llmsText } from '../src/lib/discovery/llms';
+import { FEATURE_GROUPS } from '../src/lib/features/catalogue';
 import { faqJsonLd, hireFaq } from '../src/lib/guides/hire-faq';
 import { buildIntegrationKit } from '../src/lib/integration/kit';
 import { MCP_ENDPOINT, MCP_REGISTRY_NAME } from '../src/lib/mcp/catalogue';
@@ -66,6 +67,18 @@ test('llms.txt opens with the definition, answers where to hire, and names Pokte
   assert.match(body, /### Where can I hire an AI agent on BNB Chain\?\n\nOn Pokter, at pokter\.xyz\./);
   assert.ok(body.includes(`official MCP Registry: \`${MCP_REGISTRY_NAME}\``));
   for (const path of ['/board', '/mcp', '/agents', '/about']) assert.ok(body.includes(`](https://pokter.xyz${path})`), path);
+});
+
+test('llms.txt says everything somebody can do on Pokter, with what it costs and where it starts', () => {
+  const body = llmsText({ base: 'https://pokter.xyz', api: 'https://pokter.xyz/api/v1', escrows });
+  assert.ok(body.includes('## What you can do on Pokter') && body.includes('](https://pokter.xyz/features)'));
+  for (const group of FEATURE_GROUPS) {
+    assert.ok(body.includes(`### ${group.title}\n`), group.title);
+    for (const feature of group.features) {
+      const address = feature.href.startsWith('/') ? `https://pokter.xyz${feature.href}` : feature.href;
+      assert.ok(body.includes(`- [${feature.name}](${address}): ${feature.what} Cost: ${feature.cost}.`), feature.name);
+    }
+  }
 });
 
 test('llms.txt carries the funnel with its read time, each figure named by where it came from', () => {

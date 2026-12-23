@@ -7,7 +7,9 @@ import type { MetadataRoute } from 'next';
 
 import * as robotsModule from '../src/app/robots';
 import { apiEndpoints } from '../src/lib/api/endpoints';
+import { FEATURE_GROUPS, FEATURES, featuresJsonLd } from '../src/lib/features/catalogue';
 import { GUIDES } from '../src/lib/guides/catalogue';
+import { touchstone } from '../src/lib/house/agents/touchstone';
 
 /*
  * What a crawler or a model finds first — the sitemap, llms.txt, the
@@ -44,7 +46,7 @@ test('every page the sitemap lists exists', () => {
   assert.ok(paths.length > 20);
   assert.ok(!exists('/not-a-page') && !exists('/api/v1/nothing'), 'the check can fail');
   for (const path of paths) assert.ok(exists(path), `${path} is served`);
-  for (const path of ['/guides', '/requests', '/build/integration', '/developers', '/mcp', '/connect']) assert.ok(paths.includes(path), `${path} is listed`);
+  for (const path of ['/features', '/watch', '/check', '/guides', '/requests', '/build/integration', '/developers', '/mcp', '/connect']) assert.ok(paths.includes(path), `${path} is listed`);
   assert.match(text, /\.\.\.GUIDES\.map\(\(g\) => \(\{ path: g\.href, priority: 0\.9 \}\)\)/, 'every guide, from the one list');
   assert.match(text, /url: `\$\{base\}\/requests\/\$\{brief\.id\}`/, 'and each request still taking proposals');
 });
@@ -59,6 +61,30 @@ test('every link in llms.txt is a page or endpoint that exists, and the guides a
   assert.match(text, /\$\{GUIDES\.map\(\(g\) => `- \[\$\{g\.title\}\]\(\$\{base\}\$\{g\.href\}\): \$\{g\.summary\}`\)/);
   assert.match(text, /\$\{MCP_TOOL_SUMMARIES\.map\(/);
   for (const g of GUIDES) assert.ok(exists(g.href), `${g.href} is served`);
+});
+
+test('every feature starts at a page that exists, says what it costs, and is named once', () => {
+  assert.ok(FEATURES.length >= 25);
+  assert.equal(new Set(FEATURES.map((f) => f.name)).size, FEATURES.length, 'no feature is listed twice');
+  assert.equal(new Set(FEATURE_GROUPS.map((g) => g.id)).size, FEATURE_GROUPS.length);
+  for (const feature of FEATURES) {
+    assert.ok(feature.href.startsWith('https://') || exists(feature.href), `${feature.name} starts at ${feature.href}`);
+    assert.ok(feature.what.length > 40 && feature.cost.length > 0, `${feature.name} says what it does and costs`);
+    assert.ok(!feature.cost.endsWith('.'), `${feature.name}: llms.txt ends the line itself`);
+  }
+  /* The trading watch is a pilot that asks not to be indexed. */
+  assert.ok(!FEATURES.some((f) => f.href === '/trading'));
+  assert.equal(featuresJsonLd('https://pokter.xyz', 'x').featureList.length, FEATURES.length);
+});
+
+test('the README links every feature, so the repository describes the product the site does', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const feature of FEATURES) {
+    /* Task guides and the testnet hire are described inside the entries they belong to. */
+    if (['Task guides', 'Try a hire on testnet'].includes(feature.name)) continue;
+    const address = feature.href.startsWith('/') ? `https://pokter.xyz${feature.href}` : feature.href;
+    assert.ok(readme.includes(`](${address})`), `${feature.name}: ${address}`);
+  }
 });
 
 test('every endpoint the API index and the developer page describe has a route, and both read one list', () => {
@@ -97,4 +123,9 @@ test('crawlers may read every page, and the part of the API llms.txt sends them 
    */
   for (const path of ['/api/v1/', '/api/mcp']) assert.ok(allow.includes(path), `${path} is crawlable`);
   for (const path of ['/activity', '/my-agents']) assert.ok(disallow.includes(path), `${path} says nothing without a wallet`);
+});
+
+test('the token check costs what Touchstone charges', () => {
+  const check = FEATURES.find((f) => f.name === 'Check a token')!;
+  assert.ok(check.cost.startsWith(`${touchstone.priceU} USDT,`), check.cost);
 });

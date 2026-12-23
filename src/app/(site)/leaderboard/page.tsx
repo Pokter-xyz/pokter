@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import { CATEGORY_BY_ID, type Classification } from '@/lib/agents/categories';
 import {
@@ -67,7 +68,9 @@ import { formatCount, formatPercent } from '@/lib/ui/format';
 import { AgentAvatar } from '@/ui/Agent';
 import { buttonClass } from '@/ui/Button';
 import { DismissMenus } from '@/features/leaderboard/DismissMenus';
+import { LeaderboardLoading } from '@/features/leaderboard/LeaderboardLoading';
 import { SearchField } from '@/features/leaderboard/SearchField';
+import { isCrawler } from '@/lib/seo/crawlers';
 import { MIN_CHECKS, UNRANKED_COPY, type EvidenceStrength } from '@/lib/score/track-record';
 import { EmptyState, Notice } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
@@ -814,11 +817,20 @@ function ResponsivenessList({
  * Page
  * ------------------------------------------------------------------ */
 
-export default async function LeaderboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function LeaderboardPage({ searchParams }: { searchParams: SearchParams }) {
+  /*
+   * As on Discover: the boards wait on the job index and the probe history,
+   * so people see the skeleton while they load, and a crawler, which may
+   * never run the script that swaps the rows in, gets the finished page.
+   */
+  const view = <LeaderboardView searchParams={searchParams} />;
+  if (isCrawler((await headers()).get('user-agent'))) return view;
+  return <Suspense fallback={<LeaderboardLoading />}>{view}</Suspense>;
+}
+
+async function LeaderboardView({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
   const network = boardNetworkFrom(raw.network);
   const view = boardViewFrom(raw.view);

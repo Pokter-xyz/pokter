@@ -15,8 +15,10 @@ import { LoadingRegion, Skeleton } from '@/ui/Feedback';
  *
  * Deliberately no placeholder numbers. A shimmering block says "loading"; a
  * greyed-out figure would be a figure.
+ *
+ * The page shows it to people, not to crawlers: see `LeaderboardPage`.
  */
-export default function LeaderboardLoading() {
+export function LeaderboardLoading() {
   return (
     <LoadingRegion label="Loading the leaderboard">
       <div className="mx-auto w-full max-w-[1060px] px-4 pb-20 pt-6 sm:px-6 sm:pt-8">

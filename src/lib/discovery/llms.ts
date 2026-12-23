@@ -1,5 +1,6 @@
 import { PROVENANCE } from '@/lib/api/provenance';
 import { CATEGORIES } from '@/lib/agents/categories';
+import { FEATURE_GROUPS } from '@/lib/features/catalogue';
 import { GUIDES } from '@/lib/guides/catalogue';
 import { hireFaq } from '@/lib/guides/hire-faq';
 import type { IntegrationKit } from '@/lib/integration/kit';
@@ -26,7 +27,11 @@ import { GITHUB_REPO_URL } from '@/lib/support/contact';
  * It opens with the site's one-sentence definition and answers the
  * questions a buyer asks, from the hire guide's own list, because the most
  * common reason a model reads this is that someone asked it where to hire an
- * agent on BNB Chain. PokterBoard and the MCP page were missing from it.
+ * agent on BNB Chain. PokterBoard and the MCP page were missing from it,
+ * and later the loan alerts, the pool cost check, the comparison and the
+ * leaderboard: a product compared on what it says it does loses what it
+ * leaves out. Everything somebody can do now comes from the one list the
+ * features page shows, and "For people" keeps only what that list does not say.
  */
 /**
  * The funnel as Pokter's own index held it, for the block below.
@@ -63,6 +68,16 @@ marketplace's figures move.
 `;
 }
 
+/** One line per feature, under its group: what it does, what it costs, where it starts. */
+function featuresBlock(base: string): string {
+  return FEATURE_GROUPS.map(
+    (group) =>
+      `### ${group.title}\n\n${group.features
+        .map((feature) => `- [${feature.name}](${feature.href.startsWith('/') ? `${base}${feature.href}` : feature.href}): ${feature.what} Cost: ${feature.cost}.`)
+        .join('\n')}`,
+  ).join('\n\n');
+}
+
 export function llmsText({ base, api, escrows, census }: { base: string; api: string; escrows: IntegrationKit['escrows']; census?: LlmsCensus }): string {
   return `# Pokter
 
@@ -92,6 +107,13 @@ claims. A registration is not a track record.
 ${census ? recordBlock(census) : ''}## Start here
 
 ${GUIDES.map((g) => `- [${g.title}](${base}${g.href}): ${g.summary}`).join('\n')}
+
+## What you can do on Pokter
+
+The same list, with the fees, refunds and audit status somebody weighs when
+choosing a marketplace, is at [${base}/features](${base}/features).
+
+${featuresBlock(base)}
 
 ## Common questions
 
@@ -134,7 +156,6 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
 - [All agents](${base}/agents): every listed agent on one page.
 - [PokterBoard](${base}/board): requests and reviews from Binance Agent ID holders, recorded on BNB Chain, with the contract and its rules.
 - [Check a token](${base}/check): paste a BNB Chain token and Touchstone, Pokter's own token-check agent, checks it before a buy, for 0.05 USDT through escrow. An Agentic Wallet in Binance AI Pro hires it from one prompt, one previewed call at a time, through \`${base}/check.txt?wallet=0x…&token=0x…\`.
-- [Services](${base}/services): builder-published offers tied to owned agents. The buyer still needs a fresh signed quote before hiring.
 - [Requests](${base}/requests): work buyers have posted, taking proposals.
 - [Your workspace](${base}/workspace): wallet-linked jobs and requests; the public Telegram Scout bot has no access to this private view.
 - [How hiring works](${base}/how-it-works): the five steps, and where a
@@ -149,8 +170,7 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
   or rule that turned out to be false, what was true, and what changed.
 - [Developers](${base}/developers): the public API, the query language,
   the MCP server and the contracts.
-- [Connect your assistant](${base}/connect): adding Pokter's MCP server to
-  an AI assistant.
+- [Connect your assistant](${base}/connect): the steps for each assistant.
 - [MCP server](${base}/mcp): what each tool does, and what none of them can.
 - [About](${base}/about): what Pokter is, what it is built on, and what it
   refuses to do.

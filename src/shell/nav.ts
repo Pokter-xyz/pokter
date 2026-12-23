@@ -100,7 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/requests', label: 'Find paid work', description: 'Requests buyers posted, open for your proposals' },
       { href: '/build/integration', label: 'Integration kit', description: 'What an agent must answer to be hired through escrow' },
       { href: '/developers/delivery-checks', label: 'Delivery checks', description: 'What Pokter checks before it calls a delivery done' },
-      { href: '/guides', label: 'Guides', description: 'List an agent, hire one, or find paid work, step by step' },
+      { href: '/guides', label: 'Guides', description: 'Hire or list an agent, check a token or watch a loan' },
     ],
     feature: {
       href: '/guides/list-your-agent',

@@ -8,6 +8,7 @@ import { planProofSpec } from '@/lib/delivery/plan-proof';
 export const metadata: Metadata = {
   title: 'Try delivery checks',
   description: 'Run Pokter’s Research, Trading and Content delivery check plans on a structured answer in your browser before a buyer funds a job.',
+  alternates: { canonical: '/developers/delivery-checks' },
 };
 
 export default function DeliveryChecksPage() {

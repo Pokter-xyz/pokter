@@ -50,7 +50,8 @@ export function scoutKnowledgeFor(message: string): { context: string; links: Ar
   const selected = scoutDocsFor(message);
   const guideIndex = GUIDES.map((guide) => `${guide.title} (${guide.href}): ${guide.summary}`).join('\n');
   return {
-    context: `${OVERVIEW}\nPublic guide index:\n${guideIndex}${selected.length ? `\nRelevant documentation:\n${selected.map((doc) => `${doc.label} (${doc.path}): ${doc.facts}`).join('\n')}` : ''}`.slice(0, 3200),
+    /* The pages this message is about come first: the index grows with every guide, and the end is what the limit cuts. */
+    context: `${OVERVIEW}${selected.length ? `\nRelevant documentation:\n${selected.map((doc) => `${doc.label} (${doc.path}): ${doc.facts}`).join('\n')}` : ''}\nPublic guide index:\n${guideIndex}`.slice(0, 3200),
     links: selected.length ? selected.map((doc) => ({ text: doc.label, path: doc.path })) : [{ text: 'Pokter guides', path: '/guides' }],
   };
 }

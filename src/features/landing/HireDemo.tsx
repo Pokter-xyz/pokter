@@ -15,7 +15,7 @@ import { Icon } from '@/ui/icons';
  * Carried over from the landing rebuild (feat/landing-rebuild): a screen
  * recording of job #1733 being made on BNB testnet, cut hard to the moments
  * where something is pressed and never sped up. Here it is set in an app
- * window on the sheet's graph paper, the way a product is shown rather than
+ * window on the open sheet, the way a product is shown rather than
  * described, with the chapters as a row of tabs under it and the sentence
  * for the chapter on screen beneath them.
  *

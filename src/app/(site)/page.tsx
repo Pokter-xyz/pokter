@@ -16,11 +16,11 @@ import { CountUp } from '@/features/landing/CountUp';
 import { HireDemo } from '@/features/landing/HireDemo';
 import { LiveTicker } from '@/features/landing/LiveTicker';
 import { HeroHeadline } from '@/features/landing/HeroHeadline';
-import { HeroIntro } from '@/features/landing/HeroIntro';
+import { HeroLog } from '@/features/landing/HeroLog';
 import { InView } from '@/features/landing/InView';
-import { HeroField, SectionHead, SheetRails, SheetRule, SignalRule } from '@/features/landing/Sheet';
+import { SectionHead, SheetColumns, SheetRule, SignalRule } from '@/features/landing/Sheet';
+import { SnowCursor } from '@/features/season/SnowCursor';
 import { SnowDrift, WinterSnow } from '@/features/season/WinterSnow';
-import { PointerGrid } from '@/ui/PointerGrid';
 import { FILM_JOB } from '@/lib/landing/film-chapters';
 import { filmRecordFor } from '@/lib/landing/film-record';
 import { LinkButton } from '@/ui/Button';
@@ -43,11 +43,10 @@ function count(value: number | null | undefined) {
  * The home page, set as one ruled sheet.
  *
  * Sections are cut across the page by rules with a registration mark at
- * the frame's edges; cells inside are ruled, not boxed, and anything left
- * blank shows graph paper. The frame's edges are drawn as lines only where
- * the paper is open — the first screen and the last ask — because
- * everywhere between, the ruled cells already draw their own, and a second
- * pair of lines 40px outside them was noise. The ground
+ * the frame's edges, and cells inside are ruled, not boxed. Behind all of
+ * it run a few vertical hairlines, far apart and very faint, the outer two
+ * on the frame's edges; the 24px graph paper they replaced was too fine and
+ * too busy to sit behind words. The ground
  * is paper throughout, with one accent — the signal yellow, for where money
  * or an answer is — and one dark band, for builders, whose job on this page
  * is different from a buyer's. The chapters of colour this replaces (indigo
@@ -129,7 +128,9 @@ export default async function HomePage() {
 
   return (
     <div className="relative isolate">
+      <SheetColumns className="-z-10" />
       <WinterSnow />
+      <SnowCursor />
 
       {/* ───────────── Hero ───────────── */}
       {/*
@@ -142,12 +143,9 @@ export default async function HomePage() {
       <section
         className="relative flex min-h-[calc(100svh-8rem-1px)] flex-col justify-center overflow-hidden md:min-h-[calc(100svh-4rem-1px)]"
         aria-labelledby="hero-title"
-        data-grid-host
       >
-        <HeroField />
-        <SheetRails />
         <SnowDrift />
-        {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroIntro called={home.measured.monitored} hireable={home.catalogue.hireable} />}
+        {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroLog called={home.measured.monitored} hireable={home.catalogue.hireable} />}
         <div className="frame relative flex flex-col items-center gap-5 py-12 text-center sm:py-14">
           {/*
             Two marks: what is switched on, and how much is actually
@@ -215,10 +213,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ───────────── Start with the job ───────────── */}
-      <StartWithJob outcomes={home.outcomes} hireable={home.catalogue.hireable} />
-
-      <SheetRule />
+      {/* ───────────── A real hire, filmed ───────────── */}
+      <section aria-labelledby="film-title" className="relative">
+        <SignalRule />
+        <div className="relative bg-sunken/35">
+          <div className="frame py-12 sm:py-16">
+            <h2 id="film-title" className="t-label mb-8 flex items-center justify-center gap-2 text-center">
+              <span aria-hidden className="size-[7px] bg-signal" />A real hire, start to finish
+            </h2>
+            <HireDemo
+              caption={film ? { jobId: film.job.jobId, href: film.job.href, network: film.job.network, fundedByTeam: film.fundedByTeam } : null}
+            />
+          </div>
+        </div>
+      </section>
 
       {/* ───────────── Hireable via escrow ───────────── */}
       <section className="frame py-16 sm:py-24" aria-labelledby="board-title">
@@ -251,20 +259,10 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ───────────── A real hire, filmed ───────────── */}
-      <section aria-labelledby="film-title" className="relative">
-        <SignalRule />
-        <div className="graph-paper relative bg-sunken/35">
-          <div className="frame py-12 sm:py-16">
-            <h2 id="film-title" className="t-label mb-8 flex items-center justify-center gap-2 text-center">
-              <span aria-hidden className="size-[7px] bg-signal" />A real hire, start to finish
-            </h2>
-            <HireDemo
-              caption={film ? { jobId: film.job.jobId, href: film.job.href, network: film.job.network, fundedByTeam: film.fundedByTeam } : null}
-            />
-          </div>
-        </div>
-      </section>
+      <SheetRule />
+
+      {/* ───────────── Start with the job ───────────── */}
+      <StartWithJob outcomes={home.outcomes} hireable={home.catalogue.hireable} />
 
       {/* ───────────── The record, moving ───────────── */}
       <LiveTicker items={home.ticker} registered={home.stats?.registered ?? null} delivered={home.activity.answeredJobs} />
@@ -552,11 +550,7 @@ export default async function HomePage() {
       <section
         className="relative overflow-hidden"
         aria-labelledby="cta-title"
-        data-grid-host
       >
-        <div aria-hidden className="graph-paper absolute inset-0 [mask-image:radial-gradient(ellipse_60%_70%_at_50%_50%,black,transparent_75%)]" />
-        <PointerGrid className="[mask-image:radial-gradient(ellipse_70%_80%_at_50%_50%,black,transparent_85%)]" />
-        <SheetRails />
         <Reveal className="frame relative flex flex-col items-center gap-5 py-24 text-center sm:py-32">
           <span className="t-label inline-flex items-center gap-2">
             <span aria-hidden className="size-[7px] bg-signal" />

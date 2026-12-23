@@ -935,7 +935,7 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
  * the page as hairlines, sections are cut across it by full-width rules, and
  * each rule is pinned to the edges by a small registration cross. Inside,
  * cells are ruled rather than boxed. One accent, the signal yellow; one dark
- * band, for builders. Graph paper shows wherever the sheet is left blank.
+ * band, for builders.
  */
 :root {
   --band: #111214;
@@ -957,12 +957,25 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   }
 }
 
-.graph-paper {
-  background-image:
-    linear-gradient(to right, var(--graph-line, color-mix(in oklab, var(--rule) 62%, transparent)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--graph-line, color-mix(in oklab, var(--rule) 62%, transparent)) 1px, transparent 1px);
-  background-size: 24px 24px;
+/*
+ * The sheet's columns: hairlines a long way apart, faint enough to be felt
+ * rather than read. Measured from the frame, so the outer two always run
+ * down its edges; four spare columns each side carry them out to the sides
+ * of a wide screen.
+ */
+.sheet-columns {
+  --columns: 3;
+  --column: calc(min(100vw, 1240px) / var(--columns));
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: calc(var(--column) * (var(--columns) + 8) + 1px);
+  transform: translateX(-50%);
+  background-image: linear-gradient(to right, var(--column-line, color-mix(in oklab, var(--rule) 48%, transparent)) 1px, transparent 1px);
+  background-size: var(--column) 100%;
 }
+@media (min-width: 640px) { .sheet-columns { --columns: 4; } }
+@media (min-width: 1024px) { .sheet-columns { --columns: 6; } }
 
 /*
  * Things that arrive in order once seen (`InView` arms the element, then
@@ -1003,18 +1016,6 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   }
 }
 
-/* The frame's edges, drawn the length of the page. */
-.sheet-rails {
-  position: absolute;
-  inset-block: 0;
-  left: 50%;
-  width: 100%;
-  max-width: 1240px;
-  transform: translateX(-50%);
-  border-inline: 1px solid var(--rule);
-  pointer-events: none;
-}
-
 /* A registration cross where a rule meets an edge. */
 .sheet-cross {
   position: absolute;
@@ -1033,33 +1034,10 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
 .sheet-cross::before { left: 6px; top: 0; width: 1px; height: 13px; }
 .sheet-cross::after { top: 6px; left: 0; height: 1px; width: 13px; }
 
-/* The hero's field: grid cells that light as a call goes out, most of them briefly. */
-@keyframes call-miss {
-  0%, 100% { opacity: 0; }
-  6% { opacity: 1; }
-  22% { opacity: 0; }
-}
-@keyframes call-answer {
-  0% { opacity: 0; transform: scale(0.6); }
-  8%, 78% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
-}
-.call-cell {
-  position: absolute;
-  width: 23px;
-  height: 23px;
-  opacity: 0;
-  animation: call-miss var(--d, 7s) ease-out var(--o, 0s) infinite;
-}
-.call-cell[data-answered] {
-  animation-name: call-answer;
-  animation-timing-function: var(--ease-out);
-}
-
 /*
  * A rule in segments, the way a measured line is marked off. It is laid
  * down by the markup and never animates: a bar filling left to right is how
- * this page shows work actually being done (`scan-tick`, `call-answer`), so
+ * this page shows work actually being done (`scan-tick`), so
  * a divider that borrows the gesture spends the signal on nothing.
  */
 .signal-rule > span {
@@ -1067,10 +1045,6 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   height: 100%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .call-cell { animation: none; }
-  .call-cell[data-answered] { opacity: 1; }
-}
 
 /* A check being run: lit in the signal colour as it is reached, then back. */
 @keyframes scan-tick {
@@ -1117,24 +1091,6 @@ dialog.sheet[open] .sheet-panel { animation: sheet-up 320ms var(--ease-out); }
   .hero-line {
     transition: none;
   }
-}
-
-/* The hero log's cursor (`HeroIntro`): a block that blinks, as a terminal's does. */
-.hero-caret {
-  display: inline-block;
-  width: 0.6em;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: currentColor;
-  opacity: 0.7;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hero-caret { animation: hero-caret 1.05s steps(1, end) infinite; }
-}
-@keyframes hero-caret {
-  0%, 50% { opacity: 0.7; }
-  50.01%, 100% { opacity: 0; }
 }
 
 /* ---------- The cards beside an agent, by the height of the window ----------

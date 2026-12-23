@@ -12,8 +12,8 @@ import { useWinter } from './useWinter';
  * It falls on the paper and not on the page: one fixed canvas under
  * everything, so a card, a panel or a line of text is always in front of
  * it. Three depths, the near ones larger, softer and faster, a few drawn as
- * crystals; a slow wind moves all of it, a pointer passing through parts it,
- * and scrolling carries the near flakes further than the far ones.
+ * crystals; a slow wind moves all of it, a pointer passing through drags it
+ * along (and gathers some: `SnowCursor`), and scrolling carries the near flakes further than the far ones.
  *
  * White on cream is nothing at all, so in the light theme the page's
  * paper turns a pale winter blue while this is on it, and each flake has a
@@ -46,8 +46,8 @@ const MOST = 120;
 const SPRITE = 64;
 /** How much a flake dims at the very middle of the window. */
 const HUSH = 0.62;
-/** How near the pointer has to pass, in px, to move a flake aside. */
-const PART = 90;
+/** How near the pointer has to pass, in px, to carry a flake along. */
+const WAKE = 120;
 
 /* `snow` and `rim` are "r g b", so the edge can fade in its own colour instead of through grey. */
 function grain(snow: string, rim: string, held: string): HTMLCanvasElement {
@@ -179,13 +179,14 @@ export function WinterSnow() {
         const dx = f.x - pointer.x;
         const dy = f.y - pointer.y;
         const far = Math.hypot(dx, dy);
-        if (far < PART) f.push += ((dx / (far || 1)) * 60 + pointer.vx * 0.6) * (1 - far / PART) * dt * 6;
+        if (far < WAKE) f.push += pointer.vx * (1 - far / WAKE) * dt * 6;
         f.push *= 1 - Math.min(1, dt * 1.6);
         f.x += (wind * (0.4 + f.depth) + Math.sin(f.phase * 0.9) * (6 + f.depth * 8) + f.push) * dt;
         f.y += (16 + f.depth * 44) * dt - moved * (0.06 + f.depth * 0.22);
         const edge = f.size;
-        if (f.y > height + edge) f.y = -edge;
-        else if (f.y < -edge * 2) f.y = height + edge;
+        /* Wrapped by its own distance, so a jump down the page scatters the flakes instead of lining them up. */
+        const span = height + edge * 2;
+        f.y = ((((f.y + edge) % span) + span) % span) - edge;
         if (f.x > width + edge) f.x = -edge;
         else if (f.x < -edge) f.x = width + edge;
       }

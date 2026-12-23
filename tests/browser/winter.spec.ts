@@ -15,6 +15,8 @@ test('in season it snows on the home page alone, and Scout wears a cap everywher
   // Behind the page, and never in the way of a click.
   await expect(snow).toHaveCSS('pointer-events', 'none');
   await expect(snow).toHaveCSS('z-index', '-10');
+  // The snow that gathers on the pointer is above the page, so it must not take the pointer's events.
+  await expect(page.locator('[data-snow-cursor]')).toHaveCSS('pointer-events', 'none');
   await expect(page.getByRole('button', { name: 'Ask Scout', exact: true }).locator('[data-winter-cap]')).toHaveCount(1);
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(222, 232, 240)');
 
@@ -32,6 +34,6 @@ test('out of season there is no snow and no cap', async ({ page }) => {
   // The headline's second line only starts turning once the page is running its own script.
   await page.getByRole('button', { name: 'Ask Scout', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Scout' })).toBeVisible();
-  await expect(page.locator('[data-winter-snow], [data-winter-cap]')).toHaveCount(0);
+  await expect(page.locator('[data-winter-snow], [data-snow-cursor], [data-winter-cap]')).toHaveCount(0);
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(243, 241, 235)');
 });

@@ -57,17 +57,17 @@ export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }
           What do you need an agent to do? A task, or a token address to check.
         </label>
         <span className="relative h-full min-w-0 flex-1">
-        <input
-          id="task-search"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder=" "
-          autoComplete="off"
-          enterKeyHint="search"
-          maxLength={400}
-          autoFocus={autoFocus}
-          className={cn('peer size-full bg-transparent text-ink focus:outline-none', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}
-        />
+          <input
+            id="task-search"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder=" "
+            autoComplete="off"
+            enterKeyHint="search"
+            maxLength={400}
+            autoFocus={autoFocus}
+            className={cn('peer size-full bg-transparent text-ink focus:outline-none', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}
+          />
           {/* Drawn rather than set as the placeholder, so a phone gets the wording that fits it. */}
           <span aria-hidden className={cn('pointer-events-none absolute inset-0 hidden items-center overflow-hidden whitespace-nowrap text-ink-3 peer-placeholder-shown:flex', size === 'l' ? 'text-[16px] sm:text-[17px]' : 'text-[15px]')}>
             <span className="sm:hidden">A task, or a token address</span>
@@ -86,7 +86,7 @@ export function TaskSearch({ size = 'l', autoFocus, className, align = 'start' }
           <span className="sm:hidden">{pending ? '' : <Icon.Arrow size={16} />}</span>
         </button>
       </form>
-      <ul className={cn('flex flex-nowrap gap-2 overflow-hidden', align === 'center' && 'justify-center')} aria-label="Example tasks">
+      <ul className={cn('flex flex-nowrap gap-2 overflow-hidden max-[359px]:flex-wrap', align === 'center' && 'justify-center')} aria-label="Example tasks">
         {TASK_SUGGESTIONS.map((suggestion, i) => (
           <li key={suggestion.query} className={cn('shrink-0', i === 2 && 'max-sm:hidden')}>
             <Link

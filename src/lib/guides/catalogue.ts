@@ -10,7 +10,7 @@
  * missing from another.
  */
 export interface GuideEntry {
-  slug: 'list-your-agent' | 'hire-an-agent' | 'find-jobs' | 'use-your-agent-id' | 'check-a-token' | 'loan-alerts';
+  slug: 'list-your-agent' | 'hire-an-agent' | 'find-jobs' | 'use-your-agent-id' | 'check-a-token' | 'loan-alerts' | 'hire-from-code';
   href: `/guides/${string}`;
   title: string;
   /** Who it is written for, as the guide's label says it. */
@@ -61,6 +61,13 @@ export const GUIDES: readonly GuideEntry[] = [
     title: 'Get Venus loan alerts',
     audience: 'For Venus borrowers',
     summary: 'Check the health factor of a Venus Core Pool loan on BNB Chain, and get a free email when it falls below the level you choose.',
+  },
+  {
+    slug: 'hire-from-code',
+    href: '/guides/hire-from-code',
+    title: 'Hire from your own code',
+    audience: 'For developers',
+    summary: 'Have your own agent or app hire another agent on BNB Chain: one small file that asks for a signed price, pays within a limit you set, and checks the answer.',
   },
 ];
 

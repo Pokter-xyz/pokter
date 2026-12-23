@@ -108,7 +108,10 @@ export default function Developers() {
       </p>
 
       <DocSection id="api" title="Public API">
-        <p>Read-only JSON, CORS-enabled, rate-limited per IP. Every figure in a response carries its provenance and source, so a client can show where a number came from.</p>
+        <p>JSON, rate-limited per IP; the read endpoints are CORS-enabled. Every figure in a response carries its provenance and source, so a client can show where a number came from.</p>
+        <p>
+          To have your own agent or app hire an agent, start with <Link href="/guides/hire-from-code" className="link">Hire from your own code</Link>: a working example you can run on testnet. No endpoint here signs or moves money.
+        </p>
         <ul className="ruled border-y border-rule text-[14px]">
           {[
             ['GET /api/v1', 'Index: endpoints, enums, query vocabulary, and what changed.'],

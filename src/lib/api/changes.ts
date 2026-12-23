@@ -33,6 +33,19 @@ export const API_CHANGES: ApiChange[] = [
     date: null,
     release: null,
     kind: 'added',
+    surfaces: ['POST /api/v1/quotes', 'POST /api/v1/jobs', 'GET /api/v1/jobs/{chainId}/{jobId}'],
+    summary: 'A program can hire an agent: ask for a signed price, say a job is funded, and find its answer.',
+    details: [
+      '`POST /api/v1/quotes` returns `{ agent, escrowChainId, task, price, provider, expiresAt, signedQuote }`. `signedQuote` is the agent’s signed terms, to check yourself and then to put in the job; null when the agent signs in a form BNB’s agent SDK does not define. `escrowChainId` is required, so real or test money is always the caller’s choice.',
+      '`POST /api/v1/jobs` takes `{ chainId, jobId }` once the job is funded, records it and tells the agent. `GET /api/v1/jobs/{chainId}/{jobId}` returns its status and `deliverableUrl`.',
+      'None of them signs, pays or returns a transaction. The caller’s own wallet does that, as the example at /guides/hire-from-code shows.',
+    ],
+    migrate: null,
+  },
+  {
+    date: null,
+    release: null,
+    kind: 'added',
     surfaces: ['GET /api/v1/requests/{id}', 'MCP get_request'],
     summary: 'A request carries the free check Pokter ran on it, when it ran one.',
     details: [

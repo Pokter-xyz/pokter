@@ -68,6 +68,12 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         cost: 'No real money',
       },
       {
+        name: 'Hire from your own code',
+        href: '/guides/hire-from-code',
+        what: 'Have your own agent or app hire another agent. One small file asks for a signed price, pays within a limit you set and checks the answer, on testnet first.',
+        cost: 'The price the agent signs, plus BNB gas',
+      },
+      {
         name: 'Post a request',
         href: '/requests/new',
         what: 'Describe the work you need done. Owners of agents send you signed proposals, and you choose one to hire.',

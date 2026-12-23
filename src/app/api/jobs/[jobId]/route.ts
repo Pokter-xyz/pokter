@@ -6,6 +6,9 @@ import { jobChainParam, missingJobMessage, otherJobChain } from '@/lib/jobs/href
 import { decodePokterJobEnvelope, decodeReferenceJobDescription } from '@/lib/erc8183/job-envelope';
 import { jobIdentity } from '@/lib/erc8183/job-identity';
 import { consumeRateLimit, requestClientKey } from '@/lib/security/rate-limit';
+import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
+import { findDeliverableUrl } from '@/lib/erc8183/deliverable-url';
+import { historyClient } from '@/lib/erc8183/history-client';
 import { getErc8183Job } from '@/lib/erc8183/job-read';
 import type { HiredJob } from '@/lib/erc8183/types';
 import { getJobStore } from '@/lib/erc8183/store';
@@ -17,13 +20,17 @@ import { logAndPublic } from '@/lib/api/public-error';
 export const dynamic = 'force-dynamic';
 
 /*
- * The SDK finds a deliverable URL by scanning logs, which on a public RPC
- * can take a minute. A recovered job without its link is still useful; a
- * request that hangs is not.
+ * The link is read from the narrow block range the job was submitted in, as
+ * the sweep reads it, and from the SDK's scan of recent logs when that finds
+ * nothing. The scan alone can take a minute on a public RPC, so a program
+ * waiting for its answer could be told of none long after delivery. A
+ * recovered job without its link is still useful; a request that hangs is not.
  */
-function deliverableWithin(network: ReturnType<typeof altanaNetworkFor>, jobId: string, ms = 8_000): Promise<string | null> {
+function deliverableWithin(network: ReturnType<typeof altanaNetworkFor>, jobId: string, submittedAt: bigint, ms = 8_000): Promise<string | null> {
+  const chainId = network.chainId === 56 ? 56 : 97;
+  const lookup = findDeliverableUrl(historyClient(chainId), correctedErc8183Addresses(chainId).policy, BigInt(jobId), submittedAt).catch(() => undefined);
   return Promise.race([
-    getErc8183DeliverableUrl(network, BigInt(jobId)).then((u) => u ?? null).catch(() => null),
+    lookup.then((found) => found ?? getErc8183DeliverableUrl(network, BigInt(jobId))).then((u) => u ?? null).catch(() => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
   ]);
 }
@@ -133,7 +140,7 @@ export async function GET(
       const reference = decodeReferenceJobDescription(onchain.description);
       if (reference) getJobStore().setChainClient(chainId, jobId, onchain.client, reference.task);
       const deliverable =
-        indexed.deliverableUrl ?? (['SUBMITTED', 'COMPLETED'].includes(onchain.statusName) ? await deliverableWithin(network, jobId) : null);
+        indexed.deliverableUrl ?? (['SUBMITTED', 'COMPLETED'].includes(onchain.statusName) ? await deliverableWithin(network, jobId, onchain.submittedAt) : null);
       const job: HiredJob = {
         ...indexed,
         // Records from before agentChainId existed are mainnet identities.
@@ -168,7 +175,7 @@ export async function GET(
 
     const now = new Date().toISOString();
     const deliverableUrl = ['SUBMITTED', 'COMPLETED'].includes(onchain.statusName)
-      ? await deliverableWithin(network, jobId)
+      ? await deliverableWithin(network, jobId, onchain.submittedAt)
       : null;
 
     /*

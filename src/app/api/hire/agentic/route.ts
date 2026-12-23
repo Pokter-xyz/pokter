@@ -5,7 +5,8 @@ import { POST as jobsIndexRoute } from '@/app/api/jobs/index/route';
 import { POST as notifyFundedRoute } from '@/app/api/notify-funded/route';
 import { POST as quoteForBriefRoute } from '@/app/api/hire/quote/route';
 import { AGENTIC_CHAIN_ID } from '@/lib/hire/agentic';
-import { agenticNextFor, innerRequestFor } from '@/lib/hire/agentic-server';
+import { innerRequestFor } from '@/lib/api/inner-request';
+import { agenticNextFor } from '@/lib/hire/agentic-server';
 import { logAndPublic } from '@/lib/api/public-error';
 import { consumeRateLimit, requestClientKey } from '@/lib/security/rate-limit';
 

@@ -25,7 +25,8 @@ import {
 import { describeSeconds } from '@/lib/erc8183/deadline';
 import { disputeWindowSeconds } from '@/lib/erc8183/dispute-window';
 import { AGENTIC_CHAIN_ID } from '@/lib/hire/agentic';
-import { agenticNextFor, innerRequestFor } from '@/lib/hire/agentic-server';
+import { innerRequestFor } from '@/lib/api/inner-request';
+import { agenticNextFor } from '@/lib/hire/agentic-server';
 import { siteUrl } from '@/lib/site';
 import { consumeRateLimit, requestClientKey } from '@/lib/security/rate-limit';
 

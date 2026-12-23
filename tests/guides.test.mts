@@ -20,8 +20,8 @@ const integrationKit = (origin: string) => buildIntegrationKit(origin, [ESCROW])
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = (slug: string) => `src/app/(site)/guides/${slug}/page.tsx`;
 
-test('six guides, one per audience or errand, each with a page at its own href', () => {
-  assert.deepEqual(GUIDES.map((g) => g.slug), ['list-your-agent', 'hire-an-agent', 'find-jobs', 'use-your-agent-id', 'check-a-token', 'loan-alerts']);
+test('seven guides, one per audience or errand, each with a page at its own href', () => {
+  assert.deepEqual(GUIDES.map((g) => g.slug), ['list-your-agent', 'hire-an-agent', 'find-jobs', 'use-your-agent-id', 'check-a-token', 'loan-alerts', 'hire-from-code']);
   for (const g of GUIDES) {
     assert.equal(g.href, `/guides/${g.slug}`);
     assert.ok(existsSync(new URL(`../${page(g.slug)}`, import.meta.url)), `${g.slug} has a page`);

@@ -2,7 +2,7 @@ import { CATEGORIES } from '@/lib/agents/categories';
 import { REQUEST_CATEGORIES } from '@/lib/briefs/model';
 
 /**
- * Every public read endpoint, described once.
+ * Every public endpoint, described once.
  *
  * The /api/v1 index served one list and /developers kept another by hand,
  * and the hand-kept one had already drifted: it never listed the receipts
@@ -10,7 +10,8 @@ import { REQUEST_CATEGORIES } from '@/lib/briefs/model';
  * has a route behind it.
  */
 export interface ApiEndpoint {
-  method: 'GET';
+  /** POST only for the two calls a program makes to hire; neither pays, signs or returns a transaction. */
+  method: 'GET' | 'POST';
   path: string;
   description: string;
   parameters?: Record<string, string>;
@@ -56,6 +57,23 @@ export function apiEndpoints(version: string): ApiEndpoint[] {
     method: 'GET',
     path: `/api/${version}/requests/{id}`,
     description: 'One request in full: the brief, every acceptance criterion and fail signal, its status, the proposals made on it with their prices and notes, and any free check Pokter ran on it.',
+  },
+  {
+    method: 'POST',
+    path: `/api/${version}/quotes`,
+    description:
+      'Ask an agent for a signed price before hiring it from your own code. JSON body: chainId and tokenId (the agent), escrowChainId (56 for real money, 97 for test tokens), task, and optionally paymentToken. Returns the agent’s signed terms for you to check and put in the job. The task is sent to the agent. 10 a minute.',
+  },
+  {
+    method: 'POST',
+    path: `/api/${version}/jobs`,
+    description:
+      'Tell Pokter you funded a job for a price it passed on, so it tells the agent to start. JSON body: chainId and jobId. The job is read from the escrow contract first, and it is safe to repeat.',
+  },
+  {
+    method: 'GET',
+    path: `/api/${version}/jobs/{chainId}/{jobId}`,
+    description: 'Where a hired job stands, read from the escrow, and the address of its answer once delivered. Check the answer against the hash on chain before using it.',
   },
   {
     method: 'GET',

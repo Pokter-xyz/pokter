@@ -10,7 +10,7 @@ import { BRIEF_MIN, briefAcceptable, declaredBriefs } from '@/lib/hire/brief';
 import { declaredTaskProblems } from '@/lib/hire/task-fields';
 import { preflightHireBrief } from '@/lib/erc8183/hire-preflight';
 import { briefRefusalBody } from '@/lib/erc8183/skill-request';
-import { getAgent } from '@/lib/scan/client';
+import { getAgent, ScanError } from '@/lib/scan/client';
 import type { ChainId } from '@/lib/scan/types';
 import { consumeRateLimit, requestClientKey } from '@/lib/security/rate-limit';
 import { getJobStore } from '@/lib/erc8183/store';
@@ -123,7 +123,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const indexed = await getAgent(chainId, tokenId).catch(() => null);
+  /* Only the index saying the agent is not there means it is not there. A busy or failing index was reported the same way. */
+  const indexed = await getAgent(chainId, tokenId).catch((error: unknown) => (error instanceof ScanError && error.status === 404 ? null : 'unread' as const));
+  if (indexed === 'unread') {
+    return NextResponse.json({ error: 'Pokter could not read this agent from the registry index just now. Nothing was asked for; try again in a minute.', layer: 'network', code: 'agent-unread', retryable: true }, { status: 503 });
+  }
   if (!indexed) {
     return NextResponse.json({ error: 'No such agent.' }, { status: 404 });
   }

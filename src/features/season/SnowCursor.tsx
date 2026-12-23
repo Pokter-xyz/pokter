@@ -65,6 +65,7 @@ export function SnowCursor() {
     let frame = 0;
     let snow = '255 255 255';
     let rim = '104 138 174';
+    let settled = '255 255 255';
 
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -76,6 +77,7 @@ export function SnowCursor() {
       const style = getComputedStyle(node);
       snow = style.getPropertyValue('--snow').trim() || snow;
       rim = style.getPropertyValue('--snow-rim').trim() || rim;
+      settled = style.getPropertyValue('--snow-heap').trim() || settled;
     };
 
     const left = () => at!.x + SEAT.x - (PILE_COLUMNS * COLUMN) / 2;
@@ -135,11 +137,11 @@ export function SnowCursor() {
       ctx.shadowColor = `rgb(${rim} / 0.35)`;
       ctx.shadowBlur = 3;
       ctx.shadowOffsetY = 1;
-      ctx.fillStyle = `rgb(${snow})`;
+      ctx.fillStyle = `rgb(${settled})`;
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.lineWidth = 0.8;
-      ctx.strokeStyle = `rgb(${rim} / 0.6)`;
+      ctx.strokeStyle = `rgb(${rim} / 0.9)`;
       ctx.stroke();
     };
 

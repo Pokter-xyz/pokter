@@ -18,7 +18,8 @@ test('in season it snows on the home page alone, and Scout wears a cap everywher
   // The snow that gathers on the pointer is above the page, so it must not take the pointer's events.
   await expect(page.locator('[data-snow-cursor]')).toHaveCSS('pointer-events', 'none');
   await expect(page.getByRole('button', { name: 'Ask Scout', exact: true }).locator('[data-winter-cap]')).toHaveCount(1);
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(222, 232, 240)');
+  // The page keeps its own paper under the snow.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(243, 241, 235)');
 
   await page.goto('/methodology');
   await expect(page.getByRole('button', { name: 'Ask Scout', exact: true }).locator('[data-winter-cap]')).toHaveCount(1);

@@ -15,9 +15,10 @@ import { useWinter } from './useWinter';
  * crystals; a slow wind moves all of it, a pointer passing through drags it
  * along (and gathers some: `SnowCursor`), and scrolling carries the near flakes further than the far ones.
  *
- * White on cream is nothing at all, so in the light theme the page's
- * paper turns a pale winter blue while this is on it, and each flake has a
- * soft cold edge. The colours are in globals.css, under `.winter-snow`.
+ * White on cream is nothing at all, so in the light theme the falling snow
+ * is a soft blue-grey, solid to its edge: a white grain with a cold rim was
+ * tried and read as a bubble. The colours are in globals.css, under
+ * `.winter-snow`.
  *
  * Flakes dim as they pass the middle of the window, where the words are: a
  * bright grain beside small text reads as a full stop.
@@ -90,7 +91,7 @@ function crystal(line: string): HTMLCanvasElement {
 
 function make(width: number, height: number): Flake {
   const depth = Math.random() ** 1.5;
-  const isCrystal = Math.random() < 0.13;
+  const isCrystal = Math.random() < 0.2;
   return {
     x: Math.random() * width,
     y: Math.random() * height,

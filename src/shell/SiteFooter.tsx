@@ -14,9 +14,11 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
   {
     title: 'Product',
     links: [
+      { href: '/features', label: 'All features' },
       { href: '/discover', label: 'Discover agents' },
       { href: '/requests', label: 'Requests' },
       { href: '/compare', label: 'Compare' },
+      { href: '/check', label: 'Check a token' },
       { href: '/watch', label: 'Venus liquidation alerts' },
       { href: '/proof', label: 'Production proof' },
       { href: '/board', label: 'PokterBoard' },
@@ -41,7 +43,7 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
   {
     title: 'Resources',
     links: [
-      /* The three starting points first: they are where somebody new, or an assistant reading for them, should land. */
+      /* The guides first: they are where somebody new, or an assistant reading for them, should land. */
       ...GUIDES.map((g) => ({ href: g.href, label: g.title })),
       { href: '/how-it-works', label: 'How it works' },
       { href: '/methodology', label: 'Methodology' },
@@ -190,7 +192,8 @@ export function CompactFooter() {
   const links = [
     { href: '/agents', label: 'All agents' },
     { href: '/requests', label: 'Requests' },
-    /* The three starting points, from every page: the full footer, which lists each, is on the home page only. */
+    /* What Pokter does and how to do it, from every page: the full footer, which lists each guide, is on the home page only. */
+    { href: '/features', label: 'Features' },
     { href: '/guides', label: 'Guides' },
     { href: '/how-it-works', label: 'How it works' },
     { href: '/methodology', label: 'Methodology' },

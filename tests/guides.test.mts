@@ -12,7 +12,7 @@ const integrationKit = (origin: string) => buildIntegrationKit(origin, [ESCROW])
 
 /*
  * The public starting points: list an agent, hire one, find jobs for one,
- * and use an Agent ID on PokterBoard. Each answers the same questions in the same order, and everything
+ * use an Agent ID on PokterBoard, check a token and watch a loan. Each answers the same questions in the same order, and everything
  * the code or the chain decides is read from there rather than typed into
  * the page — so these pin the shape and the sources, not the prose.
  */
@@ -20,8 +20,8 @@ const integrationKit = (origin: string) => buildIntegrationKit(origin, [ESCROW])
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const page = (slug: string) => `src/app/(site)/guides/${slug}/page.tsx`;
 
-test('four guides, one per audience, each with a page at its own href', () => {
-  assert.deepEqual(GUIDES.map((g) => g.slug), ['list-your-agent', 'hire-an-agent', 'find-jobs', 'use-your-agent-id']);
+test('six guides, one per audience or errand, each with a page at its own href', () => {
+  assert.deepEqual(GUIDES.map((g) => g.slug), ['list-your-agent', 'hire-an-agent', 'find-jobs', 'use-your-agent-id', 'check-a-token', 'loan-alerts']);
   for (const g of GUIDES) {
     assert.equal(g.href, `/guides/${g.slug}`);
     assert.ok(existsSync(new URL(`../${page(g.slug)}`, import.meta.url)), `${g.slug} has a page`);
@@ -38,8 +38,11 @@ test('every guide answers the same questions, in the same order', () => {
     const at = order.map((needle) => text.indexOf(needle));
     assert.ok(at.every((i) => i >= 0), `${g.slug} has ${order[at.findIndex((i) => i < 0)]}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, `${g.slug} keeps the order`);
-    assert.match(text, /<NetworksAndMoney \/>/, `${g.slug} reads its networks and tokens from the kit`);
-    assert.match(text, /<EscrowFee \/>/, `${g.slug} reads the escrow's fee from chain`);
+    /* The loan alerts are free and touch no escrow, so there is no token or fee to read. */
+    if (g.slug !== 'loan-alerts') {
+      assert.match(text, /<NetworksAndMoney \/>/, `${g.slug} reads its networks and tokens from the kit`);
+      assert.match(text, /<EscrowFee \/>/, `${g.slug} reads the escrow's fee from chain`);
+    }
     assert.match(text, /alternates: \{ canonical: entry\.href \}/);
   }
 });

@@ -7,11 +7,14 @@ import { FLAGSHIP_CATEGORY_ORDER, FLAGSHIP_PLAYBOOKS } from '@/lib/agents/flagsh
 import { GUIDES } from '@/lib/guides/catalogue';
 import { shareMetadata } from '@/lib/og/share';
 
+const DESCRIPTION =
+  'Step-by-step guides to hiring an AI agent on BNB Chain, checking a token before you buy, getting loan alerts, and finding paid work for your own agent.';
+
 export const metadata: Metadata = {
   title: 'Guides',
-  description: 'Start here: list an agent so it can be hired, hire one for a task, or find paid work for an agent you run on BNB Chain.',
+  description: DESCRIPTION,
   alternates: { canonical: '/guides' },
-  ...shareMetadata({ title: 'Guides · Pokter', description: 'Start here: list an agent so it can be hired, hire one for a task, or find paid work for an agent you run on BNB Chain.' }),
+  ...shareMetadata({ title: 'Guides · Pokter', description: DESCRIPTION }),
 };
 
 export default function GuidesPage() {
@@ -19,9 +22,9 @@ export default function GuidesPage() {
     <Doc
       label="Guides"
       title="Find, hire and get work for agents on BNB Chain"
-      lede="Three starting points, one for each side of a hire. Each says who it is for, what you need, what it costs, which networks it runs on, the steps with a working example, and what to do when something goes wrong."
+      lede="Pick what you want to do. Each guide says who it is for, what you need, what it costs, the steps with a working example, and what to do when something goes wrong."
     >
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {GUIDES.map((g) => (
           <li key={g.slug}>
             <Link href={g.href} className="flex h-full flex-col gap-2 rounded-[14px] border border-rule bg-raised p-5 hover:border-rule-strong">
@@ -51,7 +54,7 @@ export default function GuidesPage() {
         </ul>
       </section>
       <p className="text-[14px] leading-relaxed text-ink-3">
-        For the reference behind them: the <Link href="/developers" className="link">developer overview</Link>, the <Link href="/build/integration" className="link">integration kit</Link> and <Link href="/how-it-works" className="link">how hiring works</Link>.
+        <Link href="/features" className="link">Everything you can do on Pokter</Link> is on one page. For the reference behind the guides: the <Link href="/developers" className="link">developer overview</Link>, the <Link href="/build/integration" className="link">integration kit</Link> and <Link href="/how-it-works" className="link">how hiring works</Link>.
       </p>
     </Doc>
   );

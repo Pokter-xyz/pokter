@@ -15,10 +15,12 @@ import { siteUrl } from '@/lib/site';
  *
  * Agent pages are the reason this exists: they are the only pages carrying
  * evidence about a specific agent, and without a sitemap nothing outside
- * Pokter can find them. The three guides are the public starting points
- * and come first after the home page; the requests board, the integration
+ * Pokter can find them. The features page and the guides are the public
+ * starting points and come first after the home page; the requests board, the integration
  * kit and the MCP pages were missing until a review found them absent, and
- * PokterBoard, the catalogue and the services list after a second.
+ * PokterBoard, the catalogue and the services list after a second, and the
+ * loan alerts after a third. A pilot page that asks not to be indexed
+ * (/trading) stays out.
  *
  * A date is given only where one is known. Every entry used to carry the
  * time of the request, which says every page changed a moment ago and so
@@ -34,12 +36,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const fixed = [
     { path: '', priority: 1 },
+    { path: '/features', priority: 0.9 },
     { path: '/guides', priority: 0.9 },
     ...GUIDES.map((g) => ({ path: g.href, priority: 0.9 })),
     { path: '/discover', priority: 0.9 },
     { path: '/agents', priority: 0.8 },
     { path: '/board', priority: 0.9 },
     { path: '/check', priority: 0.8 },
+    { path: '/watch', priority: 0.8 },
     ...Object.keys(FLAGSHIP_PLAYBOOKS).map((category) => ({ path: `/task-guides/${category}`, priority: 0.7 })),
     { path: '/requests', priority: 0.8 },
     { path: '/services', priority: 0.6 },
@@ -51,6 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/build/integration', priority: 0.7 },
     { path: '/mcp', priority: 0.7 },
     { path: '/connect', priority: 0.6 },
+    { path: '/developers/delivery-checks', priority: 0.5 },
     { path: '/evaluators', priority: 0.7 },
     { path: '/evaluators/challenge', priority: 0.7 },
     { path: '/compare', priority: 0.5 },

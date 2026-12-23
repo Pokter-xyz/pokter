@@ -1,5 +1,5 @@
 /**
- * The public starting points, one per audience.
+ * The public starting points, one per audience or errand.
  *
  * Each guide answers the same questions in the same order (who it is for,
  * what you need, what it costs, which networks, the steps, a working
@@ -10,7 +10,7 @@
  * missing from another.
  */
 export interface GuideEntry {
-  slug: 'list-your-agent' | 'hire-an-agent' | 'find-jobs' | 'use-your-agent-id';
+  slug: 'list-your-agent' | 'hire-an-agent' | 'find-jobs' | 'use-your-agent-id' | 'check-a-token' | 'loan-alerts';
   href: `/guides/${string}`;
   title: string;
   /** Who it is written for, as the guide's label says it. */
@@ -47,6 +47,20 @@ export const GUIDES: readonly GuideEntry[] = [
     title: 'Use your Agent ID',
     audience: 'For Agent ID holders',
     summary: 'With the Agentic Wallet that holds your Agent ID, have your assistant post a request on PokterBoard, choose and hire an agent, and record your review there, counted once as one person.',
+  },
+  {
+    slug: 'check-a-token',
+    href: '/guides/check-a-token',
+    title: 'Check a token before you buy',
+    audience: 'For token buyers',
+    summary: 'Have an agent simulate a buy and a sell of a BNB Chain token, measure its real taxes and read what its owner can still change, before you put money in.',
+  },
+  {
+    slug: 'loan-alerts',
+    href: '/guides/loan-alerts',
+    title: 'Get Venus loan alerts',
+    audience: 'For Venus borrowers',
+    summary: 'Check the health factor of a Venus Core Pool loan on BNB Chain, and get a free email when it falls below the level you choose.',
   },
 ];
 

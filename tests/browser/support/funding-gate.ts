@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { expect, type Locator, type Page } from '@playwright/test';
 import { parseUnits } from 'viem';
 
@@ -84,6 +86,8 @@ export async function reachPrice(page: Page, options: HireOptions = {}): Promise
       return route.abort('blockedbyclient');
     },
   );
+  // Prices are limited per visitor, by the address the host passes on. Each test is its own visitor, as each buyer is.
+  await page.setExtraHTTPHeaders({ 'fly-client-ip': randomUUID() });
   // The browser and the chain on the server's clock: the quote it signs is checked against the browser's.
   await alignBrowserClock(page);
   await installMockWallet(page, { address: BUYER, chainId: TEST_AGENT.chainId, ...options.wallet });

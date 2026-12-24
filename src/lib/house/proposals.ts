@@ -136,7 +136,7 @@ export interface HouseProposalDeps {
   readToken(address: Address): Promise<TokenContractRead>;
   /**
    * Whether a wallet on BNB Chain mainnet holds a Venus Core position or
-   * PancakeSwap v3 liquidity (`hasMainnetPosition`). Throws when the chain
+   * open PancakeSwap v3 liquidity (`hasMainnetPosition`). Throws when the chain
    * could not be read. Absent where positions cannot be read at all.
    */
   hasPosition?(kind: PositionKind, wallet: Address): Promise<boolean>;
@@ -485,7 +485,7 @@ export function brinkwatchNote(subject: string): string {
 export function centrelineNote(subject: string): string {
   return [
     HOUSE_RUN('Centreline'),
-    `It would check every PancakeSwap v3 position of ${subject}, in the wallet or staked in the farm: whether each is in range, how far price must move to re-enter, what it holds and is worth, its uncollected fees, and a same-width re-centre plan on today’s price, read at a stated block.`,
+    `It would check the PancakeSwap v3 positions of ${subject}, in the wallet or staked in the farm, up to 20 with open ones first: whether each is in range, how far price must move to re-enter, what it holds and is worth, its uncollected fees, and a same-width re-centre plan on today’s price, read at a stated block.`,
     'Read-only: it never signs or moves funds.',
   ].join(' ');
 }
@@ -530,7 +530,7 @@ export const CENTRELINE_PROPOSER: HouseProposer = {
   agentId: HOUSE_MAINNET_AGENT_IDS.centreline,
   category: 'rebalancing',
   deliverDays: 1,
-  subject: positionSubject('Centreline', 'pancake-v3', LIQUIDITY_ASK, 'PancakeSwap liquidity', 'holds no PancakeSwap v3 position'),
+  subject: positionSubject('Centreline', 'pancake-v3', LIQUIDITY_ASK, 'PancakeSwap liquidity', 'has no open PancakeSwap v3 position that Centreline can find'),
   note: centrelineNote,
 };
 

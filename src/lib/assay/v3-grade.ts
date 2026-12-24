@@ -99,16 +99,19 @@ export function statusOf(position: Pick<V3Position, 'open' | 'inRange'>): RangeS
 /**
  * Whether the answer says it stopped short.
  *
- * An agent may cap how many positions it reads, and Centreline says so
- * ("Only the first 20 positions were read."). A position missing from a
+ * An agent may cap how many positions it lists, and Centreline says so
+ * ("This report covers 20 of 246 positions, open ones first."; before that,
+ * "Only the first 20 positions were read."). A position missing from a
  * truncated answer is a limit the agent declared, not a position it
  * overlooked, so it is set aside instead of counted against it. Pokter
- * reads fewer positions than that cap, so this should stay rare.
+ * samples wallets that hold no more than that cap, so this should stay
+ * rare.
  */
+const TRUNCATED = /only the first \d+ positions|covers [\d,]+ of [\d,]+ positions/i;
+
 export function answerTruncated(answer: { text: string | null; data: Record<string, unknown> | null }): boolean {
   const note = answer.data?.note;
-  if (typeof note === 'string' && /only the first \d+ positions/i.test(note)) return true;
-  return typeof answer.text === 'string' && /only the first \d+ positions/i.test(answer.text);
+  return [note, answer.text].some((said) => typeof said === 'string' && TRUNCATED.test(said));
 }
 
 export function readV3Answer(answer: { text: string | null; data: Record<string, unknown> | null }): Map<string, string> {
@@ -258,7 +261,7 @@ export function gradePaidV3Scenarios(input: {
     const scenario = `#${position.id}`;
     if (observed === null) {
       return truncated
-        ? { ...base, scenario, expected: { status: expected, ...at }, observed: null, excerpt: null, pass: false, outcome: 'not-comparable', reason: `The answer says it read only its first positions and does not reach this one, so it is not counted. Pokter read it as ${expected}.` }
+        ? { ...base, scenario, expected: { status: expected, ...at }, observed: null, excerpt: null, pass: false, outcome: 'not-comparable', reason: `The answer says it does not cover every position and leaves this one out, so it is not counted. Pokter read it as ${expected}.` }
         : { ...base, scenario, expected: { status: expected, ...at }, observed: null, excerpt: null, pass: false, outcome: 'unanswered', reason: `The answer does not mention this position. Pokter read it as ${expected} at block ${input.reading!.block}.` };
     }
     const pass = observed === expected;

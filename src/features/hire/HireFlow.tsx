@@ -474,7 +474,8 @@ export function HireFlow(props: HireFlowProps) {
       {button}
     </Receipt>
   );
-  const moneySteps = <MoneySteps agentName={name} deliverySeconds={deliverySeconds} disputeSeconds={disputeWindow.data ?? null} relayed={!hire.needsQuote} paid={job !== null} />;
+  /* Another job's times are its own: its deadline is stated on the left, and nothing here is guessed for it. */
+  const moneySteps = (!job || paid?.fromForm) && <MoneySteps deliverySeconds={deliverySeconds} disputeSeconds={disputeWindow.data ?? null} relayed={!hire.needsQuote} paid={job !== null} />;
   const task = job ? job.task : hire.outboundTask;
   const asked = task.trim() && (
     <Part title="What you asked for">
@@ -484,7 +485,7 @@ export function HireFlow(props: HireFlowProps) {
 
   // ── The page ──────────────────────────────────────────
   return (
-    <CheckoutFrame agent={props.agent} embedded={props.embedded} receipt={receipt} action={button}>
+    <CheckoutFrame agent={props.agent} embedded={props.embedded} receipt={receipt} below={moneySteps} action={button}>
       {/* Where the page returns to when paying starts. Out of the flow, so it takes no gap of its own. */}
       <div ref={top} className="absolute top-0 scroll-mt-24" />
       <ConversionBeacon event="hire_opened" chainId={props.agent.chainId} tokenId={props.agent.tokenId} escrowChainId={escrowChainId} />
@@ -492,8 +493,6 @@ export function HireFlow(props: HireFlowProps) {
         <>
           <PaidHire hire={hire} job={job} agentName={job.agentName} txUrl={(hash) => `${explorerBaseFor(job.chainId)}/tx/${hash}`} />
           {asked}
-          {/* Another job's times are its own: its deadline is stated above, and nothing here is guessed for it. */}
-          {paid?.fromForm && moneySteps}
         </>
       ) : busy ? (
         <>
@@ -516,7 +515,6 @@ export function HireFlow(props: HireFlowProps) {
             )}
           </div>
           {asked}
-          {moneySteps}
         </>
       ) : (
         <>
@@ -633,6 +631,16 @@ export function HireFlow(props: HireFlowProps) {
                 </span>
               </Notice>
             ))}
+            {/*
+              A buyer who asked Nagi to trade paid for a session its signed
+              terms forbade; it made no trade, correctly. Said here, while
+              the brief can still change.
+            */}
+            {asksToTransact(hire.task) && (
+              <Notice tone="watch" title="Your brief asks for trades, and these terms forbid them">
+                Every hire through Pokter is signed under these terms: &ldquo;{POKTER_TERMS.quality_standards}&rdquo; An agent that keeps its terms will report on what it would do and make no transaction. Ask for an analysis or a plan instead, or hire knowing that no trade will be made.
+              </Notice>
+            )}
             {/*
               The agent's answer to this exact brief, before any wallet. The
               brief stays as written; nothing is changed or resent for the
@@ -775,63 +783,63 @@ export function HireFlow(props: HireFlowProps) {
             )}
           </Part>
 
-          <Part id="checkout-check" title="Check before you pay">
-            {props.warnings.length > 0 && (
-              <Notice tone="watch" title="Pokter does not recommend this hire without reading this" action={<Checkbox checked={hire.riskAccepted} onChange={(e) => hire.setRiskAccepted(e.target.checked)} label="I understand, and want to hire anyway" />}>
-                <ul className="flex list-disc flex-col gap-1 pl-5">
-                  {props.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              </Notice>
-            )}
-            {/*
-              A buyer who asked Nagi to trade paid for a session its signed
-              terms forbade; it made no trade, correctly. Said here, while
-              the brief can still change.
-            */}
-            {asksToTransact(hire.task) && (
-              <Notice tone="watch" title="Your brief asks for trades, and these terms forbid them">
-                Every hire through Pokter is signed under these terms: &ldquo;{POKTER_TERMS.quality_standards}&rdquo; An agent that keeps its terms will report on what it would do and make no transaction. Ask for an analysis or a plan instead, or hire knowing that no trade will be made.
-              </Notice>
-            )}
-            {props.campaignLive && passkey && (
-              <Notice tone="watch" title="Entering Set and Earn? Use the wallet you registered">
-                A passkey wallet only works on Pokter, so its hires cannot be matched with a second marketplace, and the campaign disqualifies second wallets. Connect the browser or mobile wallet you registered.{' '}
-                <Link href="/set-and-earn" className="link">
-                  The campaign steps
-                </Link>
-              </Notice>
-            )}
-            {/*
-              A brief nobody could check used to look exactly like one the
-              agent had agreed to. It is said as that now, and paying for it
-              is the buyer's explicit choice, for this request only: any edit
-              to the brief, provider or network clears the tick.
-            */}
-            {unverified && (
-              <Notice
-                tone="watch"
-                title={`Nobody has confirmed ${name} can use this brief`}
-                action={<Checkbox checked={hire.unverifiedOverride} onChange={(e) => hire.setUnverifiedOverride(e.target.checked)} label="Fund it anyway, without the agent confirming this brief" />}
-              >
-                {unverified.message} If it cannot use the brief, nothing is delivered and you reclaim the budget after the deadline, which ties the money up until then.
-              </Notice>
-            )}
-            <div className={cn('-mx-3 flex flex-col gap-0.5 transition-opacity', !priced && 'opacity-55')}>
-              <Tick checked={priced && hire.briefConfirmed} disabled={!priced} onChange={hire.confirmBrief}>
-                {hire.compiled?.ok && !briefIsVerbatim(hire.compiled) ? `What ${name} receives is exactly what I want done.` : 'The brief says exactly what I want done.'}
-              </Tick>
-              <Tick checked={priced && amountAgreed} disabled={!priced || Boolean(unpayable) || cover !== 'yes'} onChange={agreeAmount}>
-                {priced && cost ? `I’m paying ${words?.atMost ? 'at most ' : ''}${cost} to hire ${name} on ${networkLabel}.` : 'The amount, the agent and the network are right.'}
-              </Tick>
-            </div>
-            <FullDetails hire={hire} agent={props.agent} escrow={props.escrow} networkLabel={networkLabel} payable={payable} swap={swap} service={service} deadline={deadline} networkFee={networkFee} walletSteps={walletSteps()}>
-              {reviewProofSpec ? <ProofRunCheckPanel spec={reviewProofSpec} /> : <CheckCoverage category={props.agent.category} quote={hire.reviewQuote} />}
-            </FullDetails>
-          </Part>
-
-          {moneySteps}
+{/*
+            Nothing to tick before there is a price: a greyed-out box reads as
+            one that should work and does not. What Pokter warns about the
+            agent is still said from the start, because it is a reason not to
+            ask at all; its box comes with the others.
+          */}
+          {(priced || props.warnings.length > 0 || (props.campaignLive && passkey)) && (
+            <Part id="checkout-check" title={priced ? 'Check before you pay' : undefined}>
+              {props.warnings.length > 0 && (
+                <Notice tone="watch" title="Pokter does not recommend this hire without reading this" action={priced ? <Checkbox checked={hire.riskAccepted} onChange={(e) => hire.setRiskAccepted(e.target.checked)} label="I understand, and want to hire anyway" /> : undefined}>
+                  <ul className="flex list-disc flex-col gap-1 pl-5">
+                    {props.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
+              {props.campaignLive && passkey && (
+                <Notice tone="watch" title="Entering Set and Earn? Use the wallet you registered">
+                  A passkey wallet only works on Pokter, so its hires cannot be matched with a second marketplace, and the campaign disqualifies second wallets. Connect the browser or mobile wallet you registered.{' '}
+                  <Link href="/set-and-earn" className="link">
+                    The campaign steps
+                  </Link>
+                </Notice>
+              )}
+              {priced && (
+                <div className="anim-fade flex flex-col gap-3">
+                  {/*
+                    A brief nobody could check used to look exactly like one the
+                    agent had agreed to. It is said as that now, and paying for it
+                    is the buyer's explicit choice, for this request only: any edit
+                    to the brief, provider or network clears the tick.
+                  */}
+                  {unverified && (
+                    <Notice
+                      tone="watch"
+                      title={`Nobody has confirmed ${name} can use this brief`}
+                      action={<Checkbox checked={hire.unverifiedOverride} onChange={(e) => hire.setUnverifiedOverride(e.target.checked)} label="Fund it anyway, without the agent confirming this brief" />}
+                    >
+                      {unverified.message} If it cannot use the brief, nothing is delivered and you reclaim the budget after the deadline, which ties the money up until then.
+                    </Notice>
+                  )}
+                  <div className="-mx-3 flex flex-col gap-0.5">
+                    <Tick checked={hire.briefConfirmed} onChange={hire.confirmBrief}>
+                      {hire.compiled?.ok && !briefIsVerbatim(hire.compiled) ? `What ${name} receives is exactly what I want done.` : 'The brief says exactly what I want done.'}
+                    </Tick>
+                    <Tick checked={amountAgreed} disabled={Boolean(unpayable) || cover !== 'yes'} onChange={agreeAmount}>
+                      {cost ? `I’m paying ${words?.atMost ? 'at most ' : ''}${cost} to hire ${name} on ${networkLabel}.` : 'The amount, the agent and the network are right.'}
+                    </Tick>
+                  </div>
+                  <FullDetails hire={hire} agent={props.agent} escrow={props.escrow} networkLabel={networkLabel} payable={payable} swap={swap} service={service} deadline={deadline} networkFee={networkFee} walletSteps={walletSteps()}>
+                    {reviewProofSpec ? <ProofRunCheckPanel spec={reviewProofSpec} /> : <CheckCoverage category={props.agent.category} quote={hire.reviewQuote} />}
+                  </FullDetails>
+                </div>
+              )}
+            </Part>
+          )}
         </>
       )}
     </CheckoutFrame>
@@ -949,7 +957,7 @@ function CheckoutButton({ action, switching, disabled, onPress }: { action: Chec
   );
 }
 
-function Tick({ checked, disabled, onChange, children }: { checked: boolean; disabled: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) {
+function Tick({ checked, disabled = false, onChange, children }: { checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children: React.ReactNode }) {
   return (
     <label className={cn('flex items-start gap-3.5 rounded-[12px] px-3 py-2.5 text-[15px] leading-snug', disabled ? 'cursor-default' : 'cursor-pointer hover:bg-sunken/55')}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-5 shrink-0 accent-ink" />

@@ -22,6 +22,24 @@ test('the MCP tools the pages describe are exactly the ones the server offers', 
   expect(MCP_TOOL_SUMMARIES.map(([name]) => name).sort()).toEqual(result.tools.map((tool) => tool.name).sort());
 });
 
+test('a share picture with live figures is drawn when it is asked for, not during the build', async ({ page, request }) => {
+  for (const path of ['/discover', '/leaderboard', '/methodology']) {
+    await page.goto(path);
+    const address = await page.locator('meta[property="og:image"]').first().getAttribute('content');
+    const url = new URL(address!);
+    const picture = await request.get(url.pathname + url.search);
+    expect(picture.status(), path).toBe(200);
+    expect(picture.headers()['content-type'], path).toContain('image/png');
+    // A production server marks anything it answers from the build.
+    expect(picture.headers()['x-nextjs-cache'], path).toBeUndefined();
+  }
+});
+
+test('a misspelled Discover link that was shared reaches Discover, with its filters', async ({ page }) => {
+  await page.goto('/dicover?category=token-safety');
+  await expect(page).toHaveURL(/\/discover\?category=token-safety$/);
+});
+
 test('@after-deadline the server clock moves when the run asks it to', async ({ page }) => {
   // The page reads the server's clock: after the deadline it renders its closed state.
   await page.goto('/set-and-earn');

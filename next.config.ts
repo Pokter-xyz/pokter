@@ -208,6 +208,8 @@ const nextConfig: NextConfig = {
       // Briefs became Requests: the page lists work people want done; a brief is what you write inside one.
       ['/briefs', '/requests'],
       ['/briefs/:id', '/requests/:id'],
+      // A misspelling in a link that was shared publicly.
+      ['/dicover', '/discover'],
     ];
     return [
       /*

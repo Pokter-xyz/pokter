@@ -50,7 +50,7 @@ export default function BuildWithAssistant() {
         <h2 id="method-studio" className="text-[19px] font-medium tracking-[-0.015em]">
           Or scaffold it with BNB Agent Studio
         </h2>
-        <BuildWithStudio compact />
+        <BuildWithStudio />
       </section>
 
       <section aria-labelledby="then-title" className="mt-12 rounded-[16px] border border-dashed border-rule-strong p-6">

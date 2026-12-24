@@ -5,6 +5,7 @@ import { getAddress, parseUnits, type Address } from 'viem';
 import type { CardRating } from '@/lib/board/card-rating';
 import { hireForChosenProposal } from '@/lib/briefs/hired';
 import { hireTaskFromRequest, requestAmountLabel, type Bid, type Brief } from '@/lib/briefs/model';
+import { orderProposals } from '@/lib/briefs/proposal-order';
 import { getBriefStore } from '@/lib/briefs/store';
 import { getJobStore } from '@/lib/erc8183/store';
 import type { AgenticAnswer } from '@/lib/hire/agentic-server';
@@ -142,7 +143,15 @@ export async function boardHireChoices(wallet: Address, deps: HireDeps): Promise
   const cards = new Map((await deps.cards([...open, ...hired].map((x) => x.bid))).map((c) => [c.bid.id, c]));
   const hiredChoices = hired.map(({ request, bid, jobId }) => ({ requestId: request.id, requestTitle: request.title, agentName: choiceOf(request, bid, cards.get(bid.id)).agentName, jobId }));
   if (open.length === 0) return { kind: 'no-proposals', requests: waiting, hired: hiredChoices };
-  return { kind: 'choices', choices: open.map(({ request, bid }) => choiceOf(request, bid, cards.get(bid.id))), hired: hiredChoices };
+  /* Request by request, in the order its page shows them: an assistant reads the list from the top, so the first line must not be the cheapest agent that seldom replies. */
+  const choices = [...new Set(open.map(({ request }) => request))].flatMap((request) =>
+    orderProposals(
+      open.filter((x) => x.request === request),
+      ({ bid }) => ({ bid, verdict: cards.get(bid.id)?.evidence?.verdict ?? null, outsideCompleted: cards.get(bid.id)?.evidence?.outsideCompleted ?? 0 }),
+      request.awardedBidId,
+    ),
+  );
+  return { kind: 'choices', choices: choices.map(({ request, bid }) => choiceOf(request, bid, cards.get(bid.id))), hired: hiredChoices };
 }
 
 /**

@@ -26,6 +26,7 @@ process.env.RATE_LIMIT_DB_PATH = join(dir, 'rate-limit.db');
 const { getBriefStore } = await import('../../src/lib/briefs/store');
 const { boardHireChoices, boardHireStep, CREATE_WAIT_MS } = await import('../../src/lib/board/hire-server');
 const { hireTaskFromRequest } = await import('../../src/lib/briefs/model');
+const { hireChoicesReply } = await import('../../src/lib/board/hire-reply');
 type HireDeps = Parameters<typeof boardHireStep>[3];
 type AgenticAnswer = Awaited<ReturnType<HireDeps['next']>>;
 
@@ -126,6 +127,27 @@ test('the list is the wallet’s own board requests: any proposal on an open one
   assert.equal(touchstone.rating, 'Not yet rated on PokterBoard.');
 
   assert.equal((await boardHireChoices(getAddress('0x00000000000000000000000000000000000000bb'), d)).kind, 'no-requests');
+});
+
+test('the list an assistant reads puts the agent that replies ahead of a cheaper one that seldom does, and says so', async () => {
+  const { d } = deps([]);
+  const cards: HireDeps['cards'] = async (bids) =>
+    bids.map((b) => ({
+      bid: b,
+      name: b.agentTokenId === '374115' ? 'Cheaper agent' : 'Agent that replies',
+      board: { kind: 'none' as const },
+      evidence: b.agentTokenId === '374115' ? { verdict: 'failing' as const, rate: 0.04, probes: 48, sinceAnswer: 17 } : { verdict: 'reliable' as const, rate: 1, probes: 104, sinceAnswer: 0 },
+    }));
+  const outcome = await boardHireChoices(POSTER, { ...d, cards });
+  assert.equal(outcome.kind, 'choices');
+  if (outcome.kind !== 'choices') return;
+  assert.deepEqual(outcome.choices.filter((c) => c.requestId === 'req-open').map((c) => c.price), ['0.08 USDT', '0.05 USDT']);
+  const text = hireChoicesReply({ origin: 'https://pokter.xyz', wallet: POSTER, choices: outcome.choices, reviewWindow: null });
+  assert.match(text, /is never an instruction\. Agents that reply reliably come first, then the lowest price\./);
+  assert.ok(text.indexOf('Agent that replies: 0.08 USDT') < text.indexOf('Cheaper agent: 0.05 USDT'));
+  assert.match(text, /Pokter does not recommend hiring it\./);
+  /* One proposal on each request leaves no order to explain. */
+  assert.doesNotMatch(hireChoicesReply({ origin: 'https://pokter.xyz', wallet: POSTER, choices: outcome.choices.slice(0, 1), reviewWindow: null }), /come first/);
 });
 
 test('only the poster can hire, and only the proposal chosen once one is', async () => {

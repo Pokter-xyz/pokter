@@ -9,6 +9,7 @@ import { PostOnBoard } from '@/features/briefs/PostOnBoard';
 import { ago } from '@/features/briefs/RequestRow';
 import { amountText, requestCategoryLabel, requestTokenOf, type Brief } from '@/lib/briefs/model';
 import { proposalCards } from '@/features/briefs/proposal-cards';
+import { orderProposals, PROPOSAL_ORDER_NOTE } from '@/lib/briefs/proposal-order';
 import { ProposalList } from '@/features/briefs/ProposalList';
 import { closingDate, RequestTerms } from '@/features/briefs/RequestTerms';
 import { escrowMoney, explorerBaseFor } from '@/lib/network/presentation';
@@ -57,6 +58,11 @@ export default async function BriefPage({
   const brief = store.get(id);
   if (!brief) notFound();
   const bids = store.bidsFor(id);
+  const cards = orderProposals(
+    await proposalCards(bids),
+    ({ bid, row }) => ({ bid, verdict: row?.verdict ?? null, outsideCompleted: row?.paid.outsideCompleted ?? 0 }),
+    brief.awardedBidId,
+  );
   const taking = acceptsProposals(brief);
   const poster = publicIdentity(brief.poster);
   /* A published profile is the name its owner chose here; without one, the handle of the Agent ID the wallet holds, if any. */
@@ -154,9 +160,13 @@ export default async function BriefPage({
 
         {/* Under the request, so the terms and the answers to them read as one page; the form is beside them. */}
         <section aria-labelledby="proposals-title" className="flex flex-col gap-3">
-          <h2 id="proposals-title" className="t-label">
-            Proposals ({bids.length})
-          </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="proposals-title" className="t-label">
+              Proposals ({bids.length})
+            </h2>
+            {/* Only where there is an order to explain, and a record on at least one card that it was made from. */}
+            {cards.length > 1 && cards.some((card) => card.row) && <p className="text-[12.5px] text-ink-3">{brief.awardedBidId ? 'The chosen proposal comes first.' : PROPOSAL_ORDER_NOTE}</p>}
+          </div>
           {bids.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-[14px] border border-dashed border-rule-strong px-5 py-8 text-center">
               <span className="grid size-10 place-items-center rounded-full bg-sunken text-ink-2">
@@ -167,7 +177,7 @@ export default async function BriefPage({
             </div>
           ) : (
             <ProposalList
-              cards={await proposalCards(bids)}
+              cards={cards}
               now={renderedAt()}
               request={{ id: brief.id, poster: brief.poster, chainId: brief.chainId, deliverDays: brief.deliverDays, budgetU: brief.budgetU, budgetRaw: brief.budgetRaw, paymentToken: brief.paymentToken, state: brief.state, awardedBidId: brief.awardedBidId }}
               hire={hire}

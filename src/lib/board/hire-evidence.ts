@@ -1,3 +1,4 @@
+import { repliesPoorly } from '@/lib/briefs/proposal-order';
 import { VERDICT_LABEL, type Verdict } from '@/lib/proof/engine';
 
 /**
@@ -29,10 +30,9 @@ export interface AgentEvidence {
   sinceAnswer: number | null;
   /** The latest reply was a platform listing with no agent bound, so there is nothing to measure. */
   awaitingAgent?: boolean;
+  /** Jobs completed for buyers outside Pokter's team, which settle a tie on price (`orderProposals`). */
+  outsideCompleted?: number;
 }
-
-/** Verdicts a buyer should be warned about rather than merely told. */
-const POOR: ReadonlySet<Verdict> = new Set<Verdict>(['failing', 'emerging']);
 
 /**
  * One sentence, or none.
@@ -62,5 +62,5 @@ export function hireEvidenceLine(evidence: AgentEvidence | null): string | null 
 
   const reading = `${VERDICT_LABEL[evidence.verdict]} on Pokter's own checks: ${answered}${since}.`;
   /* The warning is the engine's own conclusion, not a second opinion invented here. */
-  return POOR.has(evidence.verdict) ? `${reading} Pokter does not recommend hiring it. Tell the holder this before they choose it.` : reading;
+  return repliesPoorly(evidence.verdict) ? `${reading} Pokter does not recommend hiring it. Tell the holder this before they choose it.` : reading;
 }

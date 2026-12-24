@@ -79,7 +79,7 @@ export async function GET(request: Request): Promise<Response> {
         name: card.name,
         board: card.board,
         /* The row was already read for the card; dropping it here is what left a Failing agent looking like a price. */
-        evidence: card.row ? { verdict: card.row.verdict, rate: card.row.rate, probes: card.row.probes, sinceAnswer: card.row.sinceAnswer, awaitingAgent: card.row.awaitingAgent } : null,
+        evidence: card.row ? { verdict: card.row.verdict, rate: card.row.rate, probes: card.row.probes, sinceAnswer: card.row.sinceAnswer, awaitingAgent: card.row.awaitingAgent, outsideCompleted: card.row.paid.outsideCompleted } : null,
       })),
     prepare: async (body) => {
       const response = await prepareHireRoute(inner('/api/hire/prepare', body));

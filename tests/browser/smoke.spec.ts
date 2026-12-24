@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 
 import { MCP_TOOL_SUMMARIES } from '../../src/lib/mcp/catalogue';
 
@@ -22,22 +22,33 @@ test('the MCP tools the pages describe are exactly the ones the server offers', 
   expect(MCP_TOOL_SUMMARIES.map(([name]) => name).sort()).toEqual(result.tools.map((tool) => tool.name).sort());
 });
 
-test('a share picture with live figures is drawn when it is asked for, not during the build', async ({ page, request }) => {
-  for (const path of ['/discover', '/leaderboard', '/methodology']) {
-    await page.goto(path);
-    const address = await page.locator('meta[property="og:image"]').first().getAttribute('content');
-    const url = new URL(address!);
-    const picture = await request.get(url.pathname + url.search);
-    expect(picture.status(), path).toBe(200);
-    expect(picture.headers()['content-type'], path).toContain('image/png');
-    // A production server marks anything it answers from the build.
-    expect(picture.headers()['x-nextjs-cache'], path).toBeUndefined();
+async function sharePicture(request: APIRequestContext, path: string): Promise<APIResponse> {
+  const html = await (await request.get(path)).text();
+  const address = /property="og:image" content="([^"]+)"/.exec(html)?.[1].replaceAll('&amp;', '&');
+  expect(address, `${path} names its share picture`).toBeTruthy();
+  const url = new URL(address!);
+  const picture = await request.get(url.pathname + url.search);
+  expect(picture.status(), path).toBe(200);
+  expect(picture.headers()['content-type'], path).toContain('image/png');
+  return picture;
+}
+
+test('a share picture with live figures is drawn when it is asked for', async ({ request }) => {
+  await sharePicture(request, '/methodology');
+});
+
+test('@production a share picture with live figures is not stored by the build', async ({ request }) => {
+  // The build has no figures, and Next marks whatever it answers from there.
+  expect((await sharePicture(request, '/requests')).headers()['x-nextjs-cache']).toBe('HIT');
+  for (const path of ['/methodology', '/discover', '/leaderboard']) {
+    expect((await sharePicture(request, path)).headers()['x-nextjs-cache'], path).toBeUndefined();
   }
 });
 
-test('a misspelled Discover link that was shared reaches Discover, with its filters', async ({ page }) => {
-  await page.goto('/dicover?category=token-safety');
-  await expect(page).toHaveURL(/\/discover\?category=token-safety$/);
+test('a misspelled Discover link that was shared goes to Discover, with its filters', async ({ request }) => {
+  const answer = await request.get('/dicover?category=token-safety', { maxRedirects: 0 });
+  expect(answer.status()).toBe(307);
+  expect(answer.headers().location).toMatch(/\/discover\?category=token-safety$/);
 });
 
 test('@after-deadline the server clock moves when the run asks it to', async ({ page }) => {

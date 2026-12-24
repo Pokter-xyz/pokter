@@ -24,7 +24,7 @@ import { rememberJob } from '@/lib/wallet/activity';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { assertEscrowSupportsToken, buildTokenHireCalls, confirmJobToken, nonDefaultHireToken } from '@/lib/erc8183/hire-calls';
 import { pathFundsToken } from '@/lib/network/hire-paths';
-import { displaySymbol, offeredTokens, type PaymentToken } from '@/lib/network/tokens';
+import { defaultHireToken, displaySymbol, offeredTokens, type PaymentToken } from '@/lib/network/tokens';
 import { planCommission, type CommissionPlan } from '@/lib/hire/commission-plan';
 import { AttemptOwnershipLost, DeadlineNotRecorded, finishableJob, fundingCoordinator, promptMovesMoney, reconcileAttempt, type AttemptSession, type BeginInput, type FundingAttempt, type KeyValue, type LockManagerLike, type UnreadableRecord } from '@/lib/hire/funding-journal';
 import { fundedJobRecord } from '@/lib/hire/funded-job';
@@ -40,7 +40,7 @@ import { HireFailure, isWalletRejection, type FailureLayer } from '@/lib/hire/fa
 import { useActiveWallet } from '@/lib/wallet/active';
 import { useQuery } from '@tanstack/react-query';
 import { useWalletFunding } from '@/lib/wallet/use-funding';
-import { planShortfallSwap } from '@/lib/wallet/external';
+import { chosenPayOption, planPayWith, type PayOption, type PaySourceId } from '@/lib/hire/pay-with';
 import type { HireStep } from '@/lib/wallet/external';
 import { attemptReader, hireFromExternalWallet, readDisputeWindow, resumeExternalFunding, revokeExternalWalletAllowance } from '@/lib/wallet/external';
 import { briefSourceFor, commissionTaskTemplates, templatesFromSkills, type CommissionTaskTemplate } from '@/lib/hire/taskTemplates';
@@ -684,33 +684,36 @@ export function useHire({
   );
 
   /*
-   * What the swap will cost, quoted before anything is signed.
+   * What a short wallet can pay with instead, and the most each would cost,
+   * worked out before anything is signed: a swap nobody was told about is a
+   * swap that happened to them, and one promised and not possible is worse.
    *
-   * Read-only, and asked for both kinds of wallet.
-   *
-   * It was external-only, on the grounds that the passkey path swaps
-   * inside its own batch and names the stage while it runs. But the
-   * question this answers is not "how will it be signed", it is "can
-   * this be bought at all" — and on testnet the answer is no, because
-   * the only WBNB/$U pool is empty. A passkey holder was told "Pokter
-   * will swap tBNB for the difference", clicked, and watched the hire
-   * stop. Gated on `paymentLow` so a funded wallet never pays for a
-   * PancakeSwap round trip, and keyed on the budget so moving the number
-   * re-quotes. A swap nobody was told about is a swap that happened to
-   * them; a swap promised and not possible is worse.
+   * Asked only while the wallet is short, so a funded one never waits on
+   * PancakeSwap, and keyed on the price so a changed budget is quoted again.
+   * A passkey wallet swaps only BNB, and only into $U.
    */
-  const swapPlan = useQuery({
-    queryKey: ['shortfall-swap-plan', escrowChainId, active.address, budget],
-    queryFn: () => planShortfallSwap(active.address!, budget, escrowChainId),
-    enabled:
-      active.mode !== null &&
-      Boolean(active.address) &&
-      funding.paymentLow &&
-      /* The swap buys $U; a USDT hire is never offered one. */
-      hireToken === null &&
-      budget > 0,
-    staleTime: 30_000,
+  const payToken = hireToken ?? defaultHireToken(escrowChainId);
+  const requiredRaw = hireToken && preQuote ? BigInt(preQuote.quote.intent.amountRaw) : budget > 0 ? parseUnits(String(budget), payToken?.decimals ?? 18) : 0n;
+  const shortOfToken = active.mode !== null && Boolean(active.address) && funding.paymentLow && requiredRaw > 0n && payToken !== null && !(active.mode === 'passkey' && hireToken);
+  const payWithPlan = useQuery({
+    queryKey: ['pay-with', escrowChainId, active.address, active.mode, payToken?.address ?? null, requiredRaw.toString()],
+    queryFn: () => planPayWith({
+      read: readClient(escrowChainId),
+      account: active.address as `0x${string}`,
+      payToken: payToken!,
+      requiredRaw,
+      nativeSymbol: nativeSymbolFor(escrowChainId),
+      nativeOnly: active.mode === 'passkey',
+    }),
+    enabled: shortOfToken,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
   });
+  const [payChoice, setPayChoice] = useState<PaySourceId | null>(null);
+  const payOptions = useMemo(() => (shortOfToken ? (payWithPlan.data?.options ?? []) : []).filter((o) => o.affordable), [shortOfToken, payWithPlan.data]);
+  const payOption = chosenPayOption(payOptions, payChoice);
+  /** The swap this hire began with, kept for the progress list while it runs. */
+  const [payingWith, setPayingWith] = useState<PayOption | null>(null);
 
   const isConfigFailure = Boolean(
     notificationDetail && /publicly fetchable|NEXT_PUBLIC_APP_URL/i.test(notificationDetail),
@@ -1182,7 +1185,9 @@ export function useHire({
     setHeldAfterFailure(null);
     setExternalStep(null);
     setRevoked(false);
-    let acquired = 0n;
+    setPayingWith(payOption);
+    /* What a swap bought for this hire, in words, once it is in the wallet. */
+    let acquired: string | null = null;
     /*
      * Run one funding attempt as its owner: refused while another tab funds
      * from this wallet or an earlier attempt is open; an unclear ending is
@@ -1462,11 +1467,14 @@ export function useHire({
             budgetU: budget,
             ttlSeconds: deliverySeconds,
             escrowChainId,
+            /* What the payment screen showed: the choice, and the most of it that may be spent. */
+            payWith: payOption ? { source: payOption.source, maxIn: payOption.maxIn } : undefined,
             /* Every wallet request first proves this tab still owns the attempt. */
             beforePrompt: (step) => {
               session.beforePrompt(step);
             },
-            onProgress: ({ step: reached, jobId: reachedId, sentHash, callsId, predictedJobId, description, expiredAt }) => {
+            onProgress: ({ step: reached, jobId: reachedId, sentHash, callsId, predictedJobId, description, expiredAt, acquiredRaw }) => {
+              if (acquiredRaw && payToken) acquired = `${formatUnits(acquiredRaw, payToken.decimals)} ${displaySymbol(payToken)}`;
               session.note({
                 ...(description ? { description } : {}),
                 ...(expiredAt !== undefined ? { fundableUntil: Number(expiredAt) } : {}),
@@ -1737,7 +1745,7 @@ export function useHire({
           calls: buildSwapCalls(quote, paymentToken, wallet.address),
           chainId: escrowChainId,
         });
-        acquired = shortfall;
+        acquired = `${formatUnits(shortfall, 18)} $U`;
         setStage('hiring');
       }
 
@@ -1830,7 +1838,7 @@ export function useHire({
       if (caught instanceof PendingFunding) {
         setPendingAttempt(caught.attempt);
         setReconcileNote(`The funding did not report a clear result (${caught.cause instanceof Error ? caught.cause.message.split('\n')[0].slice(0, 160) : 'no detail'}). It may have gone through. Pokter is checking the chain; nothing new can be funded from this wallet until it does.`);
-        setHeldAfterFailure(acquired > 0n ? formatUnits(acquired, 18) : null);
+        setHeldAfterFailure(acquired);
         setState('idle');
         /* After `run` returned, so the lock is free and this tab can settle it like any other. */
         if (caught.attempt) void recheckFunding(caught.attempt);
@@ -1839,8 +1847,11 @@ export function useHire({
       setErrorLayer(caught instanceof HireFailure ? caught.layer : isWalletRejection(caught) ? 'wallet' : null);
       setErrorCode(caught instanceof HireFailure ? caught.code ?? null : null);
       setError(caught instanceof HireFailure ? caught.message : walletActionError(caught, 'Commissioning'));
-      setHeldAfterFailure(acquired > 0n ? formatUnits(acquired, 18) : null);
+      setHeldAfterFailure(acquired);
       setState('error');
+      /* The balance and the costs on the payment screen are read again: a swap may have landed, or the price moved. */
+      void funding.query.refetch();
+      if (payOption) void payWithPlan.refetch();
     }
   };
 
@@ -2221,7 +2232,21 @@ export function useHire({
     hireToken,
     /** Why the quoted price cannot be funded here, when its token is not one Pokter funds. */
     hireTokenError: quotedToken.error,
-    swapPlan: swapPlan.data ?? null,
+    /** The token this hire is paid in. */
+    payToken,
+    /** What a short wallet can pay with, and which is chosen (`hire/pay-with`). */
+    payWith: {
+      needed: shortOfToken,
+      /* Null means the token has just arrived and the balance above is a moment old, so it is still being checked, not uncovered. */
+      checking: shortOfToken && !payWithPlan.data && !payWithPlan.isError,
+      failed: shortOfToken && !payWithPlan.data && payWithPlan.isError,
+      missingRaw: payWithPlan.data?.shortfallRaw ?? null,
+      options: payOptions,
+      chosen: payOption,
+      choose: setPayChoice,
+      retry: () => void payWithPlan.refetch(),
+    },
+    payingWith,
     setBudget,
     budgetValid,
     riskAccepted,

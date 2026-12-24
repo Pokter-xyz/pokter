@@ -7,12 +7,13 @@ import {
 } from 'viem';
 
 /**
- * Acquire the ERC-8183 payment token with BNB the user already holds.
+ * Acquire the token a hire is paid in with something the buyer already holds:
+ * BNB, or another dollar stablecoin.
  *
- * Escrow is denominated in `$U`. Without this, the mainnet hire flow asks
- * someone to go and buy United Stables elsewhere and come back, which most
- * people will not finish. The payment rail is unchanged — this only removes
- * the errand.
+ * The seller signs its price in one token and is paid in that token. Without
+ * this, somebody holding USDT is asked to go and buy $U elsewhere and come
+ * back, which most people will not finish. The payment rail is unchanged —
+ * this only removes the errand.
  *
  * Audit findings POK-017 to POK-022 cover this path.
  */
@@ -71,6 +72,26 @@ const FEE_TIERS = [100, 500, 2500, 10000] as const;
  * fill is allowed to cost.
  */
 export const SLIPPAGE_BPS = 100n;
+
+/**
+ * The same margin when one dollar stablecoin buys another. The two are worth
+ * the same, so there is no price to move between the quote and the signature
+ * and a full percent would only be room for a bad fill.
+ */
+export const STABLE_SLIPPAGE_BPS = 30n;
+
+/**
+ * The most a dollar stablecoin may cost over the dollars it buys, before the
+ * route is refused rather than offered.
+ *
+ * A thin pool still quotes: the 0.25% USDC/USDT pool asked 14,277 USDC for 50
+ * USDT when this was written. The cheapest tier hides that while it answers,
+ * so the limit is what holds on the day it does not.
+ */
+export const STABLE_PREMIUM_LIMIT_BPS = 100n;
+
+/** Where dollar stablecoins trade against each other; the wider tiers hold no depth. */
+const STABLE_FEE_TIERS = [100, 500] as const;
 
 /** POK-019. Long enough for a biometric prompt, short enough to bound staleness. */
 export const DEADLINE_SECONDS = 300;
@@ -141,14 +162,21 @@ const routerAbi = [
 ] as const;
 
 export interface SwapQuote {
-  /** Exact `$U` the swap will deliver. */
+  /** Exactly what the swap will deliver, in the token being bought. */
   amountOut: bigint;
-  /** BNB the pool wants right now. */
+  /** What the pool wants right now, in the token being spent. */
   amountIn: bigint;
-  /** The most BNB that can be taken, after slippage. */
+  /** The most that can be taken, after slippage. */
   amountInMaximum: bigint;
   /**
-   * The wrapped native token this quote was priced against.
+   * Whether the input is paid as native BNB, sent with the call and wrapped
+   * by the router. Otherwise the router pulls `tokenIn` from the buyer, who
+   * has to have approved it for `amountInMaximum`.
+   */
+  native: boolean;
+  /**
+   * The token this quote was priced against; the wrapped native token when
+   * BNB is spent.
    *
    * Carried rather than re-derived when the swap is built, so the
    * transaction can only execute against the token that was quoted.
@@ -161,10 +189,55 @@ export interface SwapQuote {
 }
 
 /**
- * The cheapest route to an exact amount of `$U`.
+ * Whether a quote failed because the pool said no, rather than because nobody
+ * could be asked. Only the first means there is no route: a rate-limited node
+ * used to reach the buyer as "there is no pool", a false statement about the
+ * chain. Read by name rather than by class: the client can come from another
+ * copy of viem, and then `instanceof` is false for every error.
+ */
+function poolRefused(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if (at.name === 'ContractFunctionRevertedError' || at.name === 'ContractFunctionZeroDataError') return true;
+  }
+  return false;
+}
+
+/** The cheapest fee tier that sells exactly `amountOut`, or null when no pool does. Throws when none could be asked. */
+async function cheapestTier(
+  client: PublicClient,
+  tokenIn: Address,
+  tokenOut: Address,
+  amountOut: bigint,
+  tiers: readonly number[],
+): Promise<{ amountIn: bigint; fee: number } | null> {
+  let best: { amountIn: bigint; fee: number } | null = null;
+  let unanswered = false;
+
+  for (const fee of tiers) {
+    try {
+      const { result } = await client.simulateContract({
+        address: PANCAKE_V3_QUOTER_V2,
+        abi: quoterAbi,
+        functionName: 'quoteExactOutputSingle',
+        args: [{ tokenIn, tokenOut, amount: amountOut, fee, sqrtPriceLimitX96: 0n }],
+      });
+      const amountIn = result[0] as bigint;
+      if (amountIn > 0n && (!best || amountIn < best.amountIn)) best = { amountIn, fee };
+    } catch (error) {
+      // No pool at this tier, or no route through it. Try the next.
+      if (!poolRefused(error)) unanswered = true;
+    }
+  }
+
+  if (!best && unanswered) throw new Error('SWAP_QUOTE_UNAVAILABLE');
+  return best;
+}
+
+/**
+ * The cheapest route from BNB to an exact amount of the payment token.
  *
- * POK-020: exact-output. The user needs a specific budget, so the amount of
- * `$U` is fixed and the BNB cost is what varies. An exact-input swap would
+ * POK-020: exact-output. The user needs a specific budget, so the amount
+ * bought is fixed and the BNB cost is what varies. An exact-input swap would
  * leave them holding dust and might still fall short of the budget.
  */
 export async function quoteBnbForPaymentToken(
@@ -180,43 +253,61 @@ export async function quoteBnbForPaymentToken(
    * mainnet address hid here.
    */
   const tokenIn = wrappedNative(client.chain?.id ?? 0);
-  let best: { amountIn: bigint; fee: number } | null = null;
-
-  for (const fee of FEE_TIERS) {
-    try {
-      const { result } = await client.simulateContract({
-        address: PANCAKE_V3_QUOTER_V2,
-        abi: quoterAbi,
-        functionName: 'quoteExactOutputSingle',
-        args: [
-          {
-            tokenIn,
-            tokenOut: paymentToken,
-            amount: amountOut,
-            fee,
-            sqrtPriceLimitX96: 0n,
-          },
-        ],
-      });
-      const amountIn = result[0] as bigint;
-      if (amountIn > 0n && (!best || amountIn < best.amountIn)) {
-        best = { amountIn, fee };
-      }
-    } catch {
-      // No pool at this tier, or no route through it. Try the next.
-    }
-  }
-
+  const best = await cheapestTier(client, tokenIn, paymentToken, amountOut, FEE_TIERS);
   if (!best) return null;
 
   return {
+    native: true,
     tokenIn,
     amountOut,
     amountIn: best.amountIn,
-    amountInMaximum: (best.amountIn * (10_000n + SLIPPAGE_BPS)) / 10_000n,
+    amountInMaximum: withMargin(best.amountIn, SLIPPAGE_BPS),
     fee: best.fee,
     quotedAt: Date.now(),
   };
+}
+
+/** A dollar stablecoin on one side of a swap. */
+export interface StableSide {
+  address: Address;
+  decimals: number;
+}
+
+/**
+ * The cheapest route from one dollar stablecoin to an exact amount of
+ * another, or null when there is none at a fair price.
+ *
+ * Only for two tokens held 1:1 to the dollar, which is what makes "fair" a
+ * number: the route may not cost more than `STABLE_PREMIUM_LIMIT_BPS` over
+ * the dollars it buys. One direct pool, never a path through a third token.
+ */
+export async function quoteStableForPaymentToken(
+  client: PublicClient,
+  from: StableSide,
+  to: StableSide,
+  amountOut: bigint,
+): Promise<SwapQuote | null> {
+  const best = await cheapestTier(client, from.address, to.address, amountOut, STABLE_FEE_TIERS);
+  if (!best) return null;
+
+  /* The two sides at one scale: a token's decimals are its own, never assumed to match. */
+  const spent = best.amountIn * 10n ** BigInt(to.decimals);
+  const bought = amountOut * 10n ** BigInt(from.decimals);
+  if (spent * 10_000n > bought * (10_000n + STABLE_PREMIUM_LIMIT_BPS)) return null;
+
+  return {
+    native: false,
+    tokenIn: from.address,
+    amountOut,
+    amountIn: best.amountIn,
+    amountInMaximum: withMargin(best.amountIn, STABLE_SLIPPAGE_BPS),
+    fee: best.fee,
+    quotedAt: Date.now(),
+  };
+}
+
+function withMargin(amountIn: bigint, bps: bigint): bigint {
+  return (amountIn * (10_000n + bps)) / 10_000n;
 }
 
 export interface SwapCall {
@@ -228,10 +319,13 @@ export interface SwapCall {
 /**
  * The calls that perform the swap.
  *
- * Two, and the second matters: `exactOutputSingle` is paid the *maximum*, and
- * the router keeps whatever it did not spend unless told otherwise.
- * `refundETH` returns the difference in the same transaction, so the user is
- * charged the real price rather than the worst-case one.
+ * Two when BNB is spent, and the second matters: `exactOutputSingle` is paid
+ * the *maximum*, and the router keeps whatever it did not spend unless told
+ * otherwise. `refundETH` returns the difference in the same transaction, so
+ * the user is charged the real price rather than the worst-case one.
+ *
+ * One when a token is spent: the router pulls only what the pool took, so
+ * there is nothing to send back.
  */
 export function buildSwapCalls(
   quote: SwapQuote,
@@ -240,10 +334,10 @@ export function buildSwapCalls(
 ): SwapCall[] {
   const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
 
-  return [
+  const swap: SwapCall[] = [
     {
       to: PANCAKE_V3_SWAP_ROUTER,
-      value: quote.amountInMaximum,
+      value: quote.native ? quote.amountInMaximum : 0n,
       data: encodeFunctionData({
         abi: routerAbi,
         functionName: 'exactOutputSingle',
@@ -261,6 +355,10 @@ export function buildSwapCalls(
         ],
       }),
     },
+  ];
+  if (!quote.native) return swap;
+  return [
+    ...swap,
     {
       to: PANCAKE_V3_SWAP_ROUTER,
       value: 0n,
@@ -282,7 +380,7 @@ export function buildSwapCalls(
  * a later transaction sweeps a native balance that is no longer there, so
  * the buyer quietly loses the slippage margin on every swap. The router's
  * own `multicall` puts both back in one transaction, which is also one
- * prompt.
+ * prompt. A swap that spends a token is one call already and is sent as it is.
  */
 export function buildSwapTransaction(
   quote: SwapQuote,
@@ -290,6 +388,7 @@ export function buildSwapTransaction(
   recipient: Address,
 ): { to: Address; data: Hex; value: bigint } {
   const calls = buildSwapCalls(quote, paymentToken, recipient);
+  if (calls.length === 1) return calls[0];
   return {
     to: PANCAKE_V3_SWAP_ROUTER,
     value: calls.reduce((total, call) => total + (call.value ?? 0n), 0n),

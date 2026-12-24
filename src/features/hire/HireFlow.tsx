@@ -7,6 +7,8 @@ import { formatEther, formatUnits } from 'viem';
 import { BUDGET_MAX, BUDGET_MIN, useHire, type HireAgent, type ProviderChoice } from '@/lib/hire/useHire';
 import { jobAmountLabel } from '@/lib/erc8183/job-amount';
 import { paymentCopy } from '@/lib/hire/payment-copy';
+import { costLabel } from '@/lib/hire/pay-with';
+import { externalSteps } from '@/lib/hire/progress-steps';
 import { displaySymbol, formatAmount, hireTokenAt, requestToken, tokenIdentity, tokenName } from '@/lib/network/tokens';
 import { currencyChoices, type CurrencyChoices, type CurrencyEvidence } from '@/lib/hire/currency-choice';
 import { FAUCETS, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
@@ -16,7 +18,7 @@ import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from
 import { PASSKEY_TOKEN_HIRES } from '@/lib/network/hire-paths';
 import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
-import { formatBudget, formatQuotedRaw } from '@/lib/erc8183/pricing';
+import { formatQuotedRaw } from '@/lib/erc8183/pricing';
 import { deadlineTerms, deliverySecondsFor, describeSeconds } from '@/lib/erc8183/deadline';
 import { serviceModeOf } from '@/lib/hire/service-mode';
 import { readDisputeWindow } from '@/lib/wallet/external';
@@ -31,6 +33,7 @@ import { Checkbox } from '@/ui/Field';
 import { Icon } from '@/ui/icons';
 import { JobUpdates } from '@/features/workspace/JobUpdates';
 import { TaskEditor } from './TaskEditor';
+import { PayWith } from './PayWith';
 import { RequestReview } from './RequestReview';
 import { CheckCoverage } from './CheckCoverage';
 import { ProofRunCheckPanel } from '@/features/proofrun/CheckPanel';
@@ -103,36 +106,6 @@ export interface HireFlowProps {
   /** The networks this agent can be hired on, and how to switch between them (`HireNetworks`). */
   network?: { options: Array<{ chainId: number; deliveredByAgent: boolean }>; onChange: (chainId: number) => void; /** A network being handed over to, while its page loads. */ switchingTo?: number | null };
 }
-
-/**
- * `formatEther` prints eighteen decimals, and a swap cost rendered as
- * 0.001234567890123456 is noise at the moment the reader most needs to
- * take it in. Six places is past anything that could matter here and
- * still shows a dust-sized swap as something other than zero.
- */
-function trimNative(raw: bigint): string {
-  const exact = Number(formatEther(raw));
-  return exact < 0.000001 ? '< 0.000001' : String(Number(exact.toFixed(6)));
-}
-
-const EXTERNAL_STEPS: Array<{ id: string; label: string; hint: string }> = [
-  { id: 'connecting', label: 'Checking your wallet', hint: 'Making sure the right account and network are selected.' },
-  /*
-    Only reached when the wallet is short on $U. The step list is the same
-    for every $U hire, so this sits dormant for a funded wallet rather than
-    being conditionally spliced in — a progress list whose length changes
-    while it is on screen is worse than one with a step that never lights.
-    A hire in another token never swaps, and its currency is fixed before
-    the list appears, so the step is left out of it.
-  */
-  { id: 'swapping', label: 'Swapping for the missing $U', hint: 'One prompt. Spends BNB up to the quoted maximum and refunds the rest.' },
-  { id: 'creating', label: 'Creating the job', hint: 'Approve in your wallet. This records the job and its terms.' },
-  { id: 'registering', label: 'Registering the job', hint: 'Approve in your wallet.' },
-  { id: 'budgeting', label: 'Setting the budget', hint: 'Approve in your wallet.' },
-  { id: 'approving', label: 'Approving exactly the budget', hint: 'Lets the escrow take this amount and no more.' },
-  { id: 'funding', label: 'Funding escrow', hint: 'The payment moves into escrow, not to the agent.' },
-  { id: 'confirming', label: 'Waiting for confirmation', hint: 'Usually a few seconds on BNB Chain.' },
-];
 
 /** The steps that wait on the buyer's wallet. */
 const WALLET_PROMPTS = new Set(['swapping', 'creating', 'registering', 'budgeting', 'approving', 'funding']);
@@ -381,12 +354,17 @@ export function HireFlow(props: HireFlowProps) {
         testnet,
         walletMode: hire.active.mode,
         balanceRaw: hire.funding.token?.ok ? hire.funding.token.raw : null,
-        swapHasNoPool: Boolean(hire.swapPlan && hire.swapPlan.maxNativeIn === 0n),
+        swap: hire.payWith.checking ? 'checking' : hire.payWith.failed ? 'unknown' : hire.payWith.chosen ? 'available' : 'none',
         nativeSymbol,
       })
     : null;
+  /* A browser wallet that is short pays with something else it holds. Until that is known, or when nothing covers it, there is nothing to fund with. */
+  const swap = hire.active.mode === 'external' ? hire.payWith.chosen : null;
+  const covered = hire.active.mode !== 'external' || !hire.payWith.needed || Boolean(swap);
+  const moves = `A signature for the quote is not a payment; only the ${swap ? 'swap and the funding transaction move' : 'funding transaction moves'} money.`;
+  const missing = hire.payToken && hire.payWith.missingRaw !== null ? `${formatUnits(hire.payWith.missingRaw, hire.payToken.decimals)} ${displaySymbol(hire.payToken)}` : null;
   /* What the fund button needs; "continue" past another hire's warning funds only when the button itself could. */
-  const canFund = confirmed && hire.riskAccepted && !budgetError && !hire.fundBlock && Boolean(pay) && !hire.pendingAttempt && hire.unreadable.length === 0;
+  const canFund = confirmed && hire.riskAccepted && !budgetError && !hire.fundBlock && Boolean(pay) && covered && !hire.pendingAttempt && hire.unreadable.length === 0;
   const [continuing, setContinuing] = useState(false);
   const continuePastRemote = async () => {
     setContinuing(true);
@@ -558,7 +536,10 @@ export function HireFlow(props: HireFlowProps) {
           </div>
           <div className="rounded-[14px] border border-rule bg-raised p-5">
             {hire.active.mode === 'external' ? (
-              <Progress steps={[{ id: 'quote', label: 'Getting the agent’s signed quote', hint: 'The price for this exact task, signed by its wallet.' }, ...(hire.hireToken ? EXTERNAL_STEPS.filter((s) => s.id !== 'swapping') : EXTERNAL_STEPS)]} current={hire.externalStep ?? 'quote'} />
+              <Progress
+                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null)}
+                current={hire.externalStep ?? 'quote'}
+              />
             ) : (
               <Progress steps={passkeySteps} current={passkeyCurrent} />
             )}
@@ -644,7 +625,7 @@ export function HireFlow(props: HireFlowProps) {
       {failure && !(hire.remoteOpen && hire.errorLayer === 'attempt') && (
         <Notice tone="bad" title={failure.title} className="mb-6" action={step !== 'pay' ? undefined : <span className="text-[12.5px] text-ink-2">Check the details below and confirm again to retry.</span>}>
           {failure.body}
-          {hire.heldAfterFailure && ` The ${hire.heldAfterFailure} $U swapped in for this hire stays in your wallet.`}
+          {hire.heldAfterFailure && ` The ${hire.heldAfterFailure} swapped in for this hire stays in your wallet.`}
         </Notice>
       )}
 
@@ -1071,75 +1052,6 @@ export function HireFlow(props: HireFlowProps) {
             </Notice>
           )}
 
-          {/*
-            Said before the first signature, not discovered at it.
-
-            When the wallet is short on $U the hire now buys the shortfall
-            on the way through, which spends the holder's tBNB. A swap
-            nobody was told about is a swap that happened to them, so the
-            cost, the ceiling and the refund are stated here, while
-            nothing has been signed and the budget is still editable.
-          */}
-          {hire.swapPlan && (
-            <Notice
-              tone={hire.swapPlan.affordable ? 'watch' : 'bad'}
-              title={
-                hire.swapPlan.maxNativeIn === 0n
-                  ? `Short on $U, and no route to buy it`
-                  : `This hire will swap first`
-              }
-            >
-              {hire.swapPlan.maxNativeIn === 0n ? (
-                <>
-                  {/*
-                    There is no WBNB/$U pool on the escrow chain — the V3
-                    factory returns none at every fee tier — so on testnet
-                    this branch is the only one a short wallet ever sees.
-                    "Fund the wallet with $U directly" is true and useless
-                    without saying where from, and the faucet that hands
-                    out both tokens is already known to this codebase.
-                  */}
-                  Your wallet is {formatBudget(Number(formatUnits(hire.swapPlan.shortfallRaw, hire.plan.ok ? hire.plan.decimals : 18)))}{' '}
-                  short, and there is no pool to buy $U from on {networkLabel}.
-                  {faucets?.paymentTokenBot ? (
-                    <>
-                      {' '}The faucet hands out both tokens: message{' '}
-                      <a
-                        href={faucets.paymentTokenBot.url}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="underline"
-                      >
-                        {faucets.paymentTokenBot.handle}
-                      </a>{' '}
-                      with{' '}
-                      <span className="t-readout">
-                        {faucets.paymentTokenBot.bothAsk.replace('ADDRESS', shortAddress(hire.active.address ?? ''))}
-                      </span>
-                      , then come back.
-                    </>
-                  ) : (
-                    <> Fund the wallet with $U directly, or lower the budget.</>
-                  )}
-                </>
-              ) : (
-                <>
-                  Your wallet is {formatBudget(Number(formatUnits(hire.swapPlan.shortfallRaw, hire.plan.ok ? hire.plan.decimals : 18)))}{' '}
-                  short, so the first prompt spends up to{' '}
-                  <span className="t-readout">
-                    {trimNative(hire.swapPlan.maxNativeIn)} {nativeSymbol}
-                  </span>{' '}
-                  on PancakeSwap to cover it and refunds whatever it does not need.
-                  Then the approval and the deposit, as usual.
-                  {!hire.swapPlan.affordable && (
-                    <> This wallet does not hold that much {nativeSymbol} with gas to
-                    spare — top it up from the faucet, or lower the budget.</>
-                  )}
-                </>
-              )}
-            </Notice>
-          )}
-
           <div className="flex flex-col gap-1.5">
             {/*
               A USDT price funds exactly what was signed, so there is no budget
@@ -1270,6 +1182,11 @@ export function HireFlow(props: HireFlowProps) {
                 <li className="flex gap-2">
                   <Icon.Check size={15} className="mt-0.5 shrink-0 text-ok" /> Move exactly {signedAmountLabel ?? `${hire.authority.budgetU} ${hire.authority.tokenSymbol}`} into the escrow contract <span className="t-readout">{shortAddress(props.escrow.commerce)}</span>
                 </li>
+                {swap && (
+                  <li className="flex gap-2">
+                    <Icon.Check size={15} className="mt-0.5 shrink-0 text-ok" /> Before that, swap for the {missing} your wallet is missing, with what you choose on the next step
+                  </li>
+                )}
                 {hire.authority.prohibited.map((p) => (
                   <li key={p} className="flex gap-2">
                     <Icon.Cross size={15} className="mt-0.5 shrink-0 text-bad" /> {p}
@@ -1386,9 +1303,14 @@ export function HireFlow(props: HireFlowProps) {
                     note={hire.funding.gasLow ? (hire.active.mode === 'passkey' && sponsored && !hire.funding.paymentLow ? 'Low. Pokter will cover the fee.' : hire.active.mode === 'passkey' && sponsored ? 'Low. Pokter covers it once the wallet holds the budget in $U.' : 'Too low for the network fee.') : undefined}
                   />
                 </div>
+                {/* Said before the first signature, not discovered at it: what is short, what can cover it, and the most that costs. */}
+                {swap && missing && <PayWith options={hire.payWith.options} chosen={swap} missing={missing} onChoose={hire.payWith.choose} />}
+                {hire.active.mode === 'external' && hire.payWith.failed && (
+                  <Button size="s" intent="secondary" className="self-start" onClick={hire.payWith.retry}>Check again</Button>
+                )}
                 {pay?.topUp === 'add-token' && (
                   <p className="text-[12.5px] text-ink-3">
-                    Add at least {pay.amountLabel} to this wallet, on {networkLabel}, then come back: the balance above refreshes.{testnet && faucets ? <> Gas: the <a href={faucets.native} className="link" target="_blank" rel="noreferrer noopener">{nativeSymbol} faucet</a>.</> : null}
+                    Add at least {pay.amountLabel}{testnet ? '' : ', or a little more than that in BNB,'} to this wallet, on {networkLabel}, then come back: the balance above refreshes.{testnet && faucets ? <> Gas: the <a href={faucets.native} className="link" target="_blank" rel="noreferrer noopener">{nativeSymbol} faucet</a>.</> : null}
                   </p>
                 )}
                 {pay?.topUp !== 'add-token' && testnet && faucets && (hire.funding.paymentLow || hire.funding.gasLow) && (
@@ -1409,14 +1331,23 @@ export function HireFlow(props: HireFlowProps) {
               <div className="flex flex-col gap-4 rounded-[14px] border-2 border-ink bg-raised p-5">
                 <span className="t-label">You are about to</span>
                 <p className="text-[15px] leading-relaxed">
-                  Pay <strong className="t-readout">{pay?.amountLabel ?? '—'}</strong>{/* On testnet the amount already says "test token"; the disclosure matters for a bridged peg on mainnet. */ hire.plan.ok && hire.plan.token ? <span className="text-ink-3 wrap-anywhere"> ({tokenIdentity(hire.plan.token)}{!testnet && hire.plan.token.disclosure ? `; ${hire.plan.token.disclosure}` : ''})</span> : null} into the escrow contract <span className="t-readout text-[13px]">{shortAddress(props.escrow.commerce)}</span> on {networkLabel}, for one job delivered by <span className="t-readout text-[13px]">{shortAddress(hire.providerAddress)}</span>.
+                  {swap && hire.payToken && missing && (
+                    <>
+                      First swap up to <strong className="t-readout">{costLabel(swap.maxIn, swap)} {swap.name}</strong>
+                      {swap.source === 'native' ? null : <span className="text-ink-3"> (<span className="t-readout text-[13px]">{shortAddress(swap.source)}</span>)</span>} for {missing} on PancakeSwap.{' '}
+                    </>
+                  )}
+                  {swap ? 'Then pay' : 'Pay'} <strong className="t-readout">{pay?.amountLabel ?? '—'}</strong>{/* On testnet the amount already says "test token"; the disclosure matters for a bridged peg on mainnet. */ hire.plan.ok && hire.plan.token ? <span className="text-ink-3 wrap-anywhere"> ({tokenIdentity(hire.plan.token)}{!testnet && hire.plan.token.disclosure ? `; ${hire.plan.token.disclosure}` : ''})</span> : null} into the escrow contract <span className="t-readout text-[13px]">{shortAddress(props.escrow.commerce)}</span> on {networkLabel}, for one job delivered by <span className="t-readout text-[13px]">{shortAddress(hire.providerAddress)}</span>.
                 </p>
                 <p className="text-[13px] text-ink-3">
+                  {swap && (swap.source === 'native'
+                    ? 'Your wallet asks for the swap first, and what it does not need is sent back. '
+                    : 'Your wallet asks twice for the swap first: to let PancakeSwap take that amount and no more, then to swap it. ')}
                   {hire.active.mode === 'passkey'
                     ? 'You will confirm with your passkey (Face ID, Touch ID or PIN). If a swap is needed, that is one extra confirmation.'
                     : hire.plan.ok && !hire.plan.atomicAllowed
-                      ? `Your wallet will ask you to approve the job’s transactions one at a time, including an approval of exactly ${hire.plan.amountLabel}. A signature for the quote is not a payment; only the funding transaction moves money.`
-                      : 'Your wallet will ask you to approve the job’s transactions, either as one batch or a few in a row. A signature for the quote is not a payment; only the funding transaction moves money.'}
+                      ? `${swap ? 'It then asks' : 'Your wallet will ask'} you to approve the job’s transactions one at a time, including an approval of exactly ${hire.plan.amountLabel}. ${moves}`
+                      : `${swap ? 'It then asks' : 'Your wallet will ask'} you to approve the job’s transactions, either as one batch or a few in a row. ${moves}`}
                 </p>
                 <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} label="I’ve checked the amount, network and recipient" />
                 <Button intent="signal" size="l" onClick={() => void hire.commission()} disabled={!canFund} className="w-full">
@@ -1470,7 +1401,9 @@ function Balance({ label, value, ok, known, note }: { label: string; value: stri
  * needed about 680px of the 640 there are, so "Fund escrow" ran into the
  * sheet's edge on a wide screen. Under 44rem the steps take their short
  * names and spread across the row; under 26rem only the current one is
- * named, as on a phone before.
+ * named, as on a phone before. Each step starts from the width of its own
+ * name and the rails share what is left: equal shares pushed "Fund escrow"
+ * past the edge of a phone.
  */
 function StepTracker({ index, className }: { index: number; className?: string }) {
   return (
@@ -1482,7 +1415,7 @@ function StepTracker({ index, className }: { index: number; className?: string }
           return (
             <li
               key={step.id}
-              className={cn('flex min-w-0 items-center gap-2', i > 0 && 'flex-1 @[44rem]:flex-none')}
+              className={cn('flex min-w-0 items-center gap-2', i > 0 && 'flex-auto @[44rem]:flex-none')}
               aria-current={current ? 'step' : undefined}
             >
               {/* Fixed and short where the full labels fit. Stretched to fill

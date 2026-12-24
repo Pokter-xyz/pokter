@@ -41,3 +41,14 @@ export function failedOnChain(step: string, gasUsed: bigint, gasLimit: bigint | 
   const outOfGas = gasLimit !== null && gasLimit > 0n && gasUsed * 100n >= gasLimit * 97n;
   return `${step.toUpperCase()}_${outOfGas ? 'OUT_OF_GAS' : 'REVERTED'}`;
 }
+
+/** `failedOnChain` for a transaction that was mined and failed, with the gas limit read back from it. */
+export async function failureOf(
+  read: { getTransaction(request: { hash: Hex }): Promise<{ gas: bigint }> },
+  step: string,
+  hash: Hex,
+  gasUsed: bigint,
+): Promise<string> {
+  const sent = await read.getTransaction({ hash }).catch(() => null);
+  return failedOnChain(step, gasUsed, sent?.gas ?? null);
+}

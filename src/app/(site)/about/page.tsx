@@ -18,7 +18,7 @@ const BUILT_ON = [
   { name: 'BNB Chain', role: 'Chain, ERC-8004 registry and ERC-8183 escrow', href: 'https://www.bnbchain.org/' },
   { name: '8004scan', role: 'Registry index and published attestations', href: 'https://8004scan.io/' },
   { name: 'Altana', role: 'Passkey smart wallets and the ERC-8183 SDK', href: 'https://docs.altana.network/' },
-  { name: 'PancakeSwap', role: 'Swapping BNB for the payment token during a hire', href: 'https://pancakeswap.finance/' },
+  { name: 'PancakeSwap', role: 'Swapping what you hold for the agent’s token during a hire', href: 'https://pancakeswap.finance/' },
 ];
 
 export default function AboutPage() {

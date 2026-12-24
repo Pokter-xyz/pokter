@@ -11,6 +11,7 @@ import {
 
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { getErc8183Job } from '@/lib/erc8183/job-read-browser';
+import { defaultHireToken } from '@/lib/network/tokens';
 import { assertRefundEligible } from '@/lib/erc8183/reclaim-check';
 import { jobLifetimeSeconds } from '@/lib/erc8183/deadline';
 import { canSettleAs, settleCallerAllowed, type SettleCaller } from '@/lib/erc8183/settle-window';
@@ -18,10 +19,6 @@ import {
   encodePokterJobEnvelope,
   type PokterJobQuote,
 } from '@/lib/erc8183/job-envelope';
-import {
-  buildSwapTransaction,
-  quoteBnbForPaymentToken,
-} from '@/lib/pancakeswap/swap';
 import { browserRpcUrls, RECEIPT_POLL_MS } from '@/lib/wallet/browser-rpc';
 import { WALLET_NETWORK, walletNetworkFor } from '@/lib/wallet/passkey';
 import { describeFundingOutcome, fundingOutcome, retrySafe, type FundingOutcome } from '@/lib/hire/funding-outcome';
@@ -29,7 +26,8 @@ import { batchId } from '@/lib/hire/funding-journal';
 import { jobCreatedFromReceipt } from '@/lib/wallet/external-receipt';
 import { checkPurchaseIntent, type PurchaseIntent } from '@/lib/hire/purchase-intent';
 import { assertEscrowSupportsToken, buildTokenHireCalls, confirmJobToken, nonDefaultHireToken, readJobPaymentToken } from '@/lib/erc8183/hire-calls';
-import { failedOnChain, gasLimitFor } from '@/lib/wallet/gas';
+import { acquirePaymentToken, type AgreedPayment } from '@/lib/wallet/acquire-token';
+import { failureOf, gasLimitFor } from '@/lib/wallet/gas';
 import { stepEffects } from '@/lib/wallet/step-effects';
 import { confirmWalletStill, raceWithChain, type StepLanded } from '@/lib/wallet/step-watch';
 
@@ -43,7 +41,7 @@ export type HireStep =
  * transaction the wallet handed back, mined or not; `predictedJobId` is the id
  * a batch expects; `jobId` is the job a receipt proved.
  */
-export interface ExternalHireProgress { step: HireStep; jobId?: bigint; hash?: Hex; sentHash?: Hex; callsId?: string; predictedJobId?: bigint; description?: string; paymentToken?: Address; budgetRaw?: bigint; expiredAt?: bigint }
+export interface ExternalHireProgress { step: HireStep; jobId?: bigint; hash?: Hex; sentHash?: Hex; callsId?: string; predictedJobId?: bigint; description?: string; paymentToken?: Address; budgetRaw?: bigint; expiredAt?: bigint; /** How much of the agent's token a swap just bought, once it is in the wallet. */ acquiredRaw?: bigint }
 export interface ExternalHireResult {
   jobId: bigint;
   /** Seconds since the epoch, as written on chain. */
@@ -75,6 +73,12 @@ export interface ExternalHireInput {
   ttlSeconds: number;
   /** The escrow to fund, chosen per hire. Omitted, the site's default network. */
   escrowChainId?: number;
+  /**
+   * What the buyer chose to pay with when the wallet is short of the agent's
+   * token, and the most of it they were shown. Omitted, a short wallet is
+   * refused: nothing is swapped that nobody agreed to.
+   */
+  payWith?: AgreedPayment;
   onProgress?: (progress: ExternalHireProgress) => void;
   /**
    * Called before every wallet request, with the step it is for. The caller
@@ -154,13 +158,6 @@ function clients(chainId: number = WALLET_NETWORK.chainId) {
       pollingInterval: RECEIPT_POLL_MS,
     }),
   };
-}
-
-type ReadClient = ReturnType<typeof clients>['read'];
-
-async function failureOf(read: Pick<ReadClient, 'getTransaction'>, step: string, hash: Hex, gasUsed: bigint): Promise<string> {
-  const sent = await read.getTransaction({ hash }).catch(() => null);
-  return failedOnChain(step, gasUsed, sent?.gas ?? null);
 }
 
 /**
@@ -598,102 +595,6 @@ export async function reclaimFromExternalWallet(input: {
   return hash;
 }
 
-/** Enough native left after a swap to still pay for the approve and the fund. */
-const SWAP_GAS_HEADROOM = parseUnits('0.002', 18);
-
-/** What a swap would cost, for the confirm screen, before anything is signed. */
-export interface ExternalSwapPlan {
-  /** $U still missing, in base units. */
-  shortfallRaw: bigint;
-  /** The most native the swap can spend, in base units. */
-  maxNativeIn: bigint;
-  /** Whether this wallet holds that much, with gas to spare. */
-  affordable: boolean;
-}
-
-/**
- * Quote the shortfall without committing to it.
- *
- * Read-only: no wallet prompt, no chain switch, nothing signed. The
- * confirm screen calls this so somebody sees what their tBNB will be spent
- * on before the first signature, which is the whole difference between a
- * swap they agreed to and one that happened to them.
- *
- * Returns null when the wallet already holds the budget, so the caller can
- * treat "no plan" as "nothing to disclose".
- */
-export async function planShortfallSwap(
-  account: Address,
-  budgetU: number,
-  chainId: number = WALLET_NETWORK.chainId,
-): Promise<ExternalSwapPlan | null> {
-  const addresses = correctedErc8183Addresses(chainId);
-  const { read } = clients(chainId);
-  const budget = parseUnits(String(budgetU), 18);
-  const [held, native] = await Promise.all([
-    read.readContract({
-      address: addresses.paymentToken as Address, abi: erc20Abi,
-      functionName: 'balanceOf', args: [account],
-    }) as Promise<bigint>,
-    read.getBalance({ address: account }),
-  ]);
-  if (held >= budget) return null;
-
-  const shortfallRaw = budget - held;
-  const quote = await quoteBnbForPaymentToken(
-    read as never, addresses.paymentToken as Address, shortfallRaw,
-  );
-  if (!quote) return { shortfallRaw, maxNativeIn: 0n, affordable: false };
-  return {
-    shortfallRaw,
-    maxNativeIn: quote.amountInMaximum,
-    affordable: native >= quote.amountInMaximum + SWAP_GAS_HEADROOM,
-  };
-}
-
-async function acquireShortfall({
-  read, wallet, account, budget, held, addresses, report,
-}: {
-  read: ReturnType<typeof clients>['read'];
-  wallet: ReturnType<typeof clients>['wallet'];
-  account: Address;
-  budget: bigint;
-  held: bigint;
-  addresses: ReturnType<typeof correctedErc8183Addresses>;
-  report: (progress: ExternalHireProgress) => void;
-}): Promise<void> {
-  const shortfall = budget - held;
-  const quote = await quoteBnbForPaymentToken(
-    read as never, addresses.paymentToken as Address, shortfall,
-  );
-  if (!quote) throw new Error('NO_SWAP_ROUTE');
-
-  const native = await read.getBalance({ address: account });
-  if (native < quote.amountInMaximum + SWAP_GAS_HEADROOM) {
-    throw new Error('INSUFFICIENT_NATIVE_FOR_SWAP');
-  }
-
-  report({ step: 'swapping' });
-  const swap = buildSwapTransaction(quote, addresses.paymentToken as Address, account);
-  const swapCall = { account, to: swap.to, data: swap.data, value: swap.value };
-  const hash = await wallet.sendTransaction({
-    ...swapCall, ...(await gasLimitFor(read, swapCall)), chain: null,
-  });
-  const receipt = await read.waitForTransactionReceipt({ hash });
-  if (receipt.status !== 'success') throw new Error('SWAP_REVERTED');
-
-  /*
-   * Trust the chain, not the quote. `exactOutputSingle` guarantees its
-   * output, but a route that paid out less would otherwise be discovered
-   * two prompts later, inside the escrow call, with money already spent.
-   */
-  const after = (await read.readContract({
-    address: addresses.paymentToken as Address, abi: erc20Abi,
-    functionName: 'balanceOf', args: [account],
-  })) as bigint;
-  if (after < budget) throw new Error('INSUFFICIENT_PAYMENT_TOKEN');
-}
-
 const DISPUTE_WINDOW_ABI = [{ name: 'disputeWindow', type: 'function', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint64' }] }] as const;
 
 /** The escrow policy's dispute window on `chainId`, in seconds. Read, never assumed: 15 minutes on testnet, 7 days on mainnet. */
@@ -806,31 +707,34 @@ export async function hireFromExternalWallet(input: ExternalHireInput): Promise<
       functionName: 'balanceOf', args: [account] }),
   ]);
   /*
-   * Acquire the shortfall rather than refusing the hire.
+   * A wallet short of the agent's token pays with what the buyer chose on
+   * the payment screen, where its cost was shown (`hire/pay-with`).
    *
-   * This threw and stopped. That was defensible while a passkey led the
-   * sign-in and this was the fallback path, and it stopped being
-   * defensible when the browser wallet became the recommended way in: the
-   * campaign tells people to use one, they arrive from the faucet holding
-   * tBNB and no $U, and this is the single shortfall that can be fixed
-   * from inside the flow. The passkey path has acquired it since POK-018.
-   *
-   * Still one extra prompt rather than a batch, because an injected wallet
-   * promises nothing about atomicity here and a swap that lands while the
-   * hire fails leaves the buyer holding the $U they came for. The amount
-   * is quoted and shown before anything is signed — see `planExternalSwap`.
+   * Its own prompts rather than part of the batch: an injected wallet
+   * promises nothing about atomicity here, and a swap that lands while the
+   * hire fails leaves the buyer holding the token they came for.
    */
   if (balance < budget) {
-    /*
-     * The swap buys the escrow's default token, so it cannot cover a USDT
-     * hire. Said plainly instead: nothing is swapped into a token the buyer
-     * did not ask for, and nothing has been signed yet.
-     */
-    if (tokenHire) throw new Error('INSUFFICIENT_HIRE_TOKEN');
-    input.beforePrompt?.('swapping');
-    await acquireShortfall({
-      read, wallet, account, budget, held: balance, addresses, report,
-    });
+    const token = tokenHire ?? defaultHireToken(chainId);
+    if (!input.payWith || !token) throw new Error('INSUFFICIENT_HIRE_TOKEN');
+    report({ step: 'swapping' });
+    const following = followWallet();
+    try {
+      const acquiredRaw = await acquirePaymentToken({
+        read: read as never,
+        send: (transaction) => wallet.sendTransaction({ account, ...transaction, chain: null }),
+        account,
+        payToken: token,
+        requiredRaw: budget,
+        agreed: input.payWith,
+        beforePrompt: () => input.beforePrompt?.('swapping'),
+        stillThere: walletCheck(chainId, account, following),
+        pollMs: RECEIPT_POLL_MS,
+      });
+      report({ step: 'swapping', acquiredRaw });
+    } finally {
+      following.stop();
+    }
   }
   /*
    * Last look before any job exists. Approvals and a swap may have taken

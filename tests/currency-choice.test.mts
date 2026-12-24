@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { currencyChoices, currencyEvidence, currencyMismatch } from '../src/lib/hire/currency-choice';
+import { externalSteps } from '../src/lib/hire/progress-steps';
 import { materialQuoteChange } from '../src/lib/hire/quote-change';
 import { enabledHireTokens, offeredTokens } from '../src/lib/network/tokens';
 
@@ -111,7 +112,12 @@ test('the hire page offers the agent’s choices, keeps its default apart from a
   assert.match(hook, /'currency-not-confirmed'/);
 });
 
-test('the $U swap step is not listed on a hire in another token', () => {
-  const flow = readFileSync(new URL('../src/features/hire/HireFlow.tsx', import.meta.url), 'utf8');
-  assert.match(flow, /hire\.hireToken \? EXTERNAL_STEPS\.filter\(\(s\) => s\.id !== 'swapping'\) : EXTERNAL_STEPS/);
+test('the swap step is listed only for a hire that starts with one, and names both tokens', () => {
+  const ids = (swap: Parameters<typeof externalSteps>[0]) => externalSteps(swap).map((s) => s.id);
+  assert.deepEqual(ids(null), ['quote', 'connecting', 'creating', 'registering', 'budgeting', 'approving', 'funding', 'confirming']);
+  const stable = externalSteps({ from: 'Binance-Peg USDT', to: '$U', fromToken: true });
+  assert.deepEqual(stable.map((s) => s.id).slice(0, 4), ['quote', 'connecting', 'swapping', 'creating']);
+  assert.equal(stable[2].label, 'Swapping Binance-Peg USDT for $U');
+  assert.match(stable[2].hint, /^Two approvals/);
+  assert.match(externalSteps({ from: 'BNB', to: 'USDT', fromToken: false })[2].hint, /^One approval/);
 });

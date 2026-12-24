@@ -1,5 +1,3 @@
-import { NATIVE_SYMBOL } from '@/lib/network/presentation';
-
 /** Turn wallet/RPC failures into useful, bounded user-facing recovery text. */
 /**
  * The part of a viem error that says which call failed.
@@ -47,6 +45,8 @@ const FAILED_STEP: Record<string, string> = {
   BUDGETING: 'the transaction that sets the job’s budget',
   APPROVING: 'the approval that lets the escrow take the payment',
   FUNDING: 'the transaction that funds the escrow',
+  SWAPAPPROVAL: 'the approval that lets PancakeSwap take what you pay with',
+  SWAP: 'the swap on PancakeSwap',
   SUBMIT: 'the delivery transaction',
   REVOKE: 'the transaction that revokes the approval',
   BATCH: 'the batched transaction',
@@ -92,15 +92,31 @@ export function walletActionError(error: unknown, action: string): string {
    * spending money.
    */
   if (/INSUFFICIENT_NATIVE_FOR_SWAP/.test(message)) {
-    return `${action} would swap for the missing $U, and this wallet does not hold enough ${NATIVE_SYMBOL} to cover both the swap and the network fee. Top it up from the faucet, or lower the budget.`;
+    return `${action} would swap for the missing amount, and this wallet does not hold enough BNB to cover both the swap and the network fee. Choose something else to pay with, or top it up, or lower the budget.`;
+  }
+
+  if (/INSUFFICIENT_SWAP_TOKEN/.test(message)) {
+    return `${action} stopped before the swap: this wallet no longer holds enough of the token you chose to pay with. Nothing was sent. Choose something else, or add more of it.`;
   }
 
   if (/NO_SWAP_ROUTE/.test(message)) {
-    return `${action} needs more $U and there is no pool to buy it from on this network. Get $U from the faucet bot, then try again.`;
+    return `${action} needs more of the agent's token, and there is no fair price to buy it at on this network right now. Nothing was funded. Choose something else to pay with, or add the token to this wallet.`;
+  }
+
+  if (/SWAP_PRICE_MOVED/.test(message)) {
+    return `${action} stopped: the swap now costs more than the most you were shown, so it was not made. Nothing was funded. Check the new cost and try again.`;
+  }
+
+  if (/SWAP_QUOTE_UNAVAILABLE/.test(message)) {
+    return `${action} stopped: PancakeSwap's price could not be read just now, so nothing was swapped or funded. Try again in a moment.`;
+  }
+
+  if (/SWAP_APPROVAL_TOO_LOW/.test(message)) {
+    return `${action} stopped: the approval in your wallet was for less than the swap needs. Nothing was swapped or funded. Try again and leave the amount as it is.`;
   }
 
   if (/SWAP_REVERTED/.test(message)) {
-    return `${action} tried to swap for the missing $U and the swap failed on chain. Nothing was funded into escrow.`;
+    return `${action} tried to swap for the missing amount and the swap failed on chain. Nothing was funded into escrow.`;
   }
 
   /*
@@ -138,11 +154,11 @@ export function walletActionError(error: unknown, action: string): string {
   }
 
   /*
-   * A USDT hire: the swap only buys $U, so it is never offered, and the
-   * shortfall is said before anything is signed.
+   * Short of the agent's token, with nothing chosen to pay with instead:
+   * said before anything is signed.
    */
   if (/INSUFFICIENT_HIRE_TOKEN/.test(message)) {
-    return `${action} needs the full signed price in USDT, and this wallet holds less. Nothing was signed or sent. Add USDT to this wallet and try again; Pokter does not swap into USDT.`;
+    return `${action} needs the full price in the agent's token, and this wallet holds less. Nothing was signed or sent. Choose something else to pay with, or add the missing amount to this wallet.`;
   }
 
   if (/TOKEN_HIRE_NEEDS_SIGNED_QUOTE/.test(message)) {
@@ -159,7 +175,7 @@ export function walletActionError(error: unknown, action: string): string {
   }
 
   if (/INSUFFICIENT_PAYMENT_TOKEN/.test(message)) {
-    return `${action} needs more $U than this wallet holds, and the swap did not cover it. Check the balance and try again.`;
+    return `${action} stopped: the swap finished, but this wallet does not show the full price in the agent's token yet. Nothing was funded. Check the balance and try again.`;
   }
 
   /*

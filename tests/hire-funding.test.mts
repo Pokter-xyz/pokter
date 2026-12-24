@@ -82,12 +82,12 @@ test('the support table: which paths fund which token', () => {
 test('the final payment screen names the signed Binance-Peg USDT amount everywhere it names money, never as plain USDT', () => {
   const plan = planCommission({ escrowChainId: 56, walletMode: 'external', quote: { currency: USDT56, amountRaw: '1000000000000000000' }, budgetU: 0.1, agentName: 'IVL Rebalancer', tokens: ON });
   assert.ok(plan.ok);
-  const copy = paymentCopy(plan, { networkLabel: 'BNB Chain', testnet: false, walletMode: 'external', balanceRaw: 250_000_000_000_000_000n, swapHasNoPool: false, nativeSymbol: 'BNB' });
+  const copy = paymentCopy(plan, { networkLabel: 'BNB Chain', testnet: false, walletMode: 'external', balanceRaw: 250_000_000_000_000_000n, swap: 'none', nativeSymbol: 'BNB' });
   assert.equal(copy.amountLabel, '1 Binance-Peg USDT');
   assert.equal(copy.buttonLabel, 'Fund escrow · 1 Binance-Peg USDT');
   assert.equal(copy.balanceLabel, 'Binance-Peg USDT to pay with');
   assert.equal(copy.balanceValue, '0.25');
-  assert.match(copy.shortNote ?? '', /Short of the signed price\. Pokter does not swap into Binance-Peg USDT/);
+  assert.equal(copy.shortNote, 'Short, and nothing else in this wallet covers it.');
   assert.equal(copy.topUp, 'add-token');
   assert.match(copy.connectNote, /paid in real Binance-Peg USDT on BNB Chain/);
   for (const text of Object.values(copy)) assert.ok(!String(text).includes('$U'), `no $U on a USDT payment screen: ${text}`);
@@ -96,19 +96,30 @@ test('the final payment screen names the signed Binance-Peg USDT amount everywhe
 test('the $U payment screen reads exactly as it did', () => {
   const plan = planCommission({ escrowChainId: 97, walletMode: 'passkey', quote: null, budgetU: 0.1, agentName: 'A', tokens: ON });
   assert.ok(plan.ok);
-  const copy = paymentCopy(plan, { networkLabel: 'BNB Testnet', testnet: true, walletMode: 'passkey', balanceRaw: 0n, swapHasNoPool: false, nativeSymbol: 'tBNB' });
+  const copy = paymentCopy(plan, { networkLabel: 'BNB Testnet', testnet: true, walletMode: 'passkey', balanceRaw: 0n, swap: 'available', nativeSymbol: 'tBNB' });
   assert.equal(copy.amountLabel, '0.1 $U');
   assert.equal(copy.buttonLabel, 'Fund escrow · 0.1 $U');
   assert.equal(copy.balanceLabel, '$U to pay with');
-  assert.equal(copy.shortNote, 'Short. Pokter will swap tBNB for the difference if you hold enough.');
+  assert.equal(copy.shortNote, 'Short. Pokter will swap tBNB for the difference.');
   assert.equal(copy.connectNote, 'A passkey wallet takes about ten seconds to make, and needs no extension.');
+});
+
+test('a short browser wallet is pointed at what it can pay with, and told to add money only when nothing can', () => {
+  const plan = planCommission({ escrowChainId: 56, walletMode: 'external', quote: null, budgetU: 0.1, agentName: 'A', tokens: ON });
+  assert.ok(plan.ok);
+  const at = (swap: 'checking' | 'unknown' | 'available' | 'none', balanceRaw = 0n) => paymentCopy(plan, { networkLabel: 'BNB Chain', testnet: false, walletMode: 'external', balanceRaw, swap, nativeSymbol: 'BNB' });
+  assert.deepEqual([at('available').shortNote, at('available').topUp], ['Short. Choose what to pay with below.', null]);
+  assert.deepEqual([at('checking').shortNote, at('checking').topUp], ['Short. Checking what else in this wallet can pay.', null]);
+  assert.deepEqual([at('unknown').shortNote, at('unknown').topUp], ['Short. Pokter could not check what else in this wallet can pay.', null]);
+  assert.deepEqual([at('none').shortNote, at('none').topUp], ['Short, and nothing else in this wallet covers it.', 'add-token']);
+  assert.deepEqual([at('none', 10n ** 17n).shortNote, at('none', 10n ** 17n).topUp], [null, null], 'a wallet that holds the price is told nothing');
 });
 
 test('the hire page renders the payment and success screens from the plan and the job, not from a $U literal', () => {
   const flow = readFileSync('src/features/hire/HireFlow.tsx', 'utf8');
   assert.ok(!/Pay <strong[^>]*>\{hire\.budget\} \$U/.test(flow), 'the old "Pay {budget} $U" is gone');
   assert.ok(!flow.includes('Fund escrow · {hire.budget} $U'), 'the old button label is gone');
-  assert.match(flow, /Pay <strong className="t-readout">\{pay\?\.amountLabel/);
+  assert.match(flow, /'Pay'\} <strong className="t-readout">\{pay\?\.amountLabel/);
   assert.match(flow, /\{pay\?\.buttonLabel/);
   assert.match(flow, /\{jobAmountLabel\(job\)\} is in escrow/);
   assert.ok(!flow.includes('formatUnits(BigInt(job.budgetRaw), 18)} $U'), 'the success screen reads the job’s own token');
@@ -381,5 +392,5 @@ test('the hire hook drives every attempt as its owner and settles only through t
   const wallet = readFileSync('src/lib/wallet/external.ts', 'utf8');
   assert.match(wallet, /ask\('batch'\);\s*const sent = await provider\(\)\.request\(\{ method: 'wallet_sendCalls'/);
   assert.match(wallet, /ask\(step as Parameters<typeof ask>\[0\]\);\s*const sending = wallet\.sendTransaction/);
-  assert.match(wallet, /input\.beforePrompt\?\.\('swapping'\);\s*await acquireShortfall/);
+  assert.match(wallet, /beforePrompt: \(\) => input\.beforePrompt\?\.\('swapping'\)/, 'the swap asks for ownership too; tests/pay-with.test.mts counts its prompts');
 });

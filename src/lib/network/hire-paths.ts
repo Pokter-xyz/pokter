@@ -9,7 +9,8 @@ import { enabledHireTokens, offeredTokens, type HireTokenSet, type PaymentToken 
  * Another token is funded only where the path builds `createJobWithToken`
  * and approves that token, and only where that has been exercised:
  *
- * - browser wallet, one transaction at a time: yes.
+ * - browser wallet, one transaction at a time: yes. A wallet short of that
+ *   token can buy the rest first with something else it holds (`hire/pay-with`).
  * - browser wallet, one atomic batch (`wallet_sendCalls`): no. The same calls,
  *   but the batch path has not been run end to end for another token, so it
  *   is switched off for them and the hire falls back to one at a time.

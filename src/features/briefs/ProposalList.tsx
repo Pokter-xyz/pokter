@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { requestAmountLabel, requestTokenOf } from '@/lib/briefs/model';
 import { belowSignedPrice } from '@/lib/briefs/price-floor';
+import { repliesPoorly } from '@/lib/briefs/proposal-order';
 import { aboveBudget } from '@/lib/briefs/proposal-price';
 import { formatQuotedPrice } from '@/lib/erc8183/pricing';
 import { isHouseAgent } from '@/lib/house/wallets';
@@ -153,6 +154,8 @@ export function ProposalList({
                       'Not checked by Pokter yet'
                     )}
                   </li>
+                  {/* Under the figure it follows from, so a lower price sitting below a higher one explains itself. */}
+                  {repliesPoorly(row.verdict) && <li className="font-medium text-watch">Pokter does not recommend hiring it.</li>}
                   <li>
                     {row.paid.jobs > 0 ? (
                       <>

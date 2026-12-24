@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { alertFor, dropToLiquidation, levelOf, REPEAT_MS, staleDue } from '../src/lib/loan-watch/rules';
+import { alertFor, distanceSentence, dropToLiquidation, levelOf, REPEAT_MS, staleDue } from '../src/lib/loan-watch/rules';
 
 test('levels follow the health factor, worst at liquidation', () => {
   assert.equal(levelOf(null, 1.5), 'no-debt');
@@ -45,10 +45,26 @@ test('one stale warning after two hours without a reading', () => {
   assert.equal(staleDue({ lastOkAtMs: 0, createdAtMs: 0, nowMs: 5 * h, staleSent: true }), false);
 });
 
+const usdtLoan = { collateral: { BTC: { amount: 1_680, liqThreshold: 0.8 } }, debt: { USDT: 1_000 } };
+const bnbBothSides = { collateral: { BNB: { amount: 1_625, liqThreshold: 0.8 } }, debt: { BNB: 1_000 } };
+
 test('the drop to liquidation is one minus the reciprocal of the health factor', () => {
-  assert.equal(Math.round(dropToLiquidation(1.344)! * 1000) / 10, 25.6);
-  assert.equal(dropToLiquidation(0.9), 0);
-  assert.equal(dropToLiquidation(null), null);
+  assert.equal(Math.round(dropToLiquidation(1.344, usdtLoan)! * 1000) / 10, 25.6);
+  assert.equal(dropToLiquidation(0.9, usdtLoan), 0);
+  assert.equal(dropToLiquidation(null, usdtLoan), null);
+});
+
+test('no fall liquidates a loan that owes what it supplies, unless it already can be', () => {
+  assert.equal(dropToLiquidation(1.3, bnbBothSides), null);
+  assert.equal(dropToLiquidation(0.9, bnbBothSides), 0);
+});
+
+test('an alert says how far a fall has to go, or that a fall alone would not do it', () => {
+  assert.match(distanceSentence(1.344, 0.256), /falls about 25\.6% together/);
+  assert.match(distanceSentence(0.9, 0), /can be liquidated/);
+  const both = distanceSentence(1.05, null);
+  assert.match(both, /Falling prices alone would not liquidate/);
+  assert.doesNotMatch(both, /shortfall/);
 });
 
 test('a confirm or unsubscribe link for loan alerts lands on the alerts page', async () => {

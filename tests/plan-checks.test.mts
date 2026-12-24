@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { brinkwatchReport } from '../src/lib/house/agents/brinkwatch-report';
 import { checkDeliveredPlan, planCheckPreviewForCategory, PLAN_KINDS, type PlanCheckOutcome, type PlanCheckReport } from '../src/lib/delivery/plan-checks';
 
 /*
@@ -168,6 +169,52 @@ test('a health report is held to its markets, its thresholds and the wallet name
   assert.equal(outcomes(run(h, { debt_usd: 900 }))['health.totals'], 'failed');
   assert.equal(outcomes(run(h, { account: '0x0000000000000000000000000000000000000001' }))['health.subject'], 'failed');
   assert.equal(outcomes(run(h, { 'markets.collateral.BTC.liquidation_threshold': REMOVE }))['health.follows'], 'not-verified');
+});
+
+test('a health report may count an asset on both sides, and must when it says no fall liquidates', () => {
+  const h = 'brinkwatch-56-57031';
+  const distance = (patch: Record<string, unknown>) => run(h, patch)?.checks.find((c) => c.id === 'health.distance');
+  // 1,463.53 BTC at 0.8 is 1,170.82, against 871.34 owed.
+  const allShared = { 'markets.debt': { BTC: { usd: 871.34 } } };
+  assert.equal(distance({ ...allShared, 'liquidation.all_collateral_drop_pct': null })?.outcome, 'passed');
+  const held = distance({ ...allShared, 'liquidation.all_collateral_drop_pct': 25.6 });
+  assert.equal(held?.outcome, 'passed', 'the usual formula, with the debt held at its price');
+  assert.match(held!.detail, /BTC is on both sides/);
+  assert.equal(distance({ ...allShared, 'liquidation.all_collateral_drop_pct': 40 })?.outcome, 'failed');
+
+  // Half the debt shared: (1,170.82 − 871.34) / (1,170.82 − 435.67) is 40.7%.
+  const partShared = { 'markets.debt': { BTC: { usd: 435.67 }, USDT: { usd: 435.67 } } };
+  assert.equal(distance({ ...partShared, 'liquidation.all_collateral_drop_pct': 40.7 })?.outcome, 'passed');
+  assert.equal(distance({ ...partShared, 'liquidation.all_collateral_drop_pct': 55 })?.outcome, 'failed');
+
+  // Giving no distance for a loan that a fall does liquidate is never a pass.
+  assert.equal(distance({ 'liquidation.all_collateral_drop_pct': null })?.outcome, 'not-verified');
+  assert.equal(distance({ ...partShared, 'liquidation.all_collateral_drop_pct': null })?.outcome, 'not-verified');
+  // Leaving the figure out is not a claim, so there is nothing to check.
+  assert.equal(distance({ 'liquidation.all_collateral_drop_pct': REMOVE }), undefined);
+  // Without thresholds the shared part cannot be worked out.
+  assert.equal(distance({ ...partShared, 'markets.collateral.BTC.liquidation_threshold': REMOVE, 'liquidation.all_collateral_drop_pct': 40.7 })?.outcome, 'not-verified');
+});
+
+test('a report on a loan already past liquidation states a distance of nothing', () => {
+  const h = 'brinkwatch-56-57031';
+  const under = { health_factor: 0.94, liquidatable: true, 'liquidation.all_collateral_drop_pct': 0 };
+  assert.equal(outcomes(run(h, under))['health.distance'], 'passed');
+});
+
+test('Brinkwatch’s own answers pass the check on them, whatever is on each side', () => {
+  const positions: Array<{ hf: number; collateral: Record<string, { amount: number; liqThreshold: number }>; debt: Record<string, number> }> = [
+    { hf: 1.2993, collateral: { BNB: { amount: 150.69, liqThreshold: 0.8 } }, debt: { BNB: 92.78 } },
+    { hf: 16_000 / 12_000, collateral: { BNB: { amount: 10_000, liqThreshold: 0.8 }, BTC: { amount: 10_000, liqThreshold: 0.8 } }, debt: { BNB: 4_000, USDT: 8_000 } },
+    { hf: 1.6, collateral: { BNB: { amount: 1_000, liqThreshold: 0.8 } }, debt: { WBNB: 500 } },
+    { hf: 0.8, collateral: { BNB: { amount: 1_000, liqThreshold: 0.8 } }, debt: { BNB: 1_000 } },
+    { hf: 1.4326, collateral: { BTC: { amount: 75_000, liqThreshold: 0.8 }, USDT: { amount: 12, liqThreshold: 0.8 } }, debt: { USDT: 41_885 } },
+  ];
+  for (const { hf, collateral, debt } of positions) {
+    const report = brinkwatchReport({ account: '0x1111111111111111111111111111111111111111', block: '1', blockTime: '2026-12-24T00:00:00.000Z', healthFactor: hf, borrowLimitRatio: hf, liquidatable: hf < 1, collateral, debt, target: 1.5 });
+    const checked = outcomes(checkDeliveredPlan(JSON.stringify({ response: { content: JSON.stringify(report) } })));
+    for (const id of ['health.totals', 'health.follows', 'health.liquidatable', 'health.distance', 'health.restore']) assert.equal(checked[id], 'passed', `${id} at ${hf}`);
+  }
 });
 
 test('a token verdict milder than its own findings fails', () => {

@@ -1,3 +1,5 @@
+import { collateralFall, NO_FALL_LIQUIDATES, type LoanSides } from '@/lib/assay/liquidation-distance';
+
 /**
  * When a watched Venus position is worth an email. Pure, so the alert
  * policy is tested without a chain, a clock or a mail provider.
@@ -58,10 +60,19 @@ export function staleDue(input: { lastOkAtMs: number | null; createdAtMs: number
   return input.nowMs - (input.lastOkAtMs ?? input.createdAtMs) >= STALE_AFTER_MS;
 }
 
-/** How far all collateral can fall together before liquidation, as a fraction (0.256 = 25.6%). Null with no debt. */
-export function dropToLiquidation(healthFactor: number | null): number | null {
-  if (healthFactor === null) return null;
-  return healthFactor <= 1 ? 0 : 1 - 1 / healthFactor;
+/**
+ * How far all collateral can fall together before liquidation, as a fraction
+ * (0.256 = 25.6%). Zero once it can be liquidated. Null with no debt, and
+ * null when no fall gets there because the loan owes what it supplies.
+ */
+export function dropToLiquidation(healthFactor: number | null, loan: LoanSides): number | null {
+  return healthFactor === null ? null : collateralFall(healthFactor, loan);
+}
+
+/** That distance as the sentence an alert email carries, for a loan with debt. */
+export function distanceSentence(healthFactor: number | null, drop: number | null): string {
+  if (healthFactor !== null && healthFactor < 1) return 'Venus reports a shortfall: the position can be liquidated.';
+  return `${drop === null ? NO_FALL_LIQUIDATES : `Liquidation if all collateral falls about ${(drop * 100).toFixed(1)}% together.`} Repaying debt or adding collateral raises the health factor.`;
 }
 
 /** Thresholds offered, and the bounds a custom one must sit in. */

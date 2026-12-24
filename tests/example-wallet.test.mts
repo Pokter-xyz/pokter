@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { checkExampleWallets, replaceWallet } from '../src/lib/hire/example-wallet';
 
-const EXAMPLE = '0x0aEe98f6317ad64472330CA09af6c076BeE99aB7';
+const EXAMPLE = '0x3D7B38fE010ada44634f0Ed4AbF0d43e8543f8A8';
 const examples = [`Venus health factor for ${EXAMPLE} and the repay that restores 1.5`, 'How close is 0x… to liquidation on Venus?'];
 
 test("an agent's example wallet left in the brief is flagged, edited around or not", () => {

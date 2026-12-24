@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { isAddress } from 'viem';
 
+import { NO_FALL_LIQUIDATES } from '@/lib/assay/liquidation-distance';
 import { THRESHOLD_MAX, THRESHOLD_MIN, THRESHOLDS } from '@/lib/loan-watch/rules';
 import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
@@ -122,12 +123,14 @@ export function LoanWatchPanel({ initialWallet, hireHref }: { initialWallet: str
             </div>
             {reading.healthFactor !== null && (
               <p className="text-[14px] text-ink-2">
-                {reading.drop && reading.drop > 0 ? (
+                {reading.liquidatable ? (
+                  'Venus reports a shortfall: this position can be liquidated now.'
+                ) : reading.drop === null ? (
+                  NO_FALL_LIQUIDATES
+                ) : (
                   <>
                     Liquidation if all collateral falls about <strong className="text-ink">{(reading.drop * 100).toFixed(1)}%</strong> together.
                   </>
-                ) : (
-                  'Venus reports a shortfall: this position can be liquidated now.'
                 )}
               </p>
             )}

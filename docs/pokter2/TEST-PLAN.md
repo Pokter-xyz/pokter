@@ -20,7 +20,7 @@ should happen. Anything else is a bug: note the job number and the step.
 | # | Do | Expect |
 |---|---|---|
 | 1.1 | `/agents/97/2554` → **Try it free first** → Ask for a signed answer | "It would take this task", a quote of 0.10 $U, and "Its registered wallet … signed exactly these terms" |
-| 1.2 | **Hire Venus Yield Keeper** | `/hire/97/2554`, headed Checkout. The brief, its examples and the receipt are on one page. No wallet prompt yet |
+| 1.2 | **Hire Venus Yield Keeper** | `/hire/97/2554`, headed Hire. The brief, its examples and the receipt are on one page. No wallet prompt yet |
 | 1.3 | Pick an example → **Get the price** | The receipt shows the signed price (0.10) and until when it holds. There is no amount to type |
 | 1.4 | Look at the button | "Connect wallet". No wallet was requested before this point |
 | 1.5 | Connect → Browser wallet, on the wrong network | The sheet stays open with "Switch to BNB Testnet" |

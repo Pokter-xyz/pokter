@@ -8,7 +8,7 @@ export default function HireLoading() {
       <div className="@container">
         <div className="mx-auto flex h-14 max-w-[1208px] items-center gap-2.5 px-4 sm:px-6 @[56rem]:h-16">
           <Mark size={20} />
-          <span className="text-[15px] font-semibold">Checkout</span>
+          <span className="text-[15px] font-semibold">Hire</span>
         </div>
         <div className="mx-auto grid max-w-[1208px] items-start gap-9 px-4 pt-3 sm:px-6 @[56rem]:grid-cols-[minmax(0,1fr)_340px] @[56rem]:gap-14 @[56rem]:pt-6">
           <div className="flex max-w-[680px] flex-col gap-4">

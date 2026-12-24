@@ -33,7 +33,7 @@ export function CheckoutFrame({ agent, embedded = false, children, receipt, acti
           <header className="mx-auto flex h-14 max-w-[1208px] items-center justify-between gap-4 px-4 sm:px-6 @[56rem]:h-16">
             <span className="flex items-center gap-2.5">
               <Mark size={20} />
-              <span className="text-[15px] font-semibold">Checkout</span>
+              <span className="text-[15px] font-semibold">Hire</span>
             </span>
             <Link href={`/agents/${agent.chainId}/${agent.tokenId}`} className="inline-flex items-center gap-1.5 text-[13.5px] text-ink-3 hover:text-ink">
               <Icon.Close size={15} /> Exit

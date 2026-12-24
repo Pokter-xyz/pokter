@@ -525,7 +525,7 @@ function LiveTest({ agent }: { agent: TestAgentAgent | null }) {
           checked={authorised}
           onChange={(event) => setAuthorised(event.target.checked)}
           label="I want to open a paid hire for this test."
-          description="This opens the checkout. You will see the agent’s signed price there and fund it yourself; ticking this authorises nothing on its own and spends nothing."
+          description="This opens the hire page. You will see the agent’s signed price there and fund it yourself; ticking this authorises nothing on its own and spends nothing."
         />
 
         {agent ? (

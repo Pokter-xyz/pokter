@@ -20,7 +20,7 @@ import type { Classification } from '@/lib/agents/categories';
 const CAKE = '0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82';
 const BSC_USD = '0x55d398326f99059fF775485246999027B3197955';
 const VENUS_BORROWER = '0x3D7B38fE010ada44634f0Ed4AbF0d43e8543f8A8';
-const V3_HOLDER = '0xab7ed4d30757baa7d3d65d9e0aaba2c827a69e9c';
+const V3_HOLDER = '0x306A785375989685DE4ec9a75261959773D6DF9d';
 
 const SAMPLES: Record<Exclude<Classification, 'unclassified'>, string> = {
   'grid-trading': `Grid plan for CAKE (token ${CAKE}) with 500 USDT, range 1.8 to 2.6, 8 grids, on PancakeSwap.`,

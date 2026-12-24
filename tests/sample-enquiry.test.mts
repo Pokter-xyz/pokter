@@ -30,3 +30,19 @@ test('every category sample is a brief its category accepts', () => {
 test('an unclassified agent is not asked a guessed question', () => {
   assert.equal(sampleBrief('unclassified'), null);
 });
+
+/*
+ * Both name a wallet whose owner can close the position at any time, so the
+ * address gets replaced now and then. Replacing it in one place would leave
+ * the other answering that there is nothing to report.
+ */
+test('a sample that names a wallet names the one its agent publishes', () => {
+  const wallet = (brief: string | null | undefined) => brief?.match(/0x[0-9a-fA-F]{40}/)?.[0];
+  for (const slug of ['brinkwatch', 'centreline']) {
+    const agent = HOUSE_AGENTS.find((candidate) => candidate.slug === slug);
+    assert.ok(agent, slug);
+    const published = wallet(agent.skill.examples[0]);
+    assert.ok(published, `${slug}: the example names a wallet`);
+    assert.equal(wallet(sampleBrief(agent.category)), published, slug);
+  }
+});

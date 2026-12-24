@@ -294,7 +294,7 @@ function StepConfigure({ d }: { d: AgentDraft }) {
               <CopyButton value={d.buildPrompt} label="Copy prompt" className="absolute right-2 top-2 bg-raised" />
             </div>
             <p>
-              <strong className="font-medium text-ink">With BNB Agent Studio.</strong> Studio deploys an agent and registers its ERC-8004 identity in one step. Then connect it here by its ID.{' '}
+              <strong className="font-medium text-ink">With BNB Agent Studio.</strong> Studio deploys the agent, then <code className="t-readout">bag deploy verify</code> registers its ERC-8004 identity. After that, connect it here by its ID.{' '}
               <a href="https://www.bnbchain.org/en/bnb-agent-studio" target="_blank" rel="noreferrer noopener" className="link">
                 BNB Agent Studio
               </a>

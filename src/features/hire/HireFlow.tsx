@@ -474,7 +474,8 @@ export function HireFlow(props: HireFlowProps) {
       {button}
     </Receipt>
   );
-  const moneySteps = <MoneySteps agentName={name} deliverySeconds={deliverySeconds} disputeSeconds={disputeWindow.data ?? null} relayed={!hire.needsQuote} paid={job !== null} />;
+  /* Another job's times are its own: its deadline is stated on the left, and nothing here is guessed for it. */
+  const moneySteps = (!job || paid?.fromForm) && <MoneySteps deliverySeconds={deliverySeconds} disputeSeconds={disputeWindow.data ?? null} relayed={!hire.needsQuote} paid={job !== null} />;
   const task = job ? job.task : hire.outboundTask;
   const asked = task.trim() && (
     <Part title="What you asked for">
@@ -484,7 +485,7 @@ export function HireFlow(props: HireFlowProps) {
 
   // ── The page ──────────────────────────────────────────
   return (
-    <CheckoutFrame agent={props.agent} embedded={props.embedded} receipt={receipt} action={button}>
+    <CheckoutFrame agent={props.agent} embedded={props.embedded} receipt={receipt} below={moneySteps} action={button}>
       {/* Where the page returns to when paying starts. Out of the flow, so it takes no gap of its own. */}
       <div ref={top} className="absolute top-0 scroll-mt-24" />
       <ConversionBeacon event="hire_opened" chainId={props.agent.chainId} tokenId={props.agent.tokenId} escrowChainId={escrowChainId} />
@@ -492,8 +493,6 @@ export function HireFlow(props: HireFlowProps) {
         <>
           <PaidHire hire={hire} job={job} agentName={job.agentName} txUrl={(hash) => `${explorerBaseFor(job.chainId)}/tx/${hash}`} />
           {asked}
-          {/* Another job's times are its own: its deadline is stated above, and nothing here is guessed for it. */}
-          {paid?.fromForm && moneySteps}
         </>
       ) : busy ? (
         <>
@@ -516,7 +515,6 @@ export function HireFlow(props: HireFlowProps) {
             )}
           </div>
           {asked}
-          {moneySteps}
         </>
       ) : (
         <>
@@ -830,8 +828,6 @@ export function HireFlow(props: HireFlowProps) {
               {reviewProofSpec ? <ProofRunCheckPanel spec={reviewProofSpec} /> : <CheckCoverage category={props.agent.category} quote={hire.reviewQuote} />}
             </FullDetails>
           </Part>
-
-          {moneySteps}
         </>
       )}
     </CheckoutFrame>

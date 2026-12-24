@@ -11,15 +11,17 @@ import { Icon } from '@/ui/icons';
  *
  * Sized by the room it has, not by the screen. In the sheet over the
  * catalogue there is never room for both, whatever the screen, so the
- * receipt comes last and the button stays at the bottom edge, as on a phone.
+ * receipt comes after it and the button stays at the bottom edge, as on a phone.
  *
  * `embedded` leaves out the bar at the top, which the sheet already draws.
  */
-export function CheckoutFrame({ agent, embedded = false, children, receipt, action }: {
+export function CheckoutFrame({ agent, embedded = false, children, receipt, below, action }: {
   agent: { chainId: number; tokenId: string };
   embedded?: boolean;
   children: ReactNode;
   receipt: ReactNode;
+  /** Read beside the receipt: under it, at its width. */
+  below?: ReactNode;
   /** The button and its line, for the bottom edge where the receipt's own is out of reach. Null when there is nothing to press. */
   action: ReactNode;
 }) {
@@ -30,7 +32,7 @@ export function CheckoutFrame({ agent, embedded = false, children, receipt, acti
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper">
             Skip to content
           </a>
-          <header className="mx-auto flex h-14 max-w-[1208px] items-center justify-between gap-4 px-4 sm:px-6 @[56rem]:h-16">
+          <header className="mx-auto flex h-14 max-w-[1208px] items-center justify-between gap-4 px-4 sm:px-6">
             <span className="flex items-center gap-2.5">
               <Mark size={20} />
               <span className="text-[15px] font-semibold">Hire</span>
@@ -41,11 +43,15 @@ export function CheckoutFrame({ agent, embedded = false, children, receipt, acti
           </header>
         </>
       )}
-      <div className={cn('grid items-start gap-9 @[56rem]:grid-cols-[minmax(0,1fr)_340px] @[56rem]:gap-14', !embedded && 'mx-auto max-w-[1208px] px-4 pb-10 pt-3 sm:px-6 @[56rem]:pb-24 @[56rem]:pt-6')}>
-        <main id={embedded ? undefined : 'main'} className="relative flex min-w-0 max-w-[680px] flex-col gap-9 @[56rem]:gap-10">
+      <div className={cn('grid items-start gap-9 @[56rem]:grid-cols-[minmax(0,1fr)_340px] @[56rem]:gap-14', !embedded && 'mx-auto max-w-[1208px] px-4 pb-10 pt-3 sm:px-6 @[56rem]:pb-6')}>
+        <main id={embedded ? undefined : 'main'} className="relative flex min-w-0 max-w-[680px] flex-col gap-9 @[56rem]:gap-7">
           {children}
         </main>
-        <div className={cn('min-w-0 @[56rem]:sticky @[56rem]:top-6', embedded && 'pb-6')}>{receipt}</div>
+        <div className={cn('flex min-w-0 flex-col gap-7 @[56rem]:sticky @[56rem]:top-4 @[56rem]:gap-5', embedded && 'pb-6')}>
+          {receipt}
+          {/* In line with the receipt's own words, not with its edge. */}
+          {below && <div className="@[56rem]:px-[22px]">{below}</div>}
+        </div>
       </div>
       {action && (
         /* `-bottom-5` in the sheet: its scrolling area has 20px of padding, and a sticky element pins inside that. */

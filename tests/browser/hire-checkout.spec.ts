@@ -60,6 +60,39 @@ test.describe('the checkout', () => {
     const brief = (await page.getByRole('textbox', { name: 'What do you need?' }).boundingBox())!;
     expect(receipt.x).toBeGreaterThan(brief.x + brief.width);
   });
+
+  test('a laptop shows all of it at once: the brief, the money, the ticks and where the money goes', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 789 });
+    const gate = await reachFundingGate(page, { confirm: false });
+    // The agent's warnings, when it has any, are the one thing that may push the ticks further down.
+    const warned = await page.getByRole('checkbox', { name: 'I understand, and want to hire anyway' }).count();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const steps = page.getByRole('heading', { name: 'What happens to your money' }).locator('..');
+    const receipt = (await gate.receipt.boundingBox())!;
+    const box = (await steps.boundingBox())!;
+    expect(box.y, 'under the receipt').toBeGreaterThanOrEqual(receipt.y + receipt.height);
+    expect(box.x, 'in the same column').toBeGreaterThanOrEqual(receipt.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(receipt.x + receipt.width);
+    await expect(steps).toBeInViewport({ ratio: 1 });
+    await expect(gate.pay).toBeInViewport({ ratio: 1 });
+    if (warned === 0) await expect(gate.amountTick).toBeInViewport({ ratio: 1 });
+  });
+
+  test('every token to pay with carries its logo, and the whole tile picks it', async ({ page }) => {
+    await page.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', (route) => route.abort('blockedbyclient'));
+    await page.goto(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`);
+    const choice = page.getByRole('radiogroup', { name: 'Pay with' });
+    await expect(choice).toBeVisible();
+    const tiles = choice.locator('label');
+    expect(await tiles.count()).toBeGreaterThan(0);
+    for (const tile of await tiles.all()) await expect(tile.locator('svg[data-coin]')).toBeVisible();
+    // The last one, then back to the first, each pressed on its logo.
+    for (const target of [tiles.last().locator('svg[data-coin]'), tiles.first().locator('svg[data-coin]')]) {
+      const box = (await target.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(target.locator('..').getByRole('radio')).toBeChecked();
+    }
+  });
 });
 
 /** Whatever runs past the right edge of the page. */

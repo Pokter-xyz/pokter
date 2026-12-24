@@ -35,7 +35,7 @@ export function Receipt({ agent, chainId, lines, total, paid, children }: {
   const category = CATEGORY_BY_ID.get(agent.category as Classification)?.label ?? null;
   return (
     <aside aria-label="Receipt" data-network={chainId} className="receipt-lift">
-      <div className="receipt flex flex-col px-5 pb-9 pt-5 @[56rem]:px-[22px] @[56rem]:pt-6">
+      <div className="receipt flex flex-col px-5 pb-9 pt-5 @[56rem]:px-[22px] @[56rem]:pb-7">
         <div className="flex items-center gap-3">
           <AgentAvatar name={agent.name} imageUrl={agent.imageUrl} seed={agent.key} size={46} />
           <div className="min-w-0">
@@ -74,5 +74,5 @@ export function Receipt({ agent, chainId, lines, total, paid, children }: {
 }
 
 function Tear() {
-  return <div aria-hidden className="my-5 border-t-[1.5px] border-dashed border-rule-strong" />;
+  return <div aria-hidden className="my-5 border-t-[1.5px] @[56rem]:my-4 border-dashed border-rule-strong" />;
 }

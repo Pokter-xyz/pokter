@@ -68,7 +68,7 @@ export function TaskEditor({
             </button>
           )}
         </div>
-        <Textarea id="task" value={task} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} maxLength={2000} className={cn('min-h-[7.5rem] rounded-[12px] px-4 py-3.5 text-[16px] @[56rem]:text-[15px]', fields && 't-readout text-[13px]')} aria-describedby={hintId} />
+        <Textarea id="task" value={task} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} maxLength={2000} className={cn('min-h-[7.5rem] rounded-[12px] px-4 py-3.5 text-[16px] @[56rem]:min-h-[6.5rem] @[56rem]:text-[15px]', fields && 't-readout text-[13px]')} aria-describedby={hintId} />
       </div>
     );
   }

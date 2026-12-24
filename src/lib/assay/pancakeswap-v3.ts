@@ -42,6 +42,15 @@ export function v3Client() {
   return createPublicClient({ chain: bsc, transport: http(RPC_URL, { timeout: 8_000, retryCount: 1 }), batch: { multicall: true } });
 }
 
+/**
+ * The most positions a sampled wallet may hold, in the wallet and the farm
+ * together. An agent may list only so many in one answer, and which ones
+ * is its own choice: an active provider's first few are often long closed.
+ * A wallet every agent can list in full leaves nothing to that choice, so
+ * each position Pokter reads is one the answer should name.
+ */
+export const V3_SAMPLE_MOST_HELD = 20n;
+
 /* As in venus.ts: the concrete client, so the read methods are in scope. */
 type Client = ReturnType<typeof v3Client>;
 
@@ -195,7 +204,8 @@ export async function sampleV3PositionHolders(
         client.readContract({ address: V3_POSITION_MANAGER, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: toBlock }).catch(() => 0n),
         client.readContract({ address: V3_FARM, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: toBlock }).catch(() => 0n),
       ]);
-      if (held[0] + held[1] === 0n) continue;
+      const total = held[0] + held[1];
+      if (total === 0n || total > V3_SAMPLE_MOST_HELD) continue;
       // Only whether one position is open, so the walk stops early.
       const reading = await readV3Positions(client, owner, { block: toBlock, maxPositions: Math.max(1, minOpenPositions) }).catch(() => null);
       if (reading && reading.openCount >= minOpenPositions) found.push(owner);

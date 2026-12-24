@@ -103,15 +103,16 @@ test('a truncated answer is not failed for the positions it declared it skipped'
    * missing from an answer that claims completeness still is.
    */
   const r = reading(pos('1', 25, 0, 50), pos('2', 25, 0, 50));
-  const truncated = JSON.stringify({ response: { content: JSON.stringify({
-    positions: [{ position: '#1 A/B 0.05%', status: 'in-range' }],
-    note: 'Only the first 20 positions were read.',
-    as_of: { block: '127841246', time: '2026-10-16T04:12:41.000Z' },
-  }) } });
-  const rows = gradePaidV3Scenarios({ jobId: '9', readAt: 'x', reading: r, manifestText: truncated });
-  assert.equal(rows[0].pass, true);
-  assert.equal(rows[1].outcome, 'not-comparable', 'declared limit, not an oversight');
-  assert.notEqual(rows[1].outcome, 'unanswered');
+  for (const note of ['Only the first 20 positions were read.', 'This report covers 20 of 1,109 positions, open ones first. 63 more open positions are not listed.']) {
+    const truncated = JSON.stringify({ response: { content: JSON.stringify({
+      positions: [{ position: '#1 A/B 0.05%', status: 'in-range' }],
+      note,
+      as_of: { block: '127841246', time: '2026-10-16T04:12:41.000Z' },
+    }) } });
+    const rows = gradePaidV3Scenarios({ jobId: '9', readAt: 'x', reading: r, manifestText: truncated });
+    assert.equal(rows[0].pass, true);
+    assert.equal(rows[1].outcome, 'not-comparable', 'declared limit, not an oversight');
+  }
 });
 
 test('a delivery too far from Pokter\'s reading is set aside, agreement included', () => {

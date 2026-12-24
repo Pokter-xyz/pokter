@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { V3_FARM, V3_POSITION_MANAGER, inRange } from '../src/lib/assay/pancakeswap-v3';
+import { V3_FARM, V3_POSITION_MANAGER, inRange, sampleV3PositionHolders } from '../src/lib/assay/pancakeswap-v3';
 
 test('a range is half-open: the lower tick earns, the upper does not', () => {
   /*
@@ -36,4 +36,27 @@ test('the sampler never offers the farm or the position manager as a buyer', () 
   const excluded = [V3_FARM, V3_POSITION_MANAGER, '0x0000000000000000000000000000000000000000'];
   assert.equal(new Set(excluded.map((a) => a.toLowerCase())).size, 3);
   for (const address of excluded) assert.match(address, /^0x[0-9a-fA-F]{40}$/);
+});
+
+test('a sampled wallet holds few enough positions for any agent to list them all', async () => {
+  /*
+   * Agents cap how many positions one answer lists. In a wallet past the
+   * cap, which ones are left out is the agent's choice, so its answer and
+   * the ones Pokter reads could name none of the same positions.
+   */
+  const FEW = '0x1111111111111111111111111111111111111111';
+  const MANY = '0x2222222222222222222222222222222222222222';
+  const heldBy: Record<string, bigint> = { [FEW]: 20n, [MANY]: 21n };
+  const client = {
+    getBlockNumber: async () => 1_000_000n,
+    getLogs: async () => [{ args: { to: MANY } }, { args: { to: FEW } }],
+    readContract: async ({ address, functionName, args }: { address: string; functionName: string; args: readonly unknown[] }) => {
+      if (functionName === 'balanceOf') return address === V3_FARM ? 0n : heldBy[args[0] as string];
+      if (functionName === 'tokenOfOwnerByIndex') return 7n;
+      if (functionName === 'positions') return [0n, FEW, FEW, FEW, 500, 0, 10, 5n, 0n, 0n, 0n, 0n];
+      if (functionName === 'getPool') return FEW;
+      return [0n, 5, 0, 0, 0, 0, true];
+    },
+  } as unknown as Parameters<typeof sampleV3PositionHolders>[0];
+  assert.deepEqual(await sampleV3PositionHolders(client, { count: 2, maxWindows: 1 }), [FEW]);
 });

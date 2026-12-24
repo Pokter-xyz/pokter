@@ -3,13 +3,22 @@ import { getAddress, parseAbi, type Address } from 'viem';
 import { settledBlockNumber, venusClient } from '@/lib/assay/venus';
 
 import type { HouseAgentDefinition } from '../types';
-import { positionReport, readCentrelineBrief, type PositionInput } from './centreline-math';
+import { positionReport, readCentrelineBrief, reportScope, type PositionInput } from './centreline-math';
 
 export const POSITION_MANAGER: Address = '0x46A15B0b27311cedF172AB29E4f4766fbE7F4364';
 export const FARM: Address = '0x556B9306565093C855AEA9AE92A594704c2Cd59e';
 const FACTORY: Address = '0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865';
-/** How many of a wallet's positions one report reads. */
-export const MAX_POSITIONS = 20;
+/** How many positions one report lists, open ones first. */
+const MAX_LISTED = 20;
+/**
+ * How many positions are looked through for open ones, in the wallet and
+ * again in the farm. A withdrawn position is rarely burned, so an active
+ * provider holds far more closed ones than open; past this a wallet is a
+ * bot's, or a burn address with tens of thousands.
+ */
+export const MAX_LOOKED = 500;
+/** Calldata bytes in one multicall: a full look-through is about a dozen requests rather than one for every few positions. */
+const MULTICALL_BYTES = 8_192;
 const MAX128 = 2n ** 128n - 1n;
 
 const NFT = parseAbi(['function balanceOf(address) view returns (uint256)', 'function tokenOfOwnerByIndex(address,uint256) view returns (uint256)']);
@@ -23,39 +32,48 @@ const ERC20 = parseAbi(['function symbol() view returns (string)', 'function dec
 
 type Client = ReturnType<typeof venusClient>;
 
-async function ownedIds(client: Client, holder: Address, owner: Address, block?: bigint): Promise<bigint[]> {
-  const count = await client.readContract({ address: holder, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: block });
-  return Promise.all(
-    Array.from({ length: Math.min(Number(count), MAX_POSITIONS) }, (_, i) =>
-      client.readContract({ address: holder, abi: NFT, functionName: 'tokenOfOwnerByIndex', args: [owner, BigInt(i)], blockNumber: block }),
-    ),
-  );
+/** How many positions the wallet or the farm holds for this owner, and the last of them listed, where the recent ones are. */
+async function lastListed(client: Client, holder: Address, owner: Address, block?: bigint): Promise<{ held: number; ids: readonly bigint[] }> {
+  const held = Number(await client.readContract({ address: holder, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: block }));
+  const looked = Math.min(held, MAX_LOOKED);
+  const ids = await client.multicall({
+    allowFailure: false,
+    batchSize: MULTICALL_BYTES,
+    blockNumber: block,
+    contracts: Array.from({ length: looked }, (_, i) => ({ address: holder, abi: NFT, functionName: 'tokenOfOwnerByIndex', args: [owner, BigInt(held - looked + i)] }) as const),
+  });
+  return { held, ids };
 }
 
 /**
- * The positions a report on this wallet covers: those in the wallet, then
- * those staked in the farm, up to `MAX_POSITIONS`. Throws when the chain
- * could not be read, so an unread wallet is never reported as an empty one.
+ * A wallet's positions, its own and those staked in the farm: how many it
+ * holds, and those looked at, open ones first and the newest of each
+ * first. Throws when the chain could not be read, so an unread wallet is
+ * never reported as an empty one.
  */
-async function coveredIds(client: Client, owner: Address, block?: bigint): Promise<Array<{ id: bigint; staked: boolean }>> {
-  const [inWallet, inFarm] = await Promise.all([ownedIds(client, POSITION_MANAGER, owner, block), ownedIds(client, FARM, owner, block)]);
-  return [...inWallet.map((id) => ({ id, staked: false })), ...inFarm.map((id) => ({ id, staked: true }))].slice(0, MAX_POSITIONS);
+export async function lookThrough(client: Client, owner: Address, block?: bigint) {
+  const [wallet, farm] = await Promise.all([lastListed(client, POSITION_MANAGER, owner, block), lastListed(client, FARM, owner, block)]);
+  const ids = [...wallet.ids.map((id) => ({ id, staked: false })), ...farm.ids.map((id) => ({ id, staked: true }))];
+  const stored = await client.multicall({
+    allowFailure: false,
+    batchSize: MULTICALL_BYTES,
+    blockNumber: block,
+    contracts: ids.map(({ id }) => ({ address: POSITION_MANAGER, abi: MANAGER, functionName: 'positions', args: [id] }) as const),
+  });
+  const looked = ids.map((position, i) => ({ ...position, stored: stored[i], open: stored[i][7] > 0n }));
+  looked.sort((a, b) => Number(b.open) - Number(a.open) || (a.id < b.id ? 1 : -1));
+  return { held: wallet.held + farm.held, looked };
 }
 
-const readPosition = (client: Client, id: bigint, block?: bigint) =>
-  client.readContract({ address: POSITION_MANAGER, abi: MANAGER, functionName: 'positions', args: [id], blockNumber: block });
-
 /**
- * Whether a report on this wallet would have an open position in it. A
- * withdrawn position stays in the wallet with no liquidity, so holding one
- * is not enough. Asks about exactly the positions the report covers: one
- * beyond its limit would not be in the answer either. Read at the newest
+ * Whether a report on this wallet would have an open position in it, found
+ * the way the report finds them. A withdrawn position stays in the wallet
+ * with no liquidity, so holding one is not enough. Read at the newest
  * block, since a yes or no is not reported with the block it came from.
  */
 export async function hasOpenPosition(client: Client, owner: Address): Promise<boolean> {
-  const covered = await coveredIds(client, owner);
-  const positions = await Promise.all(covered.map(({ id }) => readPosition(client, id)));
-  return positions.some((position) => position[7] > 0n);
+  const { looked } = await lookThrough(client, owner);
+  return looked.some(({ open }) => open);
 }
 
 const tokenInfo = new Map<string, { symbol: string; decimals: number }>();
@@ -90,13 +108,13 @@ export const centreline: HouseAgentDefinition = {
   version: '1.0.0',
   category: 'rebalancing',
   description:
-    'Rebalancing for PancakeSwap v3 liquidity on BNB Chain. Checks every position a wallet holds, in the wallet or staked in the PancakeSwap farm: whether each is in range and earning, how far price must move to re-enter, what it holds and is worth, its uncollected fees, and a re-centre plan (same-width range on today’s price, the split it needs and the swap to get there). Needs the wallet address. Read-only: it never signs or moves funds.',
+    'Rebalancing for PancakeSwap v3 liquidity on BNB Chain. Checks the positions a wallet holds, in the wallet or staked in the PancakeSwap farm: whether each is in range and earning, how far price must move to re-enter, what it holds and is worth, its uncollected fees, and a re-centre plan (same-width range on today’s price, the split it needs and the swap to get there). Needs the wallet address. Read-only: it never signs or moves funds.',
   priceU: 0.1,
   skill: {
     id: 'lp_range_check',
     name: 'PancakeSwap v3 range check and re-centre plan',
     description:
-      'Give a BNB Chain wallet address. Returns each v3 position with its range, current price, in or out of range, holdings and value, uncollected fees, and a re-centre plan, with the block it was read at.',
+      'Give a BNB Chain wallet address. Returns each v3 position with its range, current price, in or out of range, holdings and value, uncollected fees, and a re-centre plan, with the block it was read at. Lists up to 20 positions, open ones first.',
     examples: [
       'PancakeSwap V3 range check and re-centre plan for the positions of 0xab7ed4d30757baa7d3d65d9e0aaba2c827a69e9c',
       'PancakeSwap V3 range check and re-centre plan for the positions of 0x…',
@@ -105,7 +123,7 @@ export const centreline: HouseAgentDefinition = {
     ],
     tags: ['pancakeswap', 'liquidity', 'rebalancing', 'bnb-chain'],
   },
-  deliverables: 'Each PancakeSwap v3 position: range, in or out, distance to re-enter, holdings and value, uncollected fees, and a same-width re-centre plan.',
+  deliverables: 'The wallet’s PancakeSwap v3 positions, up to 20 with open ones first: range, in or out, distance to re-enter, holdings and value, uncollected fees, and a same-width re-centre plan.',
   qualityStandards: 'Positions, pool prices and fees read from PancakeSwap v3 contracts on BNB Chain mainnet at a stated block.',
   check(brief) {
     return readCentrelineBrief(brief).account ? null : { error: 'The brief names no wallet address', need: 'Include the BNB Chain wallet whose positions to check, e.g. "range check for 0x1234…abcd"' };
@@ -116,10 +134,9 @@ export const centreline: HouseAgentDefinition = {
     const owner = getAddress(account) as Address;
     const client = venusClient();
     const block = await settledBlockNumber(client);
-    const [all, header] = await Promise.all([coveredIds(client, owner, block), client.getBlock({ blockNumber: block })]);
+    const [{ held, looked }, header] = await Promise.all([lookThrough(client, owner, block), client.getBlock({ blockNumber: block })]);
     const positions = await Promise.all(
-      all.map(async ({ id, staked }) => {
-        const p = await readPosition(client, id, block);
+      looked.slice(0, MAX_LISTED).map(async ({ id, staked, stored: p }) => {
         const [token0, token1, fee, tickLower, tickUpper, liquidity] = [p[2], p[3], Number(p[4]), Number(p[5]), Number(p[6]), p[7]];
         const pool = await client.readContract({ address: FACTORY, abi: POOL_FACTORY, functionName: 'getPool', args: [token0, token1, p[4]], blockNumber: block });
         const [slot0, t0, t1, fees] = await Promise.all([
@@ -141,24 +158,27 @@ export const centreline: HouseAgentDefinition = {
         return positionReport(input);
       }),
     );
-    const open = positions.filter((p) => p.status !== 'closed');
-    const out = open.filter((p) => p.status === 'out-of-range').length;
+    const { summary, note } = reportScope({
+      held,
+      looked: looked.length,
+      open: looked.filter(({ open }) => open).length,
+      listed: positions.length,
+      inRange: positions.filter((p) => p.status === 'in-range').length,
+      outOfRange: positions.filter((p) => p.status === 'out-of-range').length,
+    });
     return {
       ok: true,
       content: {
         account: owner,
         protocol: 'PancakeSwap v3, BNB Smart Chain mainnet',
         as_of: { block: block.toString(), time: new Date(Number(header.timestamp) * 1000).toISOString() },
-        summary:
-          all.length === 0
-            ? 'No PancakeSwap v3 positions in this wallet or staked in the PancakeSwap farm.'
-            : `${open.length} open position${open.length === 1 ? '' : 's'}: ${open.length - out} in range, ${out} out of range and earning nothing${positions.length > open.length ? `; ${positions.length - open.length} closed` : ''}.`,
+        summary,
         positions,
         sources: [
           `PancakeSwap v3 position manager ${POSITION_MANAGER} and farm ${FARM} at block ${block}`,
           'Pool prices from each pool’s slot0; uncollected fees by simulating collect as the position’s holder (nothing was collected).',
         ],
-        ...(all.length >= MAX_POSITIONS ? { note: `Only the first ${MAX_POSITIONS} positions were read.` } : {}),
+        ...(note ? { note } : {}),
       },
     };
   },

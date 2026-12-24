@@ -138,6 +138,50 @@ export function positionReport(p: PositionInput) {
   };
 }
 
+/** What a report covers of the positions a wallet holds. */
+export interface ReportScope {
+  /** Held by the wallet, or by the farm for it. */
+  held: number;
+  /** Looked at for liquidity: every one held, up to a limit. */
+  looked: number;
+  /** Open among those looked at. */
+  open: number;
+  /** Listed in the report, open ones first. */
+  listed: number;
+  inRange: number;
+  outOfRange: number;
+}
+
+const count = (n: number) => n.toLocaleString('en-US');
+const plural = (n: number, noun: string) => `${count(n)} ${noun}${n === 1 ? '' : 's'}`;
+
+/**
+ * The report's summary, and a note when it leaves positions out. A wallet
+ * whose positions were not all looked at is never said to have none open,
+ * or a final number of them.
+ */
+export function reportScope({ held, looked, open, listed, inRange, outOfRange }: ReportScope): { summary: string; note: string | null } {
+  if (held === 0) return { summary: 'No PancakeSwap v3 positions in this wallet or staked in the PancakeSwap farm.', note: null };
+  const unread = held - looked;
+  const listedOpen = inRange + outOfRange;
+  const closed = looked - open;
+  const ranges = `${inRange} in range, ${outOfRange} out of range and earning nothing`;
+  const opened = `${unread > 0 ? 'At least ' : ''}${plural(open, 'open position')}`;
+  const summary =
+    open === 0 && unread > 0
+      ? `No open position among the ${count(looked)} looked at, of ${count(held)} held.`
+      : `${opened}${listedOpen < open ? `. The ${listedOpen} newest of them: ` : ': '}${ranges}${closed > 0 && unread === 0 ? `; ${count(closed)} closed` : ''}.`;
+  if (listed === held) return { summary, note: null };
+  return {
+    summary,
+    note: [
+      `This report covers ${count(listed)} of ${plural(held, 'position')}, open ones first.`,
+      open > listedOpen ? `${plural(open - listedOpen, 'more open position')} ${open - listedOpen === 1 ? 'is' : 'are'} not listed.` : null,
+      unread > 0 ? `${plural(unread, 'position')} ${unread === 1 ? 'was' : 'were'} not looked at and may be open.` : open <= listedOpen ? 'Those left out are closed.' : null,
+    ].filter(Boolean).join(' '),
+  };
+}
+
 /** The wallet named in a brief. */
 export function readCentrelineBrief(brief: string): { account: string | null } {
   return { account: brief.match(/0x[0-9a-fA-F]{40}/)?.[0] ?? null };

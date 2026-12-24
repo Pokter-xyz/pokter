@@ -493,7 +493,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         nowMs: Date.now(),
         read: async (wallet) => {
           const r = await readLoan(wallet as `0x${string}`);
-          return { healthFactor: r.healthFactor, borrowUsd: r.borrowUsd, block: r.block };
+          return { healthFactor: r.healthFactor, borrowUsd: r.borrowUsd, drop: r.drop, block: r.block };
         },
       }),
     );

@@ -8,12 +8,14 @@
  *   health factor            HF = W / D
  *   repay to reach target T   D - W / T
  *   or add weighted collateral  T * D - W
- *   one asset's price drop to liquidation, others held:  (W - D) / w_i
- *   every collateral price dropping together:            1 - 1 / HF
  *
- * The last two assume the debt's own price holds; for stablecoin debt that
- * is close, for volatile debt the answer says so.
+ * How far prices can fall is `assay/liquidation-distance.ts`: 1 - 1 / HF
+ * when the debt keeps its price, and less simple when an asset is both
+ * collateral and debt. Other volatile debt is held at its price, and the
+ * answer says so.
  */
+
+import { assetOf, collateralFall, marketFall, matchedUsd, NO_FALL_LIQUIDATES, priceFamilyOf, sidesByAsset } from '@/lib/assay/liquidation-distance';
 
 export const DEFAULT_TARGET = 1.5;
 const STABLE = new Set(['USDT', 'USDC', 'FDUSD', 'DAI', 'BUSD', 'TUSD', 'USD1', 'LISUSD', 'U']);
@@ -40,10 +42,32 @@ export function statusFor(healthFactor: number | null): 'no-debt' | 'liquidatabl
   return 'comfortable';
 }
 
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
+
+/** What was assumed about the debt's price, asset by asset. */
+function debtAssumption(shared: string[], heldVolatile: string[], heldStable: boolean): string[] {
+  const moves = heldVolatile.length > 1 ? 'move' : 'moves';
+  if (!shared.length) {
+    return heldVolatile.length
+      ? [`Debt prices held constant. The debt includes ${heldVolatile.join(', ')}, which ${moves} too, so treat these as approximate.`]
+      : ['Debt is in stablecoins and its price is held at its oracle value.'];
+  }
+  const both = `${list(shared)} ${shared.length > 1 ? 'are' : 'is'} both collateral and debt, so a price change moves both sides and only the difference counts.`;
+  if (heldVolatile.length) return [both, `The rest of the debt includes ${heldVolatile.join(', ')}, which ${moves} too, so treat these as approximate.`];
+  return heldStable ? [both, 'The rest of the debt is in stablecoins, held at its oracle value.'] : [both];
+}
+
+/** Staked BNB against BNB, and the like: the fall that matters is one losing value against the other. */
+function pegAssumption(input: BrinkwatchInput, matters: (usd: number) => boolean): string[] {
+  const pairs = Object.entries(input.collateral)
+    .filter(([, leg]) => matters(leg.amount * leg.liqThreshold))
+    .flatMap(([held]) => Object.entries(input.debt).filter(([owed, usd]) => matters(usd) && assetOf(owed) !== assetOf(held) && priceFamilyOf(owed) === priceFamilyOf(held)).map(([owed]) => [held, owed]));
+  return pairs.map(([held, owed]) => `${held} and ${owed} move together, so a fall here means ${held} losing value against ${owed}, not both falling.`);
+}
+
 export function brinkwatchReport(input: BrinkwatchInput) {
   const collateralUsd = Object.values(input.collateral).reduce((sum, leg) => sum + leg.amount, 0);
-  const weighted = Object.fromEntries(Object.entries(input.collateral).map(([symbol, leg]) => [symbol, leg.amount * leg.liqThreshold]));
-  const W = Object.values(weighted).reduce((sum, value) => sum + value, 0);
+  const W = Object.values(input.collateral).reduce((sum, leg) => sum + leg.amount * leg.liqThreshold, 0);
   const D = Object.values(input.debt).reduce((sum, value) => sum + value, 0);
   const status = statusFor(input.healthFactor);
   const sources = [
@@ -86,12 +110,21 @@ export function brinkwatchReport(input: BrinkwatchInput) {
   const hf = input.healthFactor as number;
   const repay = Math.max(0, D - W / input.target);
   const addWeighted = Math.max(0, input.target * D - W);
+  const loan = { collateral: input.collateral, debt: input.debt };
+  const sides = sidesByAsset(loan);
   // Dust does not move the answer: a 7 USD BTC leg on 124,000 of debt flagged a whole reading as approximate.
-  const volatileDebt = Object.entries(input.debt).filter(([symbol, usd]) => !STABLE.has(symbol.toUpperCase()) && usd >= D * 0.01).map(([symbol]) => symbol);
+  const matters = (usd: number) => usd >= D * 0.01;
+  const shared = [...sides].filter(([, side]) => matters(matchedUsd(side))).map(([asset]) => asset);
+  const heldVolatile = [...sides].filter(([asset, side]) => !STABLE.has(asset.toUpperCase()) && matters(side.owed - matchedUsd(side))).map(([asset]) => asset);
+  const heldStable = [...sides].some(([asset, side]) => STABLE.has(asset.toUpperCase()) && matters(side.owed - matchedUsd(side)));
+  const allFall = collateralFall(hf, loan);
   const perAsset = Object.fromEntries(
-    Object.entries(weighted).map(([symbol, w]) => {
-      const drop = w > 0 ? (W - D) / w : 0;
-      return [symbol, drop >= 1 ? { liquidates_alone: false, note: 'This asset going to zero alone would not liquidate the position.' } : { liquidates_alone: true, price_drop_pct: round(Math.max(0, drop) * 100, 1) }];
+    Object.keys(input.collateral).map((symbol) => {
+      const fall = marketFall(symbol, hf, loan);
+      const asset = assetOf(symbol);
+      const both = shared.includes(asset);
+      if (fall === null) return [symbol, { liquidates_alone: false, note: `This asset going to zero alone would not liquidate the position${both ? `: the ${asset} debt falls with it` : ''}.` }];
+      return [symbol, { liquidates_alone: true, price_drop_pct: round(fall * 100, 1), ...(both && fall > 0 ? { note: `Counts the ${asset} debt falling with it.` } : {}) }];
     }),
   );
   return {
@@ -99,13 +132,16 @@ export function brinkwatchReport(input: BrinkwatchInput) {
     summary:
       status === 'liquidatable'
         ? `Liquidatable now: health factor ${round(hf, 3)}. Repaying ${round(repay)} USD of debt restores ${input.target}.`
-        : `Health factor ${round(hf, 3)} (${status.replace('-', ' ')}). Liquidation if all collateral falls ${round((1 - 1 / hf) * 100, 1)}% together.`,
+        : `Health factor ${round(hf, 3)} (${status.replace('-', ' ')}). ${
+            allFall === null
+              ? NO_FALL_LIQUIDATES
+              : `Liquidation if all collateral falls ${round(allFall * 100, 1)}% together${shared.length ? `, with the ${list(shared)} on both sides cancelling out` : ''}.`
+          }`,
     liquidation: {
-      all_collateral_drop_pct: round(Math.max(0, 1 - 1 / hf) * 100, 1),
+      // Null when no fall in prices liquidates it, which is not a drop of zero.
+      all_collateral_drop_pct: allFall === null ? null : round(allFall * 100, 1),
       per_asset: perAsset,
-      assumption: volatileDebt.length
-        ? `Debt prices held constant. The debt includes ${volatileDebt.join(', ')}, which moves too, so treat these as approximate.`
-        : 'Debt is in stablecoins and its price is held at its oracle value.',
+      assumption: [...debtAssumption(shared, heldVolatile, heldStable), ...pegAssumption(input, matters)].join(' '),
     },
     restore: {
       target_health_factor: input.target,

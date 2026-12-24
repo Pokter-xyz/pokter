@@ -8,7 +8,7 @@ type Full = {
   status: string;
   summary: string;
   restore: { repay_usd: number; or_add_weighted_collateral_usd: number };
-  liquidation: { all_collateral_drop_pct: number; assumption: string; per_asset: Record<string, { liquidates_alone: boolean; price_drop_pct?: number }> };
+  liquidation: { all_collateral_drop_pct: number | null; assumption: string; per_asset: Record<string, { liquidates_alone: boolean; price_drop_pct?: number; note?: string }> };
 };
 const full = (value: unknown) => value as Full;
 
@@ -76,4 +76,70 @@ test('the report answers the exact shape its brief asks for', () => {
   const none = brinkwatchReport({ ...base, healthFactor: null, collateral: {}, debt: {} });
   assert.equal(none.liquidatable, false);
   assert.equal(none.health_factor, null);
+});
+
+test('an asset that is both collateral and debt cannot liquidate the loan by falling', () => {
+  // 150.69 × 0.8 = 120.55 of BNB against 92.78 of BNB: both sides move together at any price.
+  const report = full(brinkwatchReport({ ...base, healthFactor: 1.2993, collateral: { BNB: { amount: 150.69, liqThreshold: 0.8 } }, debt: { BNB: 92.78 } }));
+  assert.equal(report.liquidation.all_collateral_drop_pct, null);
+  assert.equal(report.liquidation.per_asset.BNB.liquidates_alone, false);
+  assert.equal(report.liquidation.per_asset.BNB.price_drop_pct, undefined);
+  assert.match(report.liquidation.per_asset.BNB.note!, /BNB debt falls with it/);
+  assert.match(report.summary, /Falling prices alone would not liquidate it/);
+  assert.match(report.summary, /Interest/);
+  assert.doesNotMatch(report.summary, /if all collateral falls/);
+  assert.match(report.liquidation.assumption, /BNB is both collateral and debt/);
+  // The repair amounts do not depend on which way the price goes.
+  assert.equal(report.restore.repay_usd, 12.41); // 92.78 − 120.552 / 1.5
+});
+
+test('with a shared asset and other debt, only the difference counts, and the fall reported reaches 1', () => {
+  // W = 8,000 BNB + 8,000 BTC = 16,000; D = 4,000 BNB + 8,000 USDT = 12,000.
+  const report = full(brinkwatchReport({ ...base, healthFactor: 16_000 / 12_000, collateral: { BNB: { amount: 10_000, liqThreshold: 0.8 }, BTC: { amount: 10_000, liqThreshold: 0.8 } }, debt: { BNB: 4_000, USDT: 8_000 } }));
+  // BNB alone never does it: net 4,000 against a 4,000 cushion. BTC does at 50%.
+  assert.equal(report.liquidation.per_asset.BNB.liquidates_alone, false);
+  assert.equal(report.liquidation.per_asset.BTC.price_drop_pct, 50);
+  // Together: (16,000 − 12,000) / (16,000 − 4,000). At that fall both sides are 10,666.67.
+  assert.equal(report.liquidation.all_collateral_drop_pct, 33.3);
+  assert.ok(Math.abs(16_000 * (2 / 3) - (4_000 * (2 / 3) + 8_000)) < 1e-9);
+  assert.match(report.liquidation.assumption, /BNB is both collateral and debt/);
+  assert.match(report.liquidation.assumption, /stablecoins/);
+  assert.match(report.summary, /33\.3% together/);
+});
+
+test('a little collateral in the owed asset does not hide the risk in the rest', () => {
+  /*
+   * A real position on 24 Dec 2026: 12 USD of USDT supplied against 41,885
+   * USDT owed, with the rest of the collateral in BTC, ETH and BNB. Letting
+   * the whole debt fall with that 12 USD would call a loan at 1.42 safe.
+   */
+  const report = full(brinkwatchReport({ ...base, healthFactor: 1.4326, collateral: { BTC: { amount: 75_000, liqThreshold: 0.8 }, USDT: { amount: 12, liqThreshold: 0.8 } }, debt: { USDT: 41_885 } }));
+  assert.equal(report.liquidation.all_collateral_drop_pct, 30.2);
+  assert.equal(report.liquidation.per_asset.USDT.liquidates_alone, false);
+  assert.equal(report.liquidation.assumption, 'Debt is in stablecoins and its price is held at its oracle value.');
+  assert.doesNotMatch(report.summary, /both sides/);
+});
+
+test('wrapped BNB is BNB; a staked version is not, and the answer says what its fall means', () => {
+  const wrapped = full(brinkwatchReport({ ...base, healthFactor: 1.6, collateral: { BNB: { amount: 1_000, liqThreshold: 0.8 } }, debt: { WBNB: 500 } }));
+  assert.equal(wrapped.liquidation.all_collateral_drop_pct, null);
+  assert.equal(wrapped.liquidation.per_asset.BNB.liquidates_alone, false);
+
+  // slisBNB can lose its peg to BNB, so the distance stands, measured against BNB.
+  const staked = full(brinkwatchReport({ ...base, healthFactor: 1.6, collateral: { slisBNB: { amount: 1_000, liqThreshold: 0.8 } }, debt: { BNB: 500 } }));
+  assert.equal(staked.liquidation.all_collateral_drop_pct, 37.5);
+  assert.equal(staked.liquidation.per_asset.slisBNB.price_drop_pct, 37.5);
+  assert.match(staked.liquidation.assumption, /slisBNB and BNB move together/);
+});
+
+test('a loan already under water, and collateral that counts for nothing, are reported as they are', () => {
+  const under = full(brinkwatchReport({ ...base, liquidatable: true, healthFactor: 0.8, collateral: { BNB: { amount: 1_000, liqThreshold: 0.8 } }, debt: { BNB: 1_000 } }));
+  assert.equal(under.liquidation.all_collateral_drop_pct, 0);
+  assert.equal(under.liquidation.per_asset.BNB.price_drop_pct, 0);
+  assert.match(under.summary, /Liquidatable now/);
+
+  // A market with no liquidation threshold adds nothing, so its fall cannot matter.
+  const idle = full(brinkwatchReport({ ...base, healthFactor: 2, collateral: { BTC: { amount: 1_000, liqThreshold: 0.8 }, OLD: { amount: 50, liqThreshold: 0 } }, debt: { USDT: 400 } }));
+  assert.equal(idle.liquidation.per_asset.OLD.liquidates_alone, false);
+  assert.equal(idle.liquidation.per_asset.BTC.price_drop_pct, 50);
 });

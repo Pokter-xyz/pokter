@@ -25,7 +25,7 @@ import { agentChanges, type FollowedAgentState } from './agent-changes';
 import { siteUrl } from '@/lib/site';
 import { CAMPAIGN_ENDS_AT } from '@/lib/campaign/window';
 import { dueDeadlineReminder, hireProgressNews, settledWith } from '@/lib/campaign/reminders';
-import { alertFor, dropToLiquidation, levelOf, REPEAT_MS, staleDue, type Level } from '@/lib/loan-watch/rules';
+import { alertFor, distanceSentence, levelOf, REPEAT_MS, staleDue, type Level } from '@/lib/loan-watch/rules';
 import { alertableFlows, coverageNotice } from '@/lib/trading/alerts';
 
 const DB_PATH = process.env.NOTIFICATION_DB_PATH ?? './data/notifications.db';
@@ -854,7 +854,7 @@ export async function createLoanWatch(input: { email: string; wallet: string; th
  */
 export async function notifyLoanWatches(input: {
   nowMs: number;
-  read: (wallet: string) => Promise<{ healthFactor: number | null; borrowUsd: number; block: bigint }>;
+  read: (wallet: string) => Promise<{ healthFactor: number | null; borrowUsd: number; drop: number | null; block: bigint }>;
   maxWallets?: number;
 }): Promise<{ watched: number; readOk: number; readFailed: number; alerts: number }> {
   /*
@@ -903,7 +903,6 @@ export async function notifyLoanWatches(input: {
     let alertedAt = row.last_alert_at;
     if (alert) {
       const hf = reading.healthFactor;
-      const drop = dropToLiquidation(hf);
       const headline =
         alert === 'recovered'
           ? `Back above ${row.threshold.toFixed(2)}`
@@ -917,7 +916,7 @@ export async function notifyLoanWatches(input: {
           to: row.email,
           subject: `${headline}: health factor ${hf?.toFixed(3) ?? '—'} (${short})`,
           idempotencyKey: `loan-${row.id}-${alert}-${next}-${Math.floor(input.nowMs / REPEAT_MS)}`,
-          html: emailShell(`<p style="margin:0 0 10px;color:#9a7414;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase">Venus liquidation alerts</p><h1 style="font-size:25px;line-height:1.2;letter-spacing:-.4px;margin:0 0 12px">${escapeHtml(headline)}</h1><p style="font-size:14px;line-height:1.65;color:#55534d;margin:0">${alert === 'recovered' ? 'The health factor has recovered. We will email again if it falls back under your threshold.' : drop !== null && drop > 0 ? `Liquidation if all collateral falls about ${(drop * 100).toFixed(1)}% together. Repaying debt or adding collateral raises it.` : 'Venus reports a shortfall: the position can be liquidated.'}</p>${emailContext([['Health factor', hf?.toFixed(3) ?? 'No debt'], ['Your threshold', row.threshold.toFixed(2)], ['Debt', `$${reading.borrowUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`], ['Block', String(reading.block)]])}<div>${emailButton(pageUrl, 'See the position')}</div>${footer}`, `${headline}: health factor ${hf?.toFixed(3) ?? '—'}.`),
+          html: emailShell(`<p style="margin:0 0 10px;color:#9a7414;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase">Venus liquidation alerts</p><h1 style="font-size:25px;line-height:1.2;letter-spacing:-.4px;margin:0 0 12px">${escapeHtml(headline)}</h1><p style="font-size:14px;line-height:1.65;color:#55534d;margin:0">${alert === 'recovered' ? 'The health factor has recovered. We will email again if it falls back under your threshold.' : distanceSentence(hf, reading.drop)}</p>${emailContext([['Health factor', hf?.toFixed(3) ?? 'No debt'], ['Your threshold', row.threshold.toFixed(2)], ['Debt', `$${reading.borrowUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}`], ['Block', String(reading.block)]])}<div>${emailButton(pageUrl, 'See the position')}</div>${footer}`, `${headline}: health factor ${hf?.toFixed(3) ?? '—'}.`),
         });
         alerts += 1;
         alertedAt = nowIso;

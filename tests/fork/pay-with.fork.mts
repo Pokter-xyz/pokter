@@ -58,6 +58,7 @@ async function main() {
   const { planPayWith, defaultPayOption } = await import('../../src/lib/hire/pay-with');
   const { PANCAKE_V3_QUOTER_V2 } = await import('../../src/lib/pancakeswap/swap');
   const { defaultHireToken, hireTokenAt } = await import('../../src/lib/network/tokens');
+  const { networkFeeMinimum, WALLET_GAS } = await import('../../src/lib/wallet/network-fee');
 
   const realFetch = globalThis.fetch;
   const rpc = async (method: string, params: unknown[]) => {
@@ -66,8 +67,10 @@ async function main() {
     return answer.result;
   };
   const upstream = async (method: string, params: unknown[]) => realFetch(FORK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(20_000) });
+  /** What the real network charges now. The fork's own suggestion is a fixed figure of anvil's. */
+  const gasPrice = BigInt((await upstream('eth_gasPrice', []).then((r) => r.json())).result);
   const pinned = toHex(BigInt((await upstream('eth_blockNumber', []).then((r) => r.json())).result) - 5n);
-  const anvil = spawn('anvil', ['--fork-url', FORK_URL, '--fork-block-number', BigInt(pinned).toString(), '--port', String(PORT), '--chain-id', '56', '--auto-impersonate', '--retries', '5', '--fork-retry-backoff', '1000', '--timeout', '30000'], { stdio: ['ignore', openSync(LOG, 'w'), 'inherit'] });
+  const anvil = spawn('anvil', ['--fork-url', FORK_URL, '--fork-block-number', BigInt(pinned).toString(), '--port', String(PORT), '--chain-id', '56', '--auto-impersonate', '--disable-min-priority-fee', '--block-base-fee-per-gas', '0', '--retries', '5', '--fork-retry-backoff', '1000', '--timeout', '30000'], { stdio: ['ignore', openSync(LOG, 'w'), 'inherit'] });
   const client = createTestClient({ chain: bsc, mode: 'anvil', transport: http(RPC, { timeout: 60_000 }) }).extend(publicActions).extend(walletActions);
   try {
     for (let i = 0; i < 80; i += 1) {
@@ -79,6 +82,7 @@ async function main() {
     globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
       const { method, params } = JSON.parse(String(init?.body)) as { method: string; params?: Array<{ to?: string }> };
       if (method === 'eth_call' && params?.[0]?.to?.toLowerCase() === PANCAKE_V3_QUOTER_V2.toLowerCase()) return upstream('eth_call', [params[0], pinned]);
+      if (method === 'eth_gasPrice') return Response.json({ jsonrpc: '2.0', id: 1, result: toHex(gasPrice) });
       return realFetch(RPC, init);
     }) as typeof fetch;
 
@@ -94,7 +98,7 @@ async function main() {
       }
       /* A token that keeps its balances elsewhere: the escrow, which holds funded budgets, pays on the fork. */
       await client.setBalance({ address: COMMERCE, value: 10n ** 18n });
-      const hash = await client.sendTransaction({ account: COMMERCE, to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [who, amount] }), chain: null });
+      const hash = await client.sendTransaction({ account: COMMERCE, to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [who, amount] }), chain: null, gasPrice });
       await client.waitForTransactionReceipt({ hash });
       if ((await balance(who, token)) !== amount) throw new Error(`could not give the buyer ${token}`);
     };
@@ -107,6 +111,8 @@ async function main() {
       for (const [token, amount] of tokens) await deal(who, token, amount);
       return who;
     };
+    /** Every transaction the wallet sent, for adding up the gas. */
+    const sent: Hex[] = [];
     /** The injected wallet: one account, approves each request, cannot batch. Returns what it was asked to send. */
     const connect = (who: Address) => {
       const asked: Array<{ to: Address; data: Hex; value: bigint }> = [];
@@ -117,6 +123,10 @@ async function main() {
           if (method === 'eth_sendTransaction') {
             const [tx] = params as [{ to: Address; data: Hex; value?: Hex }];
             asked.push({ to: getAddress(tx.to), data: tx.data, value: BigInt(tx.value ?? '0x0') });
+            /* At the network's price, so a wallet that cannot cover the limit is refused as a real one is. */
+            const hash = await rpc(method, [{ ...tx, gasPrice: toHex(gasPrice) }]);
+            sent.push(hash);
+            return hash;
           }
           return rpc(method, params);
         },
@@ -124,8 +134,8 @@ async function main() {
       return asked;
     };
     const offer = async (who: Address, payToken: Address) => planPayWith({ read: client as never, account: who, payToken: (payToken === U ? defaultHireToken(56) : hireTokenAt(56, payToken))!, requiredRaw: PRICE, nativeSymbol: 'BNB' });
-    const hire = (payToken: Address, payWith: { source: 'native' | Address; maxIn: bigint } | undefined, onProgress?: (p: { acquiredRaw?: bigint }) => void) => hireFromExternalWallet({
-      identityChainId: 56, agentTokenId: '1', agentName: 'Fork', category: 'monitoring', provider: PROVIDER, task: 'pay-with fork rehearsal', budgetU: 0.1, ttlSeconds: 3600, escrowChainId: 56, payWith, onProgress,
+    const hire = (payToken: Address, payWith: { source: 'native' | Address; maxIn: bigint } | undefined, onProgress?: (p: { acquiredRaw?: bigint }) => void, task = 'pay-with fork rehearsal') => hireFromExternalWallet({
+      identityChainId: 56, agentTokenId: '1', agentName: 'Fork', category: 'monitoring', provider: PROVIDER, task, budgetU: 0.1, ttlSeconds: 3600, escrowChainId: 56, payWith, onProgress,
       ...(payToken === U ? {} : { intent: { provider: PROVIDER, task: 'pay-with fork rehearsal', amountRaw: PRICE.toString(), currency: payToken, chainId: 56, verifyingContract: COMMERCE, expiresAt: Math.floor(Date.now() / 1000) + 3600, negotiationHash: `0x${'11'.repeat(32)}` } }),
     } as never);
     const show = (raw: bigint) => formatUnits(raw, 18);
@@ -176,6 +186,30 @@ async function main() {
       const { jobId } = await hire(U, { source: USDT, maxIn: again.options.find((o) => o.source === USDT)!.maxIn });
       const job = await client.readContract({ address: COMMERCE, abi: JOBS, functionName: 'getJob', args: [jobId] });
       note('it is funded too', job.status === FUNDED && job.budget === PRICE, `job ${jobId}`);
+    }
+
+    console.log('\nWallets holding exactly what the screen calls enough for the fee, with the longest brief');
+    {
+      const longest = 'Check this position. '.repeat(100).slice(0, 2000);
+      const least = networkFeeMinimum(gasPrice)!;
+      const run = async (title: string, source: 'native' | Address, native: bigint, tokens: Array<[Address, bigint]>) => {
+        const who = await wallet(native, tokens);
+        connect(who);
+        const option = (await offer(who, U))!.options.find((o) => o.source === source)!;
+        note(`${title}: offered`, option.affordable);
+        sent.length = 0;
+        const { jobId } = await hire(U, { source, maxIn: option.maxIn }, undefined, longest);
+        const job = await client.readContract({ address: COMMERCE, abi: JOBS, functionName: 'getJob', args: [jobId] });
+        const gas = (await Promise.all(sent.map((hash) => client.getTransactionReceipt({ hash })))).reduce((sum, r) => sum + r.gasUsed, 0n);
+        note(`${title}: funded, inside the gas allowed`, job.status === FUNDED && job.budget === PRICE && gas < WALLET_GAS, `${sent.length} transactions, ${gas} gas of the ${WALLET_GAS} allowed, ${show(gas * gasPrice)} BNB; held ${show(least)} for it`);
+        return option;
+      };
+      await run('USDT', USDT, least, [[USDT, parseUnits('5', 18)]]);
+      const probe = await wallet(GAS, []);
+      const bnb = (await offer(probe, U))!.options.find((o) => o.source === 'native')!;
+      await run('BNB', 'native', bnb.maxIn + least, []);
+      const short = await wallet(bnb.maxIn + least - 1n, []);
+      note('BNB, one wei less: not offered', (await offer(short, U))!.options.every((o) => !o.affordable));
     }
 
     console.log('\nWhat stops before the wallet is asked');

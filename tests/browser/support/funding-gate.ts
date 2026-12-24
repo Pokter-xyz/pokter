@@ -35,7 +35,7 @@ export interface HireOptions {
   brief?: string;
   /** Over the default wallet: the buyer, on testnet. */
   wallet?: Partial<MockWallet>;
-  /** Over the default chain: a buyer holding 100 $U and 1 tBNB, a 15-minute dispute window. */
+  /** Over the default chain: a buyer holding 100 $U and 1 tBNB, gas at 0.1 gwei, a 15-minute dispute window. */
   chain?: Partial<MockChainState>;
   /** Tick "I understand, and want to hire anyway" when the review step shows Pokter's warnings about the agent. Default true. */
   acceptWarnings?: boolean;
@@ -90,6 +90,7 @@ export async function reachReviewStep(page: Page, options: HireOptions = {}): Pr
     chainId: TEST_AGENT.chainId,
     now: chainNowSeconds(),
     native: parseUnits('1', 18),
+    gasPrice: 100_000_000n,
     tokens: { [TESTNET_ESCROW.paymentToken]: { balance: parseUnits('100', 18), decimals: 18, symbol: 'U' } },
     jobCounter: 1000n,
     disputeWindow: 15 * 60,

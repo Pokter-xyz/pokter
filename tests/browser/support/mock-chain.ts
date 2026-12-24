@@ -71,6 +71,8 @@ export interface MockChainState {
   /** The head block's timestamp, in seconds. */
   now: number;
   jobs?: Record<string, MockJob>;
+  /** Wei per gas, as `eth_gasPrice` answers. Unset: refused. */
+  gasPrice?: bigint;
   /** What `eth_getBalance` answers for any account, in wei. Unset: refused. */
   native?: bigint;
   /** ERC-20s by address (any case). A token not listed is not modelled. */
@@ -199,6 +201,9 @@ export async function mockChain(page: Page, chain: MockChainState) {
       case 'eth_getBalance':
         if (chain.native === undefined) break;
         return toHex(chain.native);
+      case 'eth_gasPrice':
+        if (chain.gasPrice === undefined) break;
+        return toHex(chain.gasPrice);
       case 'eth_call': {
         const tx = params[0] as { to?: string; data?: Hex; input?: Hex };
         return call(tx.to ?? ZERO, tx.data ?? tx.input ?? '0x');

@@ -6,11 +6,12 @@ import {
   type Address, type Hex,
 } from 'viem';
 
-import { chosenPayOption, costLabel, defaultPayOption, heldLabel, planPayWith, stableSources, SWAP_GAS_HEADROOM, type PayOption } from '../src/lib/hire/pay-with';
+import { chosenPayOption, costLabel, defaultPayOption, heldLabel, planPayWith, stableSources, type PayOption } from '../src/lib/hire/pay-with';
 import { defaultHireToken, enabledHireTokens, hireTokenAt } from '../src/lib/network/tokens';
 import { PANCAKE_V3_SWAP_ROUTER, wrappedNative } from '../src/lib/pancakeswap/swap';
 import { acquirePaymentToken } from '../src/lib/wallet/acquire-token';
 import { walletActionError } from '../src/lib/wallet/errors';
+import { networkFeeMinimum, PASSKEY_MINIMUM, UNPRICED_MINIMUM } from '../src/lib/wallet/network-fee';
 
 /*
  * Paying with what the wallet holds, against a small chain in memory: token
@@ -29,6 +30,9 @@ const ON = enabledHireTokens(`56:${USDT},56:${USDC},56:${USD1}`);
 const dollarU = defaultHireToken(56)!;
 const usdt = hireTokenAt(56, USDT, ON)!;
 const e = (n: string) => parseUnits(n, 18);
+/** BNB Chain's gas price on 24 December 2026, and what a wallet must keep for a hire at it. */
+const GAS_PRICE = 50_000_000n;
+const FEE = networkFeeMinimum(GAS_PRICE)!;
 
 const ROUTER_ABI = parseAbi([
   'function exactOutputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 deadline, uint256 amountOut, uint256 amountInMaximum, uint160 sqrtPriceLimitX96)) payable returns (uint256)',
@@ -66,6 +70,7 @@ function chain(start: { native?: bigint; tokens?: Record<string, bigint>; pools?
   const read = {
     chain: { id: 56 },
     getBalance: async () => state.native,
+    getGasPrice: async () => GAS_PRICE,
     readContract: async ({ address, functionName }: { address: Address; functionName: string }) => (functionName === 'allowance' ? (state.allowance[address] ?? 0n) : (state.tokens[address] ?? 0n)),
     simulateContract: async ({ abi, functionName, args }: { abi: never; functionName: string; args: [{ tokenIn: Address; tokenOut: Address; amount: bigint; fee: number }] }) => {
       if (state.down) throw new HttpRequestError({ url: 'https://node.example', status: 429 });
@@ -155,9 +160,9 @@ test('a token the wallet holds none of, or with no pool, is not offered', async 
 
 test('a balance too small to cover it is listed as not affordable, and BNB keeps enough back for the fees', async () => {
   const cost = 222_200_000_000_000n;
-  const found = await plan(chain({ native: cost + SWAP_GAS_HEADROOM - 1n, tokens: { [USDT]: e('0.05') } }));
+  const found = await plan(chain({ native: cost + FEE - 1n, tokens: { [USDT]: e('0.05') } }));
   assert.deepEqual(found!.options.map((o) => o.affordable), [false, false]);
-  const enough = await plan(chain({ native: cost + SWAP_GAS_HEADROOM }));
+  const enough = await plan(chain({ native: cost + FEE }));
   assert.deepEqual(enough!.options.map((o) => [o.maxIn, o.affordable]), [[cost, true]]);
 });
 
@@ -177,9 +182,23 @@ test('a node that will not answer is not reported as "nothing can pay"', async (
   await assert.rejects(plan(chain({ tokens: { [USDT]: e('5') }, down: true })), /SWAP_QUOTE_UNAVAILABLE/);
 });
 
-test('a wallet that can only spend BNB is offered only BNB', async () => {
-  const found = await plan(chain({ native: e('0.01'), tokens: { [USDT]: e('5') } }), { nativeOnly: true });
+test('a passkey wallet is offered only BNB, and keeps back what its relay charges, whatever the network’s price', async () => {
+  const found = await plan(chain({ native: e('0.01'), tokens: { [USDT]: e('5') } }), { passkey: true });
   assert.deepEqual(found!.options.map((o) => o.source), ['native']);
+  const cost = 222_200_000_000_000n;
+  const affordable = async (native: bigint) => (await plan(chain({ native }), { passkey: true }))!.options[0].affordable;
+  assert.deepEqual([await affordable(cost + PASSKEY_MINIMUM - 1n), await affordable(cost + PASSKEY_MINIMUM)], [false, true]);
+});
+
+test('BNB is offered to a wallet with little of it, and with no gas price to go by, only to one with plenty', async () => {
+  const native = e('0.0019');
+  assert.equal((await plan(chain({ native })))!.options[0].affordable, true, 'a hire costs a fraction of this');
+  const unpriced = (held: bigint) => {
+    const c = chain({ native: held });
+    return { ...c, read: { ...(c.read as object), getGasPrice: async () => { throw new HttpRequestError({ url: 'https://node.example', status: 429 }); } } as never };
+  };
+  assert.equal((await plan(unpriced(native)))!.options[0].affordable, false);
+  assert.equal((await plan(unpriced(222_200_000_000_000n + UNPRICED_MINIMUM)))!.options[0].affordable, true);
 });
 
 test('only dollar stablecoins that are switched on are swapped, and none on testnet, where tokens have no price', () => {

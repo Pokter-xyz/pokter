@@ -16,6 +16,7 @@ import { NATIVE_SYMBOL, shortNetworkLabel } from '@/lib/network/presentation';
 import { avatarUrl } from '@/lib/ui/avatar-art';
 import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
+import { feeLabel } from '@/lib/wallet/network-fee';
 import { useConnect } from '@/shell/wallet/ConnectProvider';
 import { Button, LinkButton, Spinner } from '@/ui/Button';
 import { Segmented } from '@/ui/Controls';
@@ -469,7 +470,7 @@ function StepTest({ d }: { d: AgentDraft }) {
 
 function StepPublish({ d }: { d: AgentDraft }) {
   const { openConnect } = useConnect();
-  const funded = d.funding[d.network]?.funded;
+  const { funded, minimum } = d.funding[d.network];
   const regIndex = d.progress ? REG_STEPS.findIndex((s) => s.id === d.progress!.step) : -1;
 
   if (d.published) {
@@ -605,7 +606,7 @@ function StepPublish({ d }: { d: AgentDraft }) {
             </Notice>
           )}
           <p className={cn('text-[13px]', funded === false ? 'text-watch' : 'text-ink-3')}>
-            {funded === false ? `This wallet needs about 0.002 ${d.network === 56 ? 'BNB' : NATIVE_SYMBOL} for the two transactions.` : funded ? 'Enough gas for both transactions.' : 'Checking gas…'}
+            {funded === false && minimum !== null ? `This wallet needs about ${feeLabel(minimum)} ${d.network === 56 ? 'BNB' : NATIVE_SYMBOL} for the two transactions.` : funded ? 'Enough gas for both transactions.' : 'Checking gas…'}
           </p>
         </div>
       )}

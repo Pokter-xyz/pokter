@@ -39,6 +39,7 @@ import { materialQuoteChange } from './quote-change';
 import { HireFailure, isWalletRejection, type FailureLayer } from '@/lib/hire/failure';
 import { useActiveWallet } from '@/lib/wallet/active';
 import { useQuery } from '@tanstack/react-query';
+import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
 import { useWalletFunding } from '@/lib/wallet/use-funding';
 import { chosenPayOption, planPayWith, type PayOption, type PaySourceId } from '@/lib/hire/pay-with';
 import type { HireStep } from '@/lib/wallet/external';
@@ -139,7 +140,6 @@ export type NotificationState =
   | 'failed'
   | 'not-applicable';
 
-const MIN_TRANSACTION_GAS = parseUnits('0.002', 18);
 /** Headroom between the bound recorded here and the SDK computing its own expiry (seconds; it does so within a few). */
 const PASSKEY_EXPIRY_MARGIN_SECONDS = 600;
 
@@ -681,6 +681,7 @@ export function useHire({
     budget,
     escrowChainId,
     hireToken && preQuote ? { address: hireToken.address, requiredRaw: BigInt(preQuote.quote.intent.amountRaw) } : null,
+    active.mode !== 'external',
   );
 
   /*
@@ -703,7 +704,7 @@ export function useHire({
       payToken: payToken!,
       requiredRaw,
       nativeSymbol: nativeSymbolFor(escrowChainId),
-      nativeOnly: active.mode === 'passkey',
+      passkey: active.mode === 'passkey',
     }),
     enabled: shortOfToken,
     staleTime: 20_000,
@@ -1581,10 +1582,10 @@ export function useHire({
             'insufficient-token',
           );
         }
-        if (held.native < MIN_TRANSACTION_GAS) {
+        if (held.native < PASSKEY_MINIMUM) {
           throw new Error(
             `You need ${NATIVE_SYMBOL} for this action. This wallet holds ${formatEther(held.native)} ${NATIVE_SYMBOL} on ${chainLabel(escrowChainId)}, ` +
-              `and funding escrow needs at least ${formatEther(MIN_TRANSACTION_GAS)} ${NATIVE_SYMBOL} for the network fee.`,
+              `and funding escrow needs at least ${formatEther(PASSKEY_MINIMUM)} ${NATIVE_SYMBOL} for the network fee.`,
           );
         }
         const tokenDisputeWindow = await readDisputeWindow(escrowChainId).catch(() => null);
@@ -1684,25 +1685,25 @@ export function useHire({
        * the server's ALTANA_NETWORK, which WALLET_NETWORK mirrors). On any
        * other network the wallet pays its own fee.
        */
-      if (balances.native < MIN_TRANSACTION_GAS && held >= budgetRaw && escrowChainId === WALLET_NETWORK.chainId) {
+      if (balances.native < PASSKEY_MINIMUM && held >= budgetRaw && escrowChainId === WALLET_NETWORK.chainId) {
         setStage('sponsoring');
         try {
-          await ensureGas(wallet.address, MIN_TRANSACTION_GAS, balances.native);
-          balances.native = MIN_TRANSACTION_GAS;
+          await ensureGas(wallet.address, PASSKEY_MINIMUM, balances.native);
+          balances.native = PASSKEY_MINIMUM;
         } catch (refusal) {
           throw new Error(
             `${refusal instanceof SponsorshipRefused ? `${refusal.message} ` : ''}` +
               `This wallet holds ${formatEther(balances.native)} ${NATIVE_SYMBOL} and funding ` +
-              `escrow needs at least ${formatEther(MIN_TRANSACTION_GAS)} ${NATIVE_SYMBOL} for the network fee.`,
+              `escrow needs at least ${formatEther(PASSKEY_MINIMUM)} ${NATIVE_SYMBOL} for the network fee.`,
           );
         } finally {
           setStage('hiring');
         }
-      } else if (balances.native < MIN_TRANSACTION_GAS) {
+      } else if (balances.native < PASSKEY_MINIMUM) {
         throw new Error(
           `You need ${NATIVE_SYMBOL} for this action. This wallet holds ` +
             `${formatEther(balances.native)} ${NATIVE_SYMBOL} and funding ` +
-            `escrow needs at least ${formatEther(MIN_TRANSACTION_GAS)} ` +
+            `escrow needs at least ${formatEther(PASSKEY_MINIMUM)} ` +
             `${NATIVE_SYMBOL} for the network fee.`,
         );
       }
@@ -1730,7 +1731,7 @@ export function useHire({
               : `There is no pool to buy $U from on this network. Fund the wallet with at least ${budget} $U directly.`,
           );
         }
-        if (balances.native < quote.amountInMaximum + MIN_TRANSACTION_GAS) {
+        if (balances.native < quote.amountInMaximum + PASSKEY_MINIMUM) {
           throw new Error(
             `Swapping for ${formatUnits(shortfall, 18)} $U needs about ` +
               `${formatEther(quote.amountInMaximum)} ${NATIVE_SYMBOL} plus gas, ` +

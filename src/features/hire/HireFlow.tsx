@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { formatEther, formatUnits } from 'viem';
+import { formatUnits } from 'viem';
 
 import { BUDGET_MAX, BUDGET_MIN, useHire, type HireAgent, type ProviderChoice } from '@/lib/hire/useHire';
 import { jobAmountLabel } from '@/lib/erc8183/job-amount';
@@ -13,6 +13,7 @@ import { displaySymbol, formatAmount, hireTokenAt, requestToken, tokenIdentity, 
 import { currencyChoices, type CurrencyChoices, type CurrencyEvidence } from '@/lib/hire/currency-choice';
 import { FAUCETS, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { jobHref } from '@/lib/jobs/href';
+import { feeLabel, nativeHeldLabel } from '@/lib/wallet/network-fee';
 import { useGasSponsorship } from '@/lib/wallet/sponsor-client';
 import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
 import { PASSKEY_TOKEN_HIRES } from '@/lib/network/hire-paths';
@@ -1297,10 +1298,10 @@ export function HireFlow(props: HireFlowProps) {
                   />
                   <Balance
                     label={`${nativeSymbol} for the fee`}
-                    value={hire.funding.native !== undefined ? Number(formatEther(hire.funding.native)).toFixed(4) : '—'}
+                    value={hire.funding.native !== undefined ? nativeHeldLabel(hire.funding.native) : '—'}
                     ok={hire.funding.gasReady}
                     known={hire.funding.gasKnown}
-                    note={hire.funding.gasLow ? (hire.active.mode === 'passkey' && sponsored && !hire.funding.paymentLow ? 'Low. Pokter will cover the fee.' : hire.active.mode === 'passkey' && sponsored ? 'Low. Pokter covers it once the wallet holds the budget in $U.' : 'Too low for the network fee.') : undefined}
+                    note={hire.funding.gasLow ? (hire.active.mode === 'passkey' && sponsored && !hire.funding.paymentLow ? 'Low. Pokter will cover the fee.' : hire.active.mode === 'passkey' && sponsored ? 'Low. Pokter covers it once the wallet holds the budget in $U.' : `Too low for the network fee.${hire.funding.feeMinimum ? ` Keep about ${feeLabel(hire.funding.feeMinimum)} ${nativeSymbol}.` : ''}`) : undefined}
                   />
                 </div>
                 {/* Said before the first signature, not discovered at it: what is short, what can cover it, and the most that costs. */}

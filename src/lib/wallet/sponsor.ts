@@ -5,6 +5,7 @@ import { createPublicClient, formatEther, http, isAddress, parseEther, parseUnit
 import { ALTANA_NETWORK, IS_TESTNET, adminSigner, altanaClient, AltanaNotConfiguredError } from '@/lib/altana/client';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
+import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
 
 /**
  * Gas sponsorship: a hire is one passkey confirmation.
@@ -28,8 +29,8 @@ import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 /** Enough for a hire batch and the settlement after it. */
 export const GAS_TARGET = parseEther('0.004');
-/** Below this, the next signature would fail on gas. Mirrors use-funding's MIN_GAS. */
-export const GAS_FLOOR = parseEther('0.002');
+/** Below this, the next signature would fail on gas. */
+export const GAS_FLOOR = PASSKEY_MINIMUM;
 /** The wallet must show intent: at least the smallest budget in $U. */
 const INTENT_U = parseUnits('0.01', 18);
 

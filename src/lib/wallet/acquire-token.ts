@@ -1,10 +1,11 @@
 import { encodeFunctionData, erc20Abi, type Address, type Hex, type PublicClient } from 'viem';
 
-import { quoteSource, SWAP_GAS_HEADROOM, type PaySourceId } from '@/lib/hire/pay-with';
+import { quoteSource, type PaySourceId } from '@/lib/hire/pay-with';
 import type { HireTokenSet, PaymentToken } from '@/lib/network/tokens';
 import { buildSwapTransaction, PANCAKE_V3_SWAP_ROUTER, type SwapQuote } from '@/lib/pancakeswap/swap';
 
 import { failureOf, gasLimitFor } from './gas';
+import { readNetworkFeeMinimum } from './network-fee';
 import { raceWithChain, type StepLanded } from './step-watch';
 
 /** What the buyer agreed to spend: which token, and the most of it. */
@@ -13,7 +14,7 @@ export interface AgreedPayment {
   maxIn: bigint;
 }
 
-type Reader = Pick<PublicClient, 'readContract' | 'getBalance' | 'simulateContract' | 'chain' | 'estimateGas' | 'getTransactionCount' | 'waitForTransactionReceipt' | 'getTransaction'>;
+type Reader = Pick<PublicClient, 'readContract' | 'getBalance' | 'getGasPrice' | 'simulateContract' | 'chain' | 'estimateGas' | 'getTransactionCount' | 'waitForTransactionReceipt' | 'getTransaction'>;
 
 /** Reads after a mined transaction, before a node that has not caught up is believed. */
 const SETTLE_READS = 6;
@@ -86,7 +87,8 @@ export async function acquirePaymentToken(input: {
   let quote = await withinAgreed();
 
   if (agreed.source === 'native') {
-    if ((await read.getBalance({ address: account })) < quote.amountInMaximum + SWAP_GAS_HEADROOM) throw new Error('INSUFFICIENT_NATIVE_FOR_SWAP');
+    const [balance, fee] = await Promise.all([read.getBalance({ address: account }), readNetworkFeeMinimum(read)]);
+    if (balance < quote.amountInMaximum + fee) throw new Error('INSUFFICIENT_NATIVE_FOR_SWAP');
   } else {
     const source = agreed.source;
     if ((await balanceOf(source)) < quote.amountInMaximum) throw new Error('INSUFFICIENT_SWAP_TOKEN');

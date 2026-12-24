@@ -1,7 +1,8 @@
-import { erc20Abi, parseUnits, type Address, type PublicClient } from 'viem';
+import { erc20Abi, type Address, type PublicClient } from 'viem';
 
 import { displaySymbol, offeredTokens, tokenName, type HireTokenSet, type PaymentToken } from '@/lib/network/tokens';
 import { quoteBnbForPaymentToken, quoteStableForPaymentToken, type SwapQuote } from '@/lib/pancakeswap/swap';
+import { PASSKEY_MINIMUM, readNetworkFeeMinimum } from '@/lib/wallet/network-fee';
 
 /**
  * What a wallet that is short of the agent's token can pay with instead.
@@ -18,9 +19,6 @@ import { quoteBnbForPaymentToken, quoteStableForPaymentToken, type SwapQuote } f
 
 /** BNB, or a stablecoin by its contract address. */
 export type PaySourceId = 'native' | Address;
-
-/** Enough native left after a swap to still pay for the transactions of the hire. */
-export const SWAP_GAS_HEADROOM = parseUnits('0.002', 18);
 
 export interface PayOption {
   source: PaySourceId;
@@ -42,7 +40,7 @@ export interface PayWithPlan {
   options: PayOption[];
 }
 
-type Reader = Pick<PublicClient, 'readContract' | 'getBalance' | 'simulateContract' | 'chain'>;
+type Reader = Pick<PublicClient, 'readContract' | 'getBalance' | 'getGasPrice' | 'simulateContract' | 'chain'>;
 
 /**
  * The stablecoins that may be swapped into `payToken`: those Pokter already
@@ -76,8 +74,8 @@ export async function planPayWith(input: {
   payToken: PaymentToken;
   requiredRaw: bigint;
   nativeSymbol: string;
-  /** Leave out the stablecoins, for a wallet path that can only spend BNB. */
-  nativeOnly?: boolean;
+  /** A passkey wallet: it can swap only BNB, and its relay sets the fee. */
+  passkey?: boolean;
   tokens?: HireTokenSet;
 }): Promise<PayWithPlan | null> {
   const { read, account, payToken, requiredRaw } = input;
@@ -88,7 +86,7 @@ export async function planPayWith(input: {
   const shortfallRaw = requiredRaw - held;
 
   const sources: Array<{ source: PaySourceId; name: string; symbol: string; decimals: number; balance: () => Promise<bigint> }> = [
-    ...(input.nativeOnly ? [] : stableSources(payToken, input.tokens)).map((t) => ({ source: t.address, name: tokenName(t), symbol: displaySymbol(t), decimals: t.decimals, balance: () => balanceOf(t.address) })),
+    ...(input.passkey ? [] : stableSources(payToken, input.tokens)).map((t) => ({ source: t.address, name: tokenName(t), symbol: displaySymbol(t), decimals: t.decimals, balance: () => balanceOf(t.address) })),
     { source: 'native' as const, name: input.nativeSymbol, symbol: input.nativeSymbol, decimals: 18, balance: () => read.getBalance({ address: account }) },
   ];
 
@@ -97,7 +95,8 @@ export async function planPayWith(input: {
     if (heldRaw === 0n) return null;
     const quote = await quoteSource(read, source.source, payToken, shortfallRaw, input.tokens);
     if (!quote) return null;
-    const needed = source.source === 'native' ? quote.amountInMaximum + SWAP_GAS_HEADROOM : quote.amountInMaximum;
+    /* Paid in BNB, the swap may not eat the fees of the hire that follows it. */
+    const needed = source.source === 'native' ? quote.amountInMaximum + (input.passkey ? PASSKEY_MINIMUM : await readNetworkFeeMinimum(read)) : quote.amountInMaximum;
     return { ...source, heldRaw, maxIn: quote.amountInMaximum, affordable: heldRaw >= needed };
   }));
 

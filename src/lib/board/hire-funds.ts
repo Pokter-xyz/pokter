@@ -1,5 +1,7 @@
 import { formatUnits } from 'viem';
 
+import { GAS_PRICE_MARGIN } from '@/lib/wallet/network-fee';
+
 /**
  * Whether a wallet can pay for a hire before any of its calls go out.
  *
@@ -26,13 +28,6 @@ import { formatUnits } from 'viem';
 
 /** The five calls, as measured on BNB Chain, with room for the estimator being wrong. */
 export const HIRE_GAS_UNITS = 1_000_000n;
-
-/**
- * How far the gas price may rise before a hire that passed this check runs
- * out of gas part-way. Three, because the calls are sent minutes apart by
- * hand, not in one block.
- */
-export const GAS_PRICE_MARGIN = 3n;
 
 export interface FundsHeld {
   /** The proposal's token, in its own smallest unit. */

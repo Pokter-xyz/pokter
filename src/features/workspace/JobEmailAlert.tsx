@@ -60,7 +60,7 @@ export function JobEmailAlert({ jobId, chainId, className, compact = false }: { 
         {!compact && <p className="text-[13px] text-ink-2">A preview of the agent&rsquo;s answer and a link to verify it. No account, and nothing else.</p>}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="flex h-10 min-w-0 flex-1 items-center rounded-[9px] border border-rule-strong bg-paper px-3 focus-within:border-ink">
+        <label className="flex h-10 min-w-0 shrink-0 items-center rounded-[9px] border border-rule-strong bg-paper px-3 focus-within:border-ink sm:flex-1">
           <span className="sr-only">Email address</span>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink-3" />
         </label>

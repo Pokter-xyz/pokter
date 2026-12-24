@@ -36,7 +36,7 @@ test('the hire page builds its networks with the way back, and a hand-over shows
   assert.match(networks, /startSwitch\(\(\) => router\.replace\(/);
   assert.match(networks, /switchingTo: switching \? target : null,/);
   const flow = source('src/features/hire/HireFlow.tsx');
-  assert.match(flow, /disabled=\{network\.switchingTo != null\}/);
+  assert.match(flow, /data-network-option=\{otherNetwork\.chainId\}\s*disabled=\{network\.switchingTo != null\}/);
   assert.match(flow, /Switching…/);
   assert.match(flow, /aria-busy=\{network\.switchingTo != null\}/);
 });

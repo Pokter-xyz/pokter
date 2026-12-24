@@ -31,7 +31,7 @@ Public (site layout: header, footer, phone tab bar)
   /terms /privacy /risk     Legal (wording carried over from main)
 
 Transaction flow (focused layout, no site nav)
-  /hire/[chain]/[id]        Describe → Review terms → Fund escrow → Funded (→ job page)
+  /hire/[chain]/[id]        One-page checkout: brief, price, what pays for it, ticks, Pay → Paid (→ job page)
 
 App (sidebar shell, Workspace ⇄ Studio switch, phone tab bar)
   /workspace                Overview: needs you, in progress, finished, agents, inbox

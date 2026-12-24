@@ -507,7 +507,7 @@ function LiveTest({ agent }: { agent: TestAgentAgent | null }) {
           </div>
         </dl>
 
-        <Field label="The account to report on" optional hint="Carried into the brief. You can change it on the review step.">
+        <Field label="The account to report on" optional hint="Carried into the brief. You can change it before you pay.">
           {(props) => (
             <Input
               {...props}
@@ -525,7 +525,7 @@ function LiveTest({ agent }: { agent: TestAgentAgent | null }) {
           checked={authorised}
           onChange={(event) => setAuthorised(event.target.checked)}
           label="I want to open a paid hire for this test."
-          description="This opens the review step. You will see the agent’s signed price there and fund it yourself; ticking this authorises nothing on its own and spends nothing."
+          description="This opens the hire page. You will see the agent’s signed price there and fund it yourself; ticking this authorises nothing on its own and spends nothing."
         />
 
         {agent ? (

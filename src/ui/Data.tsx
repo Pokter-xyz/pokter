@@ -143,7 +143,7 @@ export function Details({ summary, children, className, defaultOpen }: { summary
   return (
     <details className={cn('group', className)} open={defaultOpen}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
-        <Icon.ChevronRight size={14} className="transition-transform duration-200 group-open:rotate-90" />
+        <Icon.ChevronRight size={14} className="transition-transform duration-200 [[open]>summary>&]:rotate-90" />
         {summary}
       </summary>
       <div className="pt-3">{children}</div>

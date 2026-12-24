@@ -174,7 +174,7 @@ export default async function ProofRunPage({
           criteria hash. Anything short of that is Pokter writing something down, and the panel says so in those words.
         </p>
         <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-ink-3">
-          Below are both, as the review step renders them.{' '}
+          Below are both, as the hire page shows them.{' '}
           <strong className="font-medium text-ink">
             Examples only: there is no job, no quote and no agent behind either one.
           </strong>{' '}

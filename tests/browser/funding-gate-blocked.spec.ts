@@ -37,8 +37,9 @@ test.describe('the funding gate with an unreadable payment record', () => {
       await seed(page, record);
       const gate = await reachFundingGate(page);
       await expect(notice(page)).toBeVisible();
-      await expect(gate.confirmation).toBeChecked();
-      await expect(gate.fund).toBeDisabled();
+      await expect(gate.briefTick).toBeChecked();
+      await expect(gate.amountTick).toBeChecked();
+      await expect(gate.pay).toBeDisabled();
       expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe(record);
       expect((await walletCalls(page)).filter((c) => SIGNING_METHODS.includes(c.method))).toEqual([]);
     });

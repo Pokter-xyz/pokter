@@ -79,14 +79,15 @@ test('confirming rechecks first, then funds only when the fund button itself cou
   assert.match(acknowledge, /!attemptUnchanged\(remoteOpen\.attempt, now\)/);
   assert.match(acknowledge, /setError\(null\);[\s\S]*setState\('idle'\);\s*return 'continue';/);
   const flow = code('features/hire/HireFlow.tsx');
-  assert.match(flow, /if \(\(await hire\.acknowledgeRemote\(\)\) === 'continue' && canFund\) await hire\.commission\(\);/);
-  assert.match(flow, /disabled=\{!canFund\}/, 'the fund button and the warning share one guard');
+  assert.match(flow, /if \(\(await hire\.acknowledgeRemote\(\)\) === 'continue' && canFund\) await pay\(\);/);
+  assert.match(flow, /else if \(canFund\) void pay\(\);/, 'the pay button and the warning share one guard');
+  const notices = code('features/hire/HireNotices.tsx');
   // The warning carries the stop; it is not repeated in red.
-  assert.match(flow, /\{failure && !\(hire\.remoteOpen && hire\.errorLayer === 'attempt'\) && \(/);
+  assert.match(notices, /const showFailure = failure && !\(remote && hire\.errorLayer === 'attempt'\);/);
   // A server that cannot be asked keeps the warning, and a recheck says when it looked.
   const recheck = hook.slice(hook.indexOf('recheckRemote: async'), hook.indexOf('/** The non-$U token'));
   assert.match(recheck, /if \(now === 'unavailable'\) \{\s*setRemoteCheck\(\{ at, result: 'unavailable' \}\);\s*return;/);
-  assert.match(flow, /Checked again at /);
+  assert.match(notices, /Checked again at /);
 });
 
 test('the error page promises nothing about what was sent, and reports the failure', () => {

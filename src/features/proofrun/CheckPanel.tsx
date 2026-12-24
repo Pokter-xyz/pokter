@@ -8,7 +8,7 @@ import { shortAddress } from '@/lib/ui/format';
 /**
  * What Pokter will check, stated before the job is funded.
  *
- * Mounted by the hire flow on the review step. The buyer is about to move
+ * Mounted by the checkout, under Full details. The buyer is about to move
  * money, and this is the one moment at which the criteria can be shown
  * *before* the answer exists — which is the whole difference between a
  * standard and a verdict dressed up as one. A buyer who learns the criteria
@@ -66,7 +66,7 @@ export function ProofRunCheckPanel({
   return (
     /*
       Named with `aria-label` rather than `aria-labelledby`.
-      The review step mounts one of these, but ProofRun's own page mounts
+      The checkout mounts one of these, but ProofRun's own page mounts
       two side by side to show the difference between the bindings, and a
       fixed id on the heading would give both sections the same target —
       so the second section would be announced with the first one's

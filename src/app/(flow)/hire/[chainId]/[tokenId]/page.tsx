@@ -18,9 +18,5 @@ export default async function HirePage({
   searchParams: Promise<{ escrow?: string; task?: string; proposal?: string; pay?: string }>;
 }) {
   const [{ chainId, tokenId }, { escrow, task, proposal, pay }] = await Promise.all([params, searchParams]);
-  return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">
-      <HireContents chainId={Number(chainId)} tokenId={tokenId} escrow={escrow} initialTask={briefFromLink(task)} initialCurrency={currencyFromLink(pay)} proposalId={proposal} />
-    </div>
-  );
+  return <HireContents chainId={Number(chainId)} tokenId={tokenId} escrow={escrow} initialTask={briefFromLink(task)} initialCurrency={currencyFromLink(pay)} proposalId={proposal} />;
 }

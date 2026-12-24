@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { budgetDefault } from '@/lib/hire/budget-default';
+import { budgetForSignedPrice } from '@/lib/hire/checkout';
+import { agreementHolds, readHeld, type AgreedSpend } from '@/lib/hire/pay-choices';
 import { createPublicClient, fallback, http } from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 import { formatEther, formatUnits, parseUnits } from 'viem';
@@ -177,6 +179,11 @@ function readClient(chainId: number) {
       browserRpcUrls(chainId, chain.rpcUrls.default.http[0]).map((url) => http(url)),
     ),
   });
+}
+
+/** Whether a signed price is in $U, the escrow's default token on this chain. */
+function isDollarU(chainId: number, currency: string): boolean {
+  return defaultHireToken(chainId)?.address.toLowerCase() === currency.toLowerCase();
 }
 
 /**
@@ -492,7 +499,7 @@ export function useHire({
     if (recalled) rememberBrief(agent, recalled);
   }, [agent, recalled]);
   const taskSchema = useMemo(() => taskFields(schemaSource), [schemaSource]);
-  const [budget, setBudget] = useState(budgetDefault({ signedU: signedQuoteU, lastSignedU, suggestedU, proposalU }));
+  const [budgetAsked, setBudget] = useState(budgetDefault({ signedU: signedQuoteU, lastSignedU, suggestedU, proposalU }));
   const [riskAccepted, setRiskAccepted] = useState(riskWarnings.length === 0);
   const [screen, setScreen] = useState<HireScreen>('describe');
   /*
@@ -521,6 +528,15 @@ export function useHire({
    * leaves it describing a request that is no longer the one on screen.
    */
   const [checked, setChecked] = useState<{ check: BriefCheck; binding: HireBinding } | null>(null);
+  /*
+   * A signed $U price is what is paid: there is no budget to raise or trim to
+   * meet it. The budget is the buyer's only where nobody signs a price, and a
+   * hire from a proposal keeps the price its poster agreed to.
+   */
+  const signedDollarU = proposalU === null && preQuote && preQuote.binding.provider === providerAddress && isDollarU(escrowChainId, preQuote.quote.intent.currency) ? preQuote.quote.intent.amountRaw : null;
+  const budget = signedDollarU !== null ? budgetForSignedPrice(signedDollarU) : budgetAsked;
+  /* The buyer's "this is what I want done", for one request only: any edit to it has to be read and ticked again. */
+  const [briefConfirmedFor, setBriefConfirmedFor] = useState<HireBinding | null>(null);
   /* The buyer's choice to fund a brief nobody could check, for one request only. */
   const [overrideFor, setOverrideFor] = useState<HireBinding | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -712,7 +728,24 @@ export function useHire({
   });
   const [payChoice, setPayChoice] = useState<PaySourceId | null>(null);
   const payOptions = useMemo(() => (shortOfToken ? (payWithPlan.data?.options ?? []) : []).filter((o) => o.affordable), [shortOfToken, payWithPlan.data]);
-  const payOption = chosenPayOption(payOptions, payChoice);
+  const liveOption = chosenPayOption(payOptions, payChoice);
+  /*
+   * The most the buyer agreed to stays the most that is spent. The cost is
+   * worked out again every half minute; a move the agreed amount still covers
+   * changes nothing on the page, and one it does not has to be agreed again.
+   */
+  const [agreedSpend, setAgreedSpend] = useState<AgreedSpend | null>(null);
+  const spendAgreed = agreementHolds(agreedSpend, liveOption, requiredRaw);
+  const payOption = liveOption && spendAgreed ? { ...liveOption, maxIn: agreedSpend!.maxIn } : liveOption;
+  /* What the wallet holds of everything it could pay with, shown beside each choice. */
+  const offeredHere = offeredTokens(escrowChainId);
+  const heldNow = useQuery({
+    queryKey: ['held-tokens', escrowChainId, active.address, offeredHere.map((t) => t.address).join()],
+    queryFn: () => readHeld(readClient(escrowChainId), active.address as `0x${string}`, offeredHere),
+    enabled: Boolean(active.address),
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+  });
   /** The swap this hire began with, kept for the progress list while it runs. */
   const [payingWith, setPayingWith] = useState<PayOption | null>(null);
 
@@ -1004,7 +1037,7 @@ export function useHire({
   const requestChanged = approved && compiled ? materialBriefChange(approved.brief, compiled) : [];
 
   /**
-   * Compile the brief into the request the agent will read. False with
+   * Compile the brief into the request the agent will read. Null with
    * `compileFailure` set.
    *
    * `text` is passed explicitly where the caller has just changed the brief,
@@ -1013,18 +1046,18 @@ export function useHire({
    * answer, and stored the result under the old text, so the screen
    * immediately disowned it.
    */
-  const compileRequest = async (text: string = task, given: Record<string, string> = answers): Promise<boolean> => {
+  const compileRequest = async (text: string = task, given: Record<string, string> = answers): Promise<CompiledBrief | null> => {
     setCompileFailure(null);
     setCompiling(true);
     try {
       const brief = await compileRequestFor(agent.chainId, agent.tokenId, text, given);
       setCompiledFor({ brief, task: text });
       setAnswersFor({ answers: given, task: text });
-      return true;
+      return brief;
     } catch (caught) {
       setCompiledFor(null);
       setCompileFailure((caught as Error).message);
-      return false;
+      return null;
     } finally {
       setCompiling(false);
     }
@@ -1039,7 +1072,7 @@ export function useHire({
    * matters — in the payload and in the summary rows, which are what the
    * agent receives and what goes on chain.
    */
-  const answerMissingInput = async (missing: MissingInput, answer: string): Promise<boolean> => {
+  const answerMissingInput = async (missing: MissingInput, answer: string): Promise<CompiledBrief | null> => {
     const next = { ...answers, [missing.key]: answer.trim() };
     setAnswersFor({ answers: next, task });
     return compileRequest(task, next);
@@ -1048,6 +1081,9 @@ export function useHire({
   /**
    * Bind the compiled request: this payload, for this provider, on this
    * escrow. Returns the payload it bound, or null when there was none.
+   *
+   * This fixes what is priced. It is not the buyer's agreement to it: that is
+   * `briefConfirmed`, their own tick, and nothing is funded without both.
    *
    * Returned rather than only stored, because the caller asks for a price in
    * the same tick and `approved` is not readable until the next render. It
@@ -1058,9 +1094,9 @@ export function useHire({
    * agent refusing a brief the buyer had already fixed. It failed safe and
    * it failed completely.
    */
-  const approveRequest = (): string | null => {
-    if (!compiled?.payload) return null;
-    setApproved({ brief: compiled, payload: compiled.payload, binding: bindingFor(task) });
+  const approveRequest = (brief: CompiledBrief | null = compiled): string | null => {
+    if (!brief?.payload) return null;
+    setApproved({ brief, payload: brief.payload, binding: bindingFor(task) });
     /*
      * A new approval cannot inherit the old one's price. The quote is signed
      * over the payload, so a price taken for the request the buyer has just
@@ -1071,7 +1107,7 @@ export function useHire({
     /* Confirming again asks the agent again, and the buyer decides again. */
     setChecked(null);
     setOverrideFor(null);
-    return compiled.payload;
+    return brief.payload;
   };
 
 
@@ -1080,7 +1116,7 @@ export function useHire({
    * buyer can go on to Review: either the agent accepted, or no quote is
    * needed. False with `quoteFailure` set, and the brief left as it was.
    */
-  const prepareQuote = async (text: string = outboundTask): Promise<boolean> => {
+  const prepareQuote = async (text: string = outboundTask, token: string | null = preferredToken): Promise<boolean> => {
     setQuoteFailure(null);
     setQuoting(true);
     try {
@@ -1096,7 +1132,7 @@ export function useHire({
       const sending = text;
       const binding = bindingFor(sending);
       if (needsQuote) {
-        const quote = await negotiateForHire(agent.chainId, agent.tokenId, sending, agent.category, { escrowChainId, token: preferredToken });
+        const quote = await negotiateForHire(agent.chainId, agent.tokenId, sending, agent.category, { escrowChainId, token });
         setPreQuote({ quote, binding });
         /*
          * A hire from a proposal funds the proposal's price, which its
@@ -1139,6 +1175,21 @@ export function useHire({
     }
   };
 
+  /**
+   * From the brief as written to a price for it, in one go: compile it, bind
+   * exactly what will be sent, and ask. Stops where the buyer has something to
+   * answer, and asks the agent nothing until the request is complete.
+   *
+   * `token` and `answered` are passed by a caller that has just changed them,
+   * because the state it set is not readable in the same tick.
+   */
+  const askForPrice = async ({ token = preferredToken, answered = null }: { token?: string | null; answered?: CompiledBrief | null } = {}): Promise<boolean> => {
+    const brief = answered ?? compiled ?? (await compileRequest());
+    if (!brief?.ok) return false;
+    const payload = approveRequest(brief);
+    return payload !== null && prepareQuote(payload, token);
+  };
+
   /** The early quote, while it still covers this hire: same brief, provider and network, and at least a minute left. */
   const reviewQuote = preQuote && covers(preQuote.binding, bindingFor(outboundTask)) ? preQuote.quote : null;
   /* Cleared by any edit to the brief or the provider, so the review screen
@@ -1146,6 +1197,7 @@ export function useHire({
   const reviewRequest = preRequest && covers(preRequest.binding, bindingFor(outboundTask)) ? preRequest.request : null;
   /** What the agent said about the request on screen, or null when it has not been asked about this one. */
   const reviewCheck = checked && covers(checked.binding, bindingFor(outboundTask)) ? checked.check : null;
+  const briefConfirmed = covers(briefConfirmedFor, bindingFor(outboundTask));
   const unverifiedOverride = covers(overrideFor, bindingFor(outboundTask));
   const setUnverifiedOverride = (on: boolean) => setOverrideFor(on ? bindingFor(outboundTask) : null);
   /** Why this hire cannot be funded yet; the same answer the button and `commission` give. */
@@ -1162,7 +1214,7 @@ export function useHire({
   const fundBlock =
     fundingBlock({
       compiled,
-      confirmed: Boolean(approvedRequest),
+      confirmed: Boolean(approvedRequest) && briefConfirmed,
       changed: requestChanged,
       check: reviewCheck,
       overridden: unverifiedOverride,
@@ -1186,6 +1238,8 @@ export function useHire({
     setHeldAfterFailure(null);
     setExternalStep(null);
     setRevoked(false);
+    /* What was said of an earlier attempt is not about this one. */
+    setReconcileNote(null);
     setPayingWith(payOption);
     /* What a swap bought for this hire, in words, once it is in the wallet. */
     let acquired: string | null = null;
@@ -1717,7 +1771,10 @@ export function useHire({
          */
         setStage('swapping');
         const shortfall = budgetRaw - held;
-        const quote = await quoteBnbForPaymentToken(readClient(escrowChainId), paymentToken, shortfall);
+        const found = await quoteBnbForPaymentToken(readClient(escrowChainId), paymentToken, shortfall);
+        /* Held to the most the page said this would cost, as a browser wallet's swap is. */
+        if (found && payOption && found.amountIn > payOption.maxIn) throw new Error('SWAP_PRICE_MOVED');
+        const quote = found && payOption && found.amountInMaximum > payOption.maxIn ? { ...found, amountInMaximum: payOption.maxIn } : found;
         if (!quote) {
           /*
            * No pool, not a transient failure. "Fund the wallet directly"
@@ -2120,7 +2177,7 @@ export function useHire({
     setUnverifiedOverride,
     fundBlock,
     /*
-     * The compiler, as the request step reads it: the live compilation, the
+     * The compiler, as the checkout reads it: the live compilation, the
      * approval bound to it, what changed since, and the text that will
      * actually be sent.
      */
@@ -2132,6 +2189,13 @@ export function useHire({
     answerMissingInput,
     approveRequest,
     approvedRequest,
+    /** The brief was priced once and has been edited since. */
+    outdated: approved !== null && approvedRequest === null,
+    /** Compile, bind and ask for a price, in one press. */
+    askForPrice,
+    /** The buyer's own tick that this request is what they want done. */
+    briefConfirmed,
+    confirmBrief: (on: boolean) => setBriefConfirmedFor(on ? bindingFor(outboundTask) : null),
     requestChanged,
     outboundTask,
     riskWarnings,
@@ -2149,7 +2213,8 @@ export function useHire({
     preferredToken,
     setPreferredToken: (token: string | null) => {
       setPreferredTokenState(token);
-      setPreQuote(null);
+      /* A price already signed in the token now asked for still stands. */
+      if (!(token && preQuote && preQuote.quote.intent.currency.toLowerCase() === token.toLowerCase())) setPreQuote(null);
     },
     currencyOptions: offeredTokens(escrowChainId),
     quotePreference: preQuote?.quote.preference ?? null,
@@ -2246,7 +2311,12 @@ export function useHire({
       chosen: payOption,
       choose: setPayChoice,
       retry: () => void payWithPlan.refetch(),
+      /** The buyer agreed to the most this can cost, and it still covers the swap. */
+      agreed: spendAgreed,
+      agree: (on: boolean) => setAgreedSpend(on && payOption ? { source: payOption.source, maxIn: payOption.maxIn, requiredRaw } : null),
     },
+    /** What the wallet holds of each token it could pay with, or null until read. */
+    held: heldNow.data ?? null,
     payingWith,
     setBudget,
     budgetValid,

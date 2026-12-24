@@ -30,7 +30,6 @@
   "tests/category-dry-run.test.mts",
   "tests/check-standing.test.mts",
   "tests/courier-paid.test.mts",
-  "tests/currency-choice.test.mts",
   "tests/currency-preference.test.mts",
   "tests/declared-capabilities.test.mts",
   "tests/deliverable-gate.test.mts",

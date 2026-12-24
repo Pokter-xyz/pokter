@@ -213,10 +213,9 @@ test('a persisted service supplies an editable brief to the existing signed quot
   await expect(page.getByRole('textbox', { name: 'Brief for agent' })).toHaveValue(/Venus position review/);
   await page.getByRole('link', { name: 'Continue to quote and hire' }).click();
   await expect(page.getByRole('heading', { name: `Hire ${TEST_AGENT.name}` })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Your brief' })).toHaveValue(/Check 0x89D29/);
-  await page.getByRole('button', { name: 'Check the request' }).click();
-  await page.getByRole('button', { name: 'Confirm this request' }).click();
-  await expect(page.getByText(/The agent signed 0\.1 \$U for this exact task/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'What do you need?' })).toHaveValue(/Check 0x89D29/);
+  await page.getByRole('button', { name: 'Get the price' }).click();
+  await expect(page.getByRole('button', { name: 'Pay 0.1 $U' })).toBeVisible();
   expect((await walletCalls(page)).filter((call) => SIGNING_METHODS.includes(call.method))).toEqual([]);
 });
 

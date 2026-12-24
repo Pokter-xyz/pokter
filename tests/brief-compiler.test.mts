@@ -11,6 +11,11 @@ import {
 import { declaredCapabilities } from '../src/lib/agents/capabilities';
 import { pickWorkSkill } from '../src/lib/erc8183/courier-parse';
 import { outboundBriefData, outboundParts, skillRequestData } from '../src/lib/erc8183/skill-request';
+import { requestNeedsReading } from '../src/features/hire/RequestReview';
+import { checkoutAction, type CheckoutState } from '../src/lib/hire/checkout';
+
+/** A checkout with a price, a wallet and every tick: whatever is wrong with the brief is what stops it. */
+const PRICED: CheckoutState = { agentName: 'Brinkwatch', networkLabel: 'BNB Chain', testnet: false, signsPrice: true, briefProblem: null, request: 'complete', asking: false, refused: false, outdated: false, priced: true, unpayable: null, wallet: 'ready', held: false, paying: false, cover: 'yes', cost: '0.1 $U', ticksLeft: 0, ticks: 2, reviewWindow: '7 days' };
 
 /*
  * The brief compiler, against the cards that are actually published.
@@ -331,15 +336,16 @@ test('an unanswered question cannot reach a quote, a wallet or the chain', () =>
   /* One gate for every contract, from `fundingBlock`: unconfirmed, missing, declined or unchecked. */
   const guard = hook.indexOf('if (fundBlock) throw new HireFailure(');
   assert.ok(guard > 0, 'commission refuses an unconfirmed compiled request');
-  assert.match(hook, /const fundBlock =\s*fundingBlock\(\{\s*compiled,\s*confirmed: Boolean\(approvedRequest\),/);
+  assert.match(hook, /const fundBlock =\s*fundingBlock\(\{\s*compiled,\s*confirmed: Boolean\(approvedRequest\) && briefConfirmed,/);
   for (const fund of ['hireFromExternalWallet(', 'encodePokterJobEnvelope(']) {
     assert.ok(guard < hook.indexOf(fund), `refused before ${fund}`);
   }
 
-  // And the form will not let a buyer confirm while anything is missing.
-  const screen = src('features/hire/RequestReview.tsx');
-  assert.match(screen, /const ready = brief\.ok && brief\.payload !== null;/);
-  assert.match(screen, /disabled=\{!ready\}/);
+  // And the page asks for no price, and offers no payment, while anything is missing or does not fit.
+  for (const request of ['missing', 'misfit'] as const) {
+    const action = checkoutAction({ ...PRICED, request, priced: false });
+    assert.deepEqual([action.does, action.disabled, action.look], ['price', true, 'request'], request);
+  }
 });
 
 /**
@@ -601,16 +607,16 @@ test('the hire invalidates the quote it was given for the request it replaces', 
    * a wallet.
    */
   const hook = code('lib/hire/useHire.ts');
-  assert.match(hook, /const approveRequest = \(\): string \| null => \{[\s\S]{0,900}setPreQuote\(null\);/);
+  assert.match(hook, /const approveRequest = \(brief: CompiledBrief \| null = compiled\): string \| null => \{[\s\S]{0,900}setPreQuote\(null\);/);
   assert.match(hook, /const reviewQuote = preQuote && covers\(preQuote\.binding, bindingFor\(outboundTask\)\)/);
   assert.match(hook, /const requestChanged = approved && compiled \? materialBriefChange\(approved\.brief, compiled\) : \[\];/);
   assert.match(hook, /changed: requestChanged,/);
   assert.match(code('lib/hire/brief-check.ts'), /if \(input\.changed\.length > 0\) \{[\s\S]{0,300}Confirm it again before funding/);
 
-  // And the screen will not carry an edited request to the payment step.
-  const flow = src('features/hire/HireFlow.tsx');
-  assert.match(flow, /disabled=\{Boolean\(budgetError\) \|\| !hire\.riskAccepted \|\| Boolean\(hire\.fundBlock\)\}/);
-  assert.match(flow, /hire\.requestChanged\.length > 0 && \(/, 'and says which input changed');
+  // And an edited request is asked about again, whatever wallet and ticks are ready to pay for the old one.
+  const action = checkoutAction({ ...PRICED, priced: false, outdated: true });
+  assert.deepEqual([action.does, action.label, action.disabled], ['price', 'Get a new price', false]);
+  assert.match(action.hint, /You changed the brief/);
 });
 
 // ── 4. Unsupported inputs produce an actionable explanation, not a silent pass ──
@@ -841,19 +847,13 @@ test('the price is asked for the payload just approved, not the one before it', 
    * same rule `compileRequest` already follows for the same reason.
    */
   const hook = code('lib/hire/useHire.ts');
-  assert.match(hook, /const approveRequest = \(\): string \| null => \{/);
-  assert.match(hook, /if \(!compiled\?\.payload\) return null;/);
-  assert.match(hook, /return compiled\.payload;\s*\};/, 'it hands back what it bound');
-  assert.match(hook, /const prepareQuote = async \(text: string = outboundTask\): Promise<boolean> => \{/);
+  assert.match(hook, /if \(!brief\?\.payload\) return null;/);
+  assert.match(hook, /return brief\.payload;\s*\};/, 'it hands back what it bound');
+  assert.match(hook, /const prepareQuote = async \(text: string = outboundTask, token/);
   assert.match(hook, /const sending = text;/, 'the quote is taken for the text it was given');
 
-  const flow = src('features/hire/HireFlow.tsx');
-  assert.match(
-    flow,
-    /const payload = hire\.approveRequest\(\);\s*\n\s*if \(payload && \(await hire\.prepareQuote\(payload\)\)\) setStep\('review'\);/,
-    'the confirm handler passes the payload it just bound',
-  );
-  assert.ok(!/hire\.prepareQuote\(\)/.test(flow), 'nothing quotes the text it has not been handed');
+  assert.match(hook, /const payload = approveRequest\(brief\);\s*return payload !== null && prepareQuote\(payload, token\);/, 'the price is asked for the payload just bound');
+  assert.ok(!/prepareQuote\(\)/.test(hook), 'nothing quotes the text it has not been handed');
 });
 
 test('the hire funds, records and delivers the one text the buyer approved', () => {
@@ -922,16 +922,12 @@ test('the buyer is shown both their own words and every value that will be sent'
   );
 
   const screen = src('features/hire/RequestReview.tsx');
-  assert.match(screen, /What you asked for/);
-  assert.match(screen, /\{brief\.intent \|\| 'Nothing written yet\.'\}/, 'their own words, unedited');
-  assert.match(screen, /What \{agentName\} receives/);
+  assert.match(screen, /`What \$\{agentName\} receives`/);
   assert.match(screen, /The exact request, as sent/);
   assert.match(screen, /\{brief\.payload\}/, 'and the bytes themselves');
-  // Confirming is a separate act from writing the brief, and comes before the price.
-  assert.match(screen, /Confirm this request/);
-  const flow = src('features/hire/HireFlow.tsx');
-  assert.match(flow, /\{ id: 'request', label: 'Check the request', short: 'Request' \}/);
-  assert.match(flow, /const payload = hire\.approveRequest\(\);\n\s*if \(payload && \(await hire\.prepareQuote\(payload\)\)\) setStep\('review'\)/);
+  /* A request that is not the buyer's own words is always put in front of them; one that is, is already on the page. */
+  assert.equal(requestNeedsReading(compiled, null), true);
+  assert.equal(requestNeedsReading(compileBrief({ intent: `Venus health factor for ${MY_ACCOUNT}`, skills: BRINKWATCH, category: 'health-factor' }), null), false);
 });
 
 // ── The same preparation on every path ──

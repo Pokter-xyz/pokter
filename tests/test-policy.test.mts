@@ -5,7 +5,7 @@ import test from 'node:test';
 /*
  * Tests call the code and check what it does. A test that reads a source
  * file and matches its text checks wording, not behaviour: it passes while
- * the code is wrong and fails when correct code is reworded. 116 such files
+ * the code is wrong and fails when correct code is reworded. 115 such files
  * exist and are listed in fixtures/source-reading-tests.json. The list can
  * only shrink: a new one fails here by name, and one converted to a real test
  * must come off the list.

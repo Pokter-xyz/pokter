@@ -113,7 +113,7 @@ test('Brinkwatch and Centreline read one wallet, and only one that holds the pos
   const range = request({ category: 'rebalancing', brief: `PancakeSwap V3 range check and re-centre plan for the positions of ${POSTER}.` });
   assert.deepEqual(await fit(range, CENTRELINE_PROPOSER), { ok: true, subject: POSTER });
   const noLp = await fit(range, CENTRELINE_PROPOSER, held(false));
-  assert.ok(!noLp.ok && /no PancakeSwap v3 position/.test(noLp.reason));
+  assert.ok(!noLp.ok && /no open PancakeSwap v3 position/.test(noLp.reason));
 });
 
 test('the hire task a request becomes is what each agent is asked to accept', () => {

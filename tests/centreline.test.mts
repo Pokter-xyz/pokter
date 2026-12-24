@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { amountsAt, positionReport, priceAtTick, readCentrelineBrief, recentredRange, type PositionInput } from '../src/lib/house/agents/centreline-math';
+import { FARM, hasOpenPosition } from '../src/lib/house/agents/centreline';
 
 type Report = { status: string; note: string; holds: Record<string, number>; range: { lower: number; upper: number }; price_now: number; move_to_reenter_pct?: number; placement_pct?: number; recentre: { ticks: { tickLower: number; tickUpper: number }; swap: string } };
 const report = (p: PositionInput) => positionReport(p) as unknown as Report;
@@ -43,4 +44,49 @@ test('closed positions and briefs', () => {
   assert.equal(positionReport({ ...base, liquidity: 0 }).status, 'closed');
   assert.equal(readCentrelineBrief('Check 0x54c06cC2623aAA2Dcc38B17fA07aD2e99b363C90').account, '0x54c06cC2623aAA2Dcc38B17fA07aD2e99b363C90');
   assert.equal(readCentrelineBrief('Check my LP').account, null);
+});
+
+/*
+ * A wallet's positions as the chain would answer for them: the liquidity
+ * left in each one it holds, then in each it has staked. `unread` is the
+ * call whose node does not answer.
+ */
+function chain({ wallet = [], farm = [], unread }: { wallet?: bigint[]; farm?: bigint[]; unread?: string }) {
+  const all = [...wallet, ...farm];
+  return {
+    readContract: async ({ address, functionName, args }: { address: string; functionName: string; args: readonly unknown[] }) => {
+      if (functionName === unread) throw new Error('node did not answer');
+      const staked = address === FARM;
+      if (functionName === 'balanceOf') return BigInt((staked ? farm : wallet).length);
+      if (functionName === 'tokenOfOwnerByIndex') return (staked ? BigInt(wallet.length) : 0n) + (args[1] as bigint);
+      assert.equal(functionName, 'positions');
+      return [0n, FARM, FARM, FARM, 500, 0, 10, all[Number(args[0])], 0n, 0n, 0n, 0n];
+    },
+  } as unknown as Parameters<typeof hasOpenPosition>[0];
+}
+const OWNER = '0x54c06cC2623aAA2Dcc38B17fA07aD2e99b363C90';
+const open = (positions: Parameters<typeof chain>[0]) => hasOpenPosition(chain(positions), OWNER);
+
+test('a withdrawn position still held is not an open one', async () => {
+  assert.equal(await open({ wallet: [0n] }), false);
+  assert.equal(await open({ wallet: [0n], farm: [0n] }), false);
+  assert.equal(await open({}), false);
+});
+
+test('one open position is enough, in the wallet or staked in the farm', async () => {
+  assert.equal(await open({ wallet: [0n, 5n] }), true);
+  assert.equal(await open({ wallet: [0n], farm: [5n] }), true);
+});
+
+test('an open position past the last one a report covers does not count', async () => {
+  const closed = Array.from({ length: 20 }, () => 0n);
+  assert.equal(await open({ wallet: [...closed, 5n] }), false);
+  assert.equal(await open({ wallet: closed, farm: [5n] }), false);
+  assert.equal(await open({ wallet: [...closed.slice(1), 5n] }), true);
+});
+
+test('a wallet that could not be read is an error, never an empty wallet', async () => {
+  for (const unread of ['balanceOf', 'tokenOfOwnerByIndex', 'positions']) {
+    await assert.rejects(open({ wallet: [5n], unread }), /node did not answer/, unread);
+  }
 });

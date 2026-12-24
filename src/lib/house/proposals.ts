@@ -41,7 +41,7 @@ import { mayStartSideEffect } from '@/lib/history/budget';
 import type { PositionKind } from '@/lib/board/drafts';
 
 import { brinkwatch } from './agents/brinkwatch';
-import { centreline } from './agents/centreline';
+import { centreline, MAX_POSITIONS } from './agents/centreline';
 import { cresthold } from './agents/cresthold';
 import { readCrestholdBrief } from './agents/cresthold-math';
 import { gridloom } from './agents/gridloom';
@@ -136,7 +136,7 @@ export interface HouseProposalDeps {
   readToken(address: Address): Promise<TokenContractRead>;
   /**
    * Whether a wallet on BNB Chain mainnet holds a Venus Core position or
-   * PancakeSwap v3 liquidity (`hasMainnetPosition`). Throws when the chain
+   * open PancakeSwap v3 liquidity (`hasMainnetPosition`). Throws when the chain
    * could not be read. Absent where positions cannot be read at all.
    */
   hasPosition?(kind: PositionKind, wallet: Address): Promise<boolean>;
@@ -530,7 +530,7 @@ export const CENTRELINE_PROPOSER: HouseProposer = {
   agentId: HOUSE_MAINNET_AGENT_IDS.centreline,
   category: 'rebalancing',
   deliverDays: 1,
-  subject: positionSubject('Centreline', 'pancake-v3', LIQUIDITY_ASK, 'PancakeSwap liquidity', 'holds no PancakeSwap v3 position'),
+  subject: positionSubject('Centreline', 'pancake-v3', LIQUIDITY_ASK, 'PancakeSwap liquidity', `has no open PancakeSwap v3 position among the first ${MAX_POSITIONS} it holds`),
   note: centrelineNote,
 };
 

@@ -8,7 +8,8 @@ import { positionReport, readCentrelineBrief, type PositionInput } from './centr
 export const POSITION_MANAGER: Address = '0x46A15B0b27311cedF172AB29E4f4766fbE7F4364';
 export const FARM: Address = '0x556B9306565093C855AEA9AE92A594704c2Cd59e';
 const FACTORY: Address = '0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865';
-const MAX_POSITIONS = 20;
+/** How many of a wallet's positions one report reads. */
+export const MAX_POSITIONS = 20;
 const MAX128 = 2n ** 128n - 1n;
 
 const NFT = parseAbi(['function balanceOf(address) view returns (uint256)', 'function tokenOfOwnerByIndex(address,uint256) view returns (uint256)']);
@@ -22,13 +23,39 @@ const ERC20 = parseAbi(['function symbol() view returns (string)', 'function dec
 
 type Client = ReturnType<typeof venusClient>;
 
-async function ownedIds(client: Client, holder: Address, owner: Address, block: bigint): Promise<bigint[]> {
-  const count = await client.readContract({ address: holder, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: block }).catch(() => 0n);
-  const ids: bigint[] = [];
-  for (let i = 0n; i < count && ids.length < MAX_POSITIONS; i++) {
-    ids.push(await client.readContract({ address: holder, abi: NFT, functionName: 'tokenOfOwnerByIndex', args: [owner, i], blockNumber: block }));
-  }
-  return ids;
+async function ownedIds(client: Client, holder: Address, owner: Address, block?: bigint): Promise<bigint[]> {
+  const count = await client.readContract({ address: holder, abi: NFT, functionName: 'balanceOf', args: [owner], blockNumber: block });
+  return Promise.all(
+    Array.from({ length: Math.min(Number(count), MAX_POSITIONS) }, (_, i) =>
+      client.readContract({ address: holder, abi: NFT, functionName: 'tokenOfOwnerByIndex', args: [owner, BigInt(i)], blockNumber: block }),
+    ),
+  );
+}
+
+/**
+ * The positions a report on this wallet covers: those in the wallet, then
+ * those staked in the farm, up to `MAX_POSITIONS`. Throws when the chain
+ * could not be read, so an unread wallet is never reported as an empty one.
+ */
+async function coveredIds(client: Client, owner: Address, block?: bigint): Promise<Array<{ id: bigint; staked: boolean }>> {
+  const [inWallet, inFarm] = await Promise.all([ownedIds(client, POSITION_MANAGER, owner, block), ownedIds(client, FARM, owner, block)]);
+  return [...inWallet.map((id) => ({ id, staked: false })), ...inFarm.map((id) => ({ id, staked: true }))].slice(0, MAX_POSITIONS);
+}
+
+const readPosition = (client: Client, id: bigint, block?: bigint) =>
+  client.readContract({ address: POSITION_MANAGER, abi: MANAGER, functionName: 'positions', args: [id], blockNumber: block });
+
+/**
+ * Whether a report on this wallet would have an open position in it. A
+ * withdrawn position stays in the wallet with no liquidity, so holding one
+ * is not enough. Asks about exactly the positions the report covers: one
+ * beyond its limit would not be in the answer either. Read at the newest
+ * block, since a yes or no is not reported with the block it came from.
+ */
+export async function hasOpenPosition(client: Client, owner: Address): Promise<boolean> {
+  const covered = await coveredIds(client, owner);
+  const positions = await Promise.all(covered.map(({ id }) => readPosition(client, id)));
+  return positions.some((position) => position[7] > 0n);
 }
 
 const tokenInfo = new Map<string, { symbol: string; decimals: number }>();
@@ -89,11 +116,10 @@ export const centreline: HouseAgentDefinition = {
     const owner = getAddress(account) as Address;
     const client = venusClient();
     const block = await settledBlockNumber(client);
-    const [inWallet, inFarm, header] = await Promise.all([ownedIds(client, POSITION_MANAGER, owner, block), ownedIds(client, FARM, owner, block), client.getBlock({ blockNumber: block })]);
-    const all = [...inWallet.map((id) => ({ id, staked: false })), ...inFarm.map((id) => ({ id, staked: true }))].slice(0, MAX_POSITIONS);
+    const [all, header] = await Promise.all([coveredIds(client, owner, block), client.getBlock({ blockNumber: block })]);
     const positions = await Promise.all(
       all.map(async ({ id, staked }) => {
-        const p = await client.readContract({ address: POSITION_MANAGER, abi: MANAGER, functionName: 'positions', args: [id], blockNumber: block });
+        const p = await readPosition(client, id, block);
         const [token0, token1, fee, tickLower, tickUpper, liquidity] = [p[2], p[3], Number(p[4]), Number(p[5]), Number(p[6]), p[7]];
         const pool = await client.readContract({ address: FACTORY, abi: POOL_FACTORY, functionName: 'getPool', args: [token0, token1, p[4]], blockNumber: block });
         const [slot0, t0, t1, fees] = await Promise.all([

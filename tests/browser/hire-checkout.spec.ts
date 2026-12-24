@@ -29,8 +29,8 @@ test.describe('the checkout', () => {
     await page.getByRole('textbox', { name: 'What do you need?' }).fill(`${gate.brief}, and the borrow limit`);
     await expect(gate.pay).toHaveCount(0);
     await expect(gate.receipt).toContainText('You payafter your brief');
-    await expect(gate.briefTick).not.toBeChecked();
-    await expect(gate.briefTick).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'Check before you pay' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
     await page.getByRole('button', { name: 'Get a new price' }).click();
     await expect(gate.pay).toBeVisible();
     await expect(gate.pay).toBeDisabled();
@@ -41,6 +41,10 @@ test.describe('the checkout', () => {
     await page.route((url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', (route) => route.abort('blockedbyclient'));
     await page.goto(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`);
     await expect(page.getByRole('button', { name: 'Get the price' })).toBeDisabled();
+    // Nothing to tick until there is a price to agree to; what Pokter warns about the agent is said already.
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Check before you pay' })).toHaveCount(0);
+    await expect(page.getByText('Pokter does not recommend this hire without reading this')).toBeVisible();
     await page.getByRole('button', { name: 'Write what you need first.' }).click();
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeFocused();
   });

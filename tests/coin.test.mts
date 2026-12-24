@@ -3,8 +3,8 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { displaySymbol, knownTokens } from '../src/lib/network/tokens.ts';
-import { Coin } from '../src/ui/Coin.tsx';
+import { displaySymbol, knownTokens } from '../src/lib/network/tokens';
+import { Coin } from '../src/ui/Coin';
 
 const draw = (symbol: string) => renderToStaticMarkup(createElement(Coin, { symbol }));
 

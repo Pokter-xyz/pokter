@@ -90,8 +90,10 @@ test('the hire page still refuses a self-hire, so the copy stays true', () => {
   assert.match(hook, /const selfHire = Boolean\(/, 'useHire no longer computes selfHire');
   assert.match(hook, /&& !selfHire/, 'selfHire no longer blocks the brief from being described');
 
+  /* Before a price it is the reason none can be asked for; after one it is the reason it cannot be paid. */
   const flow = read('src/features/hire/HireFlow.tsx');
-  assert.match(flow, /hire\.selfHire \|\|/, 'the Hire button is no longer disabled on a self-hire');
+  assert.match(flow, /: hire\.selfHire\s*\? 'This wallet is the agent’s own\. Hire from another one\.'/, 'a self-hire can be priced again');
+  assert.match(flow, /const unpayable[^=]*= hire\.selfHire\s*\?/, 'the pay button is no longer disabled on a self-hire');
 });
 
 /* Each surface that mentions it names the real consequence, so a builder

@@ -60,10 +60,10 @@ test('a bridged peg is chosen and confirmed by its full name, chain and contract
   assert.equal(tokenIdentity(byChain(56, 'USDC')), 'Binance-Peg USDC on BNB Chain, contract 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d');
   assert.equal(tokenName(byChain(56, 'USD1')), 'USD1', 'issued by its issuer: its own symbol');
   assert.equal(tokenName(byChain(56, 'U')), '$U');
-  const flow = readFileSync('src/features/hire/HireFlow.tsx', 'utf8');
-  assert.match(flow, /\{tokenName\(c\.token\)\}/, 'the currency choice');
-  assert.match(flow, /\{tokenIdentity\(hire\.hireToken\)\}/, 'the review: chain and contract under the price');
-  assert.match(flow, /tokenIdentity\(hire\.plan\.token\)/, 'the payment confirmation');
+  /* On the hire page the short name is the button; its full name goes with it, and chain and contract are in "Full details" (tests/browser/funding-gate.spec.ts). */
+  const { payChoices } = await import('../src/lib/hire/pay-choices');
+  const [usdt] = payChoices({ offered: [byChain(56, 'USDT')], payable: byChain(56, 'USDT'), priceRaw: null, askable: true, swaps: false, asked: null, dollarUOnly: false, held: null, short: false, options: [], nativeSymbol: 'BNB' });
+  assert.deepEqual([usdt.symbol, usdt.name], ['USDT', 'Binance-Peg USDT']);
   const form = readFileSync('src/features/briefs/RequestForm.tsx', 'utf8');
   assert.match(form, /\{tokenName\(t\)\}/, 'a request’s "Paid in" choice');
   assert.match(form, /\{tokenIdentity\(selected\)\}/);

@@ -20,14 +20,14 @@ should happen. Anything else is a bug: note the job number and the step.
 | # | Do | Expect |
 |---|---|---|
 | 1.1 | `/agents/97/2554` → **Try it free first** → Ask for a signed answer | "It would take this task", a quote of 0.10 $U, and "Its registered wallet … signed exactly these terms" |
-| 1.2 | **Hire Venus Yield Keeper** | `/hire/97/2554`. Step 1 shows templates. No wallet prompt yet |
-| 1.3 | Review terms → set the budget to 0.05 | The budget error names the signed price (0.10); Continue is disabled |
-| 1.4 | Set the budget to 0.10 → Continue to payment | The payment step asks you to connect. No wallet was requested before this point |
+| 1.2 | **Hire Venus Yield Keeper** | `/hire/97/2554`, headed Checkout. The brief, its examples and the receipt are on one page. No wallet prompt yet |
+| 1.3 | Pick an example → **Get the price** | The receipt shows the signed price (0.10) and until when it holds. There is no amount to type |
+| 1.4 | Look at the button | "Connect wallet". No wallet was requested before this point |
 | 1.5 | Connect → Browser wallet, on the wrong network | The sheet stays open with "Switch to BNB Testnet" |
-| 1.6 | Tick the confirmation, then go Back, change the task and return | The confirmation box is **unticked** again |
-| 1.7 | Confirm → **Fund escrow · 0.1 $U** | The progress list moves from signed quote through creating, registering, budgeting, approving and funding to confirming. The wallet asks for each, or for one batch |
-| 1.8 | Reject one wallet prompt mid-way | "You declined in the wallet. Nothing was sent…". The retry is the Fund button again, behind the same confirmation |
-| 1.9 | Complete the hire | "Job #N is funded", then the delivery request shows accepted. "Follow this job" goes to `/workspace/jobs/N` |
+| 1.6 | Tick every box, then change the brief | The price is gone, the boxes are **unticked**, and the button says "Get a new price" |
+| 1.7 | Get a new price → tick every box → **Pay 0.1 $U** | The progress list moves from signed quote through creating, registering, budgeting, approving and funding to confirming. The wallet asks for each, or for one batch |
+| 1.8 | Reject one wallet prompt mid-way | "You declined in the wallet. Nothing was sent…". The retry is the Pay button again, on the same page |
+| 1.9 | Complete the hire | "Paid. Job #N is funded" and a stamp on the receipt, then the delivery request shows accepted. "Open your job" goes to `/workspace/jobs/N` |
 | 1.10 | Optional: Revoke approval | One transaction, then the notice disappears |
 
 ## 2. Follow, verify, release, review

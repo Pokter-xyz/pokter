@@ -638,7 +638,7 @@ export function compileBrief(input: {
             {
               key: 'account',
               label: 'account to report on',
-              question: `Every example ${skill.name} publishes names a 0x account, and your brief names none. Add the address it should report on.`,
+              question: 'Which 0x address should it report on? Every example this agent publishes names one, and your brief does not.',
               hint: null,
               suggestion: input.wallet ?? null,
             },

@@ -7,6 +7,9 @@ import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
 import { Input, Textarea } from '@/ui/Field';
 
+/** The brief is the checkout's first question, so its label is a heading like the ones after it. */
+const HEADING = 'text-[17px] font-semibold leading-snug tracking-[-0.01em]';
+
 function labelOf(key: string): string {
   const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -54,9 +57,9 @@ export function TaskEditor({
 
   if (!fields || asJson) {
     return (
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor="task" className="text-sm font-medium">
+          <label htmlFor="task" className={HEADING}>
             {label}
           </label>
           {fields && (
@@ -65,7 +68,7 @@ export function TaskEditor({
             </button>
           )}
         </div>
-        <Textarea id="task" value={task} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} maxLength={2000} className={cn('min-h-40', fields && 't-readout text-[13px]')} aria-describedby={hintId} />
+        <Textarea id="task" value={task} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} maxLength={2000} className={cn('min-h-[7.5rem] rounded-[12px] px-4 py-3.5 text-[16px] @[56rem]:text-[15px]', fields && 't-readout text-[13px]')} aria-describedby={hintId} />
       </div>
     );
   }
@@ -77,7 +80,7 @@ export function TaskEditor({
   return (
     <fieldset className="flex flex-col gap-3" aria-describedby={hintId}>
       <div className="flex items-baseline justify-between gap-3">
-        <legend className="text-sm font-medium">{label}</legend>
+        <legend className={HEADING}>{label}</legend>
         <button type="button" className="text-[12.5px] font-medium text-ink-2 hover:text-ink hover:underline" onClick={() => setAsJson(true)}>
           Edit as JSON
         </button>

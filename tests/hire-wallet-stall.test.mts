@@ -124,11 +124,11 @@ test('the page keeps a finishable job, says what it is waiting for, and lets the
   assert.match(hook, /const finishable = promptMovesMoney\(snapshot\.prompt\) \? null : finishableJob\(snapshot, verdict, chainNow\);/);
   assert.ok(hook.indexOf('const finishable') < hook.indexOf('const settled = await coordinator.settle(snapshot, verdict, chainNow'), 'decided before the attempt can be closed');
   assert.match(hook, /const startOver = async \(\) =>/);
-  const flow = code('features/hire/HireFlow.tsx');
-  assert.match(flow, /onClick=\{\(\) => void hire\.startOver\(\)\}>Start a new hire instead</);
-  assert.match(flow, /title=\{hire\.resumableJobId \? `Job \$\{hire\.resumableJobId\} is waiting to be funded`/);
-  assert.match(flow, /const WALLET_STEP_PATIENCE_MS = 20_000;/);
-  assert.match(flow, /\{waitingOnWallet && \(/);
+  const notices = code('features/hire/HireNotices.tsx');
+  assert.match(notices, /onClick=\{\(\) => void hire\.startOver\(\)\}>Start a new hire instead</);
+  assert.match(notices, /title=\{hire\.resumableJobId \? `Job \$\{hire\.resumableJobId\} is waiting to be funded`/);
+  assert.match(code('features/hire/HireProgress.tsx'), /const WALLET_STEP_PATIENCE_MS = 20_000;/);
+  assert.match(code('features/hire/HireFlow.tsx'), /\{waitingOnWallet && \(/);
 });
 
 test('a revert counts as registered only when the same dry run succeeded before the prompt', async () => {

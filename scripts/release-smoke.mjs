@@ -45,7 +45,7 @@ ok('activity publishes value per token on every chain', activity.byChain?.every(
 ok('testnet Pokter job 1424 reads back', (await get('/api/jobs/1424?chain=97')).status === 200);
 ok('mainnet non-Pokter job 56975 is refused', (await get('/api/jobs/56975?chain=56')).status === 404);
 const hire = (await get('/hire/56/374107')).text;
-ok('mainnet agent offers both networks', hire.includes('aria-label="Network"') && /role="radio"[^>]*>BNB Chain</.test(hire) && /role="radio"[^>]*>Testnet</.test(hire));
+ok('mainnet agent offers the free testnet hire', hire.includes('data-network-option="97"'));
 
 const robots = (await get('/robots.txt')).text;
 const sitemap = (await get('/sitemap.xml')).text;

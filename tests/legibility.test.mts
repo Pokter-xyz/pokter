@@ -66,11 +66,10 @@ test('an agent’s or a job’s number, and every network switch, say Mainnet or
   ]) {
     assert.doesNotMatch(code(file), /'BNB Chain'|'BNB Testnet'|'BNB testnet'/, `${file} labels a number or a switch with the chain's name`);
   }
-  // The hire page's switch, and the deploy check that finds it after a release.
-  assert.match(code('features/hire/HireFlow.tsx'), /\) : shortNetworkLabel\(option\.chainId\)\}/);
+  // The hire page's way to its other network, and the deploy check that finds it after a release.
+  assert.match(code('features/hire/HireFlow.tsx'), /data-network-option=\{otherNetwork\.chainId\}/);
   const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
-  assert.match(deploy, /grep -qE 'role="radio"\[\^>\]\*>Mainnet<'/);
-  assert.match(deploy, /grep -qE 'role="radio"\[\^>\]\*>Testnet<'/);
+  assert.match(deploy, /grep -q 'data-network-option="97"'/);
 });
 
 test('Proof gives mainnet and testnet equal footing and names its evidence limits', () => {

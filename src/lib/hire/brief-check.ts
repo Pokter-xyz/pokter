@@ -115,7 +115,7 @@ export function checkFromFailure(failure: { message: string; code?: string | nul
 /**
  * Why this hire cannot be funded yet, or null when it can.
  *
- * In one place, and in order, so the screen that disables the button and
+ * In one place, and in order, so the page that disables the button and
  * the function that moves the money refuse for the same reason in the
  * same words.
  */
@@ -138,11 +138,11 @@ export function fundingBlock(input: {
   if (input.compiled.missing.length > 0) {
     return {
       code: 'inputs-missing',
-      message: `${input.agentName} needs ${input.compiled.missing.map((m) => m.label).join(' and ')}, and this brief does not give ${input.compiled.missing.length === 1 ? 'it' : 'them'}. Answer it on the request step before funding.`,
+      message: `${input.agentName} needs ${input.compiled.missing.map((m) => m.label).join(' and ')}, and this brief does not give ${input.compiled.missing.length === 1 ? 'it' : 'them'}. Answer it before funding.`,
     };
   }
   if (!input.compiled.ok || input.compiled.payload === null) {
-    return { code: 'inputs-invalid', message: 'A value in the request does not fit what the agent asked for. Correct it on the request step before funding.' };
+    return { code: 'inputs-invalid', message: 'A value in the request does not fit what the agent asked for. Correct it before funding.' };
   }
   if (input.changed.length > 0) {
     return { code: 'request-changed', message: `You changed ${input.changed.join(' and ')} after confirming the request. Confirm it again before funding.` };

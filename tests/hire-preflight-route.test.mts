@@ -158,16 +158,17 @@ test('both hire surfaces refuse through the same body', () => {
   }
 });
 
-test('the review step shows the subject from the quote, so a brief edit clears it', () => {
+test('the checkout shows the subject from the quote, so a brief edit clears it', () => {
   /*
    * `reviewQuote` is null unless the quote was taken for the task as
    * written, so reading the subject from it is what keeps the screen from
    * describing a request Pokter would no longer make.
    */
-  const flow = src('features/hire/HireFlow.tsx');
-  assert.match(flow, /hire\.reviewRequest\?\.subject/);
-  assert.match(flow, /What \{props\.agent\.name\} will be asked/);
-  assert.match(flow, /Your brief is sent whole alongside it/);
+  assert.match(src('features/hire/HireFlow.tsx'), /resolved=\{hire\.reviewRequest\}/);
+  const request = src('features/hire/RequestReview.tsx');
+  assert.match(request, /resolved\?\.subject && \(/);
+  assert.match(request, /What \{agentName\} will be asked/);
+  assert.match(request, /Your brief is sent whole alongside it/);
 
   const hook = code('lib/hire/useHire.ts');
   /*
@@ -246,7 +247,7 @@ test('a brief edit clears the resolved request on both paths', () => {
   assert.match(hook, /setPreRequest\(null\)/, 'cleared when the check refuses');
   /* And an approval of a compiled request drops the quote taken for the one
      it replaces: a price signed over the old payload buys the old work. */
-  assert.match(hook, /const approveRequest = \(\): string \| null => \{[\s\S]{0,900}setPreQuote\(null\);/);
+  assert.match(hook, /const approveRequest = \(brief: CompiledBrief \| null = compiled\): string \| null => \{[\s\S]{0,900}setPreQuote\(null\);/);
 });
 
 test('a refusal body says which layer refused, and never blames the wrong one', () => {

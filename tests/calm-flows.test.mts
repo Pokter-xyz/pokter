@@ -94,7 +94,9 @@ test('a passkey wallet is offered only where it can fund the hire, and says whic
   /* Open where passkeys act and new wallets are set up (passkey-networks.ts), real funds named on mainnet. */
   assert.match(hire, /const passkeyOpenHere = PASSKEY_ACTION_CHAINS\.includes\(escrowChainId as PasskeyChainId\) && PASSKEY_SETUP_CHAINS\.includes\(escrowChainId as PasskeyChainId\);/);
   assert.match(hire, /!passkeyOpenHere\s*\?\s*`This hire is paid\$\{escrowChainId === 56 \? ' with real funds' : ''\} on/);
-  assert.equal((hire.match(/passkeyBlocked \? \{ passkeyUnavailable: passkeyBlocked \} : undefined/g) ?? []).length, 2, 'both connect buttons on the hire close the passkey option');
+  /* One way to connect from the hire, and it closes the passkey option. */
+  assert.equal((hire.match(/openConnect\(/g) ?? []).length, 1);
+  assert.match(hire, /openConnect\('to fund this job', passkeyBlocked \? \{ passkeyUnavailable: passkeyBlocked \} : undefined\)/);
   assert.doesNotMatch(code('app/(site)/agents/[chainId]/[tokenId]/page.tsx'), /Covered by Pokter for passkey wallets where available/);
 });
 

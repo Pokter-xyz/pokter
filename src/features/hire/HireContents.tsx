@@ -1,12 +1,11 @@
 import { notFound, redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { answeredTasksFor } from '@/lib/agent/answered-tasks-sweep';
 import type { ProposalForHire } from '@/lib/briefs/model';
 import { chosenProposalForHire } from '@/lib/briefs/proposal-hire';
 import { isCampaignLive } from '@/lib/campaign/window';
 import { jobChainParam } from '@/lib/jobs/href';
-import { getJobStore } from '@/lib/erc8183/store';
-import { currencyEvidence } from '@/lib/hire/currency-choice';
 import { loadProfile } from '@/features/agent/profile';
 import { deliversItself } from '@/features/hire/delivery';
 import { HireNetworks, type HireNetwork } from '@/features/hire/HireNetworks';
@@ -16,6 +15,11 @@ import { enabledEscrowChains } from '@/lib/network/escrow';
 import type { ChainId } from '@/lib/scan/types';
 import { LinkButton } from '@/ui/Button';
 import { EmptyState } from '@/ui/Feedback';
+
+/** A refusal in place of the checkout. The page centres it; the sheet has its own edges. */
+function Refusal({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  return embedded ? children : <div className="mx-auto w-full max-w-2xl px-4 py-10 sm:py-16">{children}</div>;
+}
 
 /**
  * Everything the hire route renders, so the page and the sheet over the
@@ -52,28 +56,32 @@ export async function HireContents({
   if (result.state === 'missing') notFound();
   if (result.state === 'unreachable') {
     return (
-      <EmptyState tone="bad" title="This agent cannot be checked right now" action={<LinkButton href={`/hire/${chainId}/${tokenId}`} size="s">Try again</LinkButton>}>
-        The registry did not answer, so Pokter cannot confirm who would be paid. No hire is offered without that.
-      </EmptyState>
+      <Refusal embedded={embedded}>
+        <EmptyState tone="bad" title="This agent cannot be checked right now" action={<LinkButton href={`/hire/${chainId}/${tokenId}`} size="s">Try again</LinkButton>}>
+          The registry did not answer, so Pokter cannot confirm who would be paid. No hire is offered without that.
+        </EmptyState>
+      </Refusal>
     );
   }
 
   const p = result.profile;
   if (!p.hireable) {
     return (
-      <EmptyState
-        title={`${p.name} cannot be hired through escrow on Pokter`}
-        action={
-          <>
-            <LinkButton href={`/agents/${chainId}/${tokenId}`} size="s" intent="secondary">Back to the agent</LinkButton>
-            <LinkButton href={`/discover${p.category ? `?category=${p.category.id}&hireable=1` : '?hireable=1'}`} size="s">Hireable alternatives</LinkButton>
-          </>
-        }
-      >
-        {p.testnetRelay && p.escrowOptions.length === 0
-          ? `${p.testnetRelay.note} Pokter does not take payment for a job nobody can deliver.`
-          : 'No provider wallet that can receive an escrowed job was found for it. Pokter does not take payment for a job nobody can deliver.'}
-      </EmptyState>
+      <Refusal embedded={embedded}>
+        <EmptyState
+          title={`${p.name} cannot be hired through escrow on Pokter`}
+          action={
+            <>
+              <LinkButton href={`/agents/${chainId}/${tokenId}`} size="s" intent="secondary">Back to the agent</LinkButton>
+              <LinkButton href={`/discover${p.category ? `?category=${p.category.id}&hireable=1` : '?hireable=1'}`} size="s">Hireable alternatives</LinkButton>
+            </>
+          }
+        >
+          {p.testnetRelay && p.escrowOptions.length === 0
+            ? `${p.testnetRelay.note} Pokter does not take payment for a job nobody can deliver.`
+            : 'No provider wallet that can receive an escrowed job was found for it. Pokter does not take payment for a job nobody can deliver.'}
+        </EmptyState>
+      </Refusal>
     );
   }
 
@@ -87,8 +95,6 @@ export async function HireContents({
       .filter((option) => option !== p.escrow.chainId)
       .map((option) => loadProfile(chainId as ChainId, tokenId, { escrow: option })),
   );
-  /* Every job funded through Pokter for this agent, once; each network reads its own chain's. */
-  const agentJobs = getJobStore().byAgent(chainId, tokenId);
   const networks = [p, ...others.flatMap((r) => (r.state === 'ok' && r.profile.escrow.chainId !== p.escrow.chainId ? [r.profile] : []))]
     .sort((a, b) => p.escrowOptions.indexOf(a.escrow.chainId) - p.escrowOptions.indexOf(b.escrow.chainId))
     .map((profile) => ({
@@ -98,12 +104,6 @@ export async function HireContents({
       signedQuoteU: profile.quote && profile.quote.current && profile.quote.payable !== false ? profile.quote.priceU : null,
       lastSignedU: profile.quote && !profile.quote.current && profile.quote.payable !== false ? profile.quote.priceU : null,
       quoteCurrency: profile.quote?.currency ?? null,
-      /* What Pokter has seen this agent price or be funded in, on this escrow chain only. */
-      currencyEvidence: currencyEvidence({
-        escrowChainId: profile.escrow.chainId,
-        quote: profile.quote ? { currency: profile.quote.currency, settlementChainId: profile.quote.settlementChainId } : null,
-        jobs: agentJobs,
-      }),
       suggestedU: profile.suggestion?.u ?? null,
       warnings: profile.warnings,
     }));

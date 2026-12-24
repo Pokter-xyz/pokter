@@ -7,9 +7,9 @@ import { installMockWallet, type MockWallet } from './mock-wallet';
 import { TEST_AGENT } from './test-agent.mjs';
 
 /*
- * The hire page walked to its last step, where the buyer funds the escrow.
+ * The checkout walked to the point where the buyer can pay into the escrow.
  *
- * Every step runs for real against the test server: the brief is compiled
+ * Every part runs for real against the test server: the brief is compiled
  * by /api/hire/compile, and the price is the one /api/hire/quote returns
  * after it has asked the agent and checked the signature against the
  * agent's registered wallet. The agent is Brinkwatch's testnet registration
@@ -31,24 +31,24 @@ export const TESTNET_ESCROW = {
 export const BUYER = '0x89D29fbf9F3B6E727530231438f80d556ff2d905' as const;
 
 export interface HireOptions {
-  /** The brief written on the first step. Default: a Venus health check of the buyer's own wallet, which Brinkwatch accepts. */
+  /** The brief written on the page. Default: a Venus health check of the buyer's own wallet, which Brinkwatch accepts. */
   brief?: string;
   /** Over the default wallet: the buyer, on testnet. */
   wallet?: Partial<MockWallet>;
   /** Over the default chain: a buyer holding 100 $U and 1 tBNB, gas at 0.1 gwei, a 15-minute dispute window. */
   chain?: Partial<MockChainState>;
-  /** Tick "I understand, and want to hire anyway" when the review step shows Pokter's warnings about the agent. Default true. */
+  /** Tick "I understand, and want to hire anyway" when the page shows Pokter's warnings about the agent. Default true. */
   acceptWarnings?: boolean;
-  /** Tick "I’ve checked the amount, network and recipient" on the funding step. Default true. */
+  /** Tick that the brief and the amount are right. Default true. */
   confirm?: boolean;
+  /** Whether the wallet can cover the price, so there is an amount to agree to. Default true. */
+  payable?: boolean;
 }
 
-export interface ReviewStep {
-  /** The review step's "Continue to payment" button, not pressed. */
-  continueToPayment: Locator;
-  /** The price the agent signed, as the review step states it ("The agent signed 0.1 $U for this exact task. …"). */
-  signedPrice: string;
-  /** The brief the quote was signed for. */
+export interface SignedPrice {
+  /** The receipt: the agent, the network, the price and the total. */
+  receipt: Locator;
+  /** The brief the price was signed for. */
   brief: string;
   /** Every JSON-RPC method the page asked the chain, in order. */
   chainAsked: () => string[];
@@ -56,19 +56,20 @@ export interface ReviewStep {
   blockedHosts: () => string[];
 }
 
-export interface FundingGate extends ReviewStep {
-  /** The funding step's "I’ve checked the amount, network and recipient" checkbox. */
-  confirmation: Locator;
-  /** The "Fund escrow" button, not pressed. */
-  fund: Locator;
+export interface FundingGate extends SignedPrice {
+  /** "The brief says exactly what I want done." */
+  briefTick: Locator;
+  /** "I’m paying 0.1 $U to hire …" */
+  amountTick: Locator;
+  /** The "Pay …" button, not pressed. */
+  pay: Locator;
 }
 
 /**
- * Open the hire page for the test agent and walk Describe the job and
- * Request to Review the terms, where the agent's signed price is shown.
- * Stops there without continuing, for a test about what blocks payment.
+ * Open the checkout for the test agent, write the brief and ask for the
+ * price. Stops once the agent's signed price is on the receipt.
  */
-export async function reachReviewStep(page: Page, options: HireOptions = {}): Promise<ReviewStep> {
+export async function reachPrice(page: Page, options: HireOptions = {}): Promise<SignedPrice> {
   const brief = options.brief ?? `Venus health factor for ${BUYER} and the repay that restores 1.5`;
 
   /*
@@ -98,49 +99,38 @@ export async function reachReviewStep(page: Page, options: HireOptions = {}): Pr
   });
 
   await page.goto(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`);
-
-  // Describe the job.
   await expect(page.getByRole('heading', { name: `Hire ${TEST_AGENT.name}` })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Your brief' }).fill(brief);
-  await page.getByRole('button', { name: 'Check the request' }).click();
+  await page.getByRole('textbox', { name: 'What do you need?' }).fill(brief);
+  await page.getByRole('button', { name: 'Get the price' }).click();
 
-  // Check the request: what the agent will be asked, compiled by the server.
-  await expect(page.getByRole('heading', { name: 'Check the request' })).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm this request' }).click();
-
-  // Review the terms: the price the agent signed for this exact brief.
-  await expect(page.getByRole('heading', { name: 'Review the terms' })).toBeVisible();
-  const signed = page.getByText(/^The agent signed .+ for this exact task\./);
-  await expect(signed).toBeVisible();
+  // The price the agent signed for this exact brief.
+  const receipt = page.getByRole('complementary', { name: 'Receipt' });
+  await expect(receipt.getByText(/^Signed by .+ for this brief\./)).toBeVisible();
   /* Pokter's warnings about the agent, when it has any, are read and accepted as a buyer would. */
   const acceptRisk = page.getByRole('checkbox', { name: 'I understand, and want to hire anyway' });
   if (options.acceptWarnings !== false && (await acceptRisk.count()) > 0) await acceptRisk.check();
 
-  return {
-    continueToPayment: page.getByRole('button', { name: 'Continue to payment' }),
-    signedPrice: ((await signed.textContent()) ?? '').trim(),
-    brief,
-    chainAsked: chain.asked,
-    blockedHosts: () => [...blocked].sort(),
-  };
+  return { receipt, brief, chainAsked: chain.asked, blockedHosts: () => [...blocked].sort() };
 }
 
 /**
- * Walk the hire page for the test agent through Describe the job, Request
- * and Terms to Fund, and return the "Fund escrow" button without pressing it.
+ * Walk the checkout for the test agent to a price, tick that the brief and
+ * the amount are right, and return the pay button without pressing it.
  *
- * It asserts only what standing on the funding step needs: each step's
- * heading and a signed price on the review step. Whether the button is
- * enabled is the caller's to assert, so a test of a blocked gate uses this
- * as it is.
+ * It asserts only what standing there needs: a signed price, and the pay
+ * button on the page. Whether the button is enabled is the caller's to
+ * assert, so a test of a blocked gate uses this as it is; there the amount
+ * may not be tickable at all, and is left alone.
  */
 export async function reachFundingGate(page: Page, options: HireOptions = {}): Promise<FundingGate> {
-  const review = await reachReviewStep(page, options);
-  await review.continueToPayment.click();
-
-  // Fund the escrow.
-  await expect(page.getByRole('heading', { name: 'Fund the escrow' })).toBeVisible();
-  const confirmation = page.getByRole('checkbox', { name: 'I’ve checked the amount, network and recipient' });
-  if (options.confirm !== false) await confirmation.check();
-  return { ...review, confirmation, fund: page.getByRole('button', { name: /^Fund escrow/ }) };
+  const price = await reachPrice(page, options);
+  const briefTick = page.getByRole('checkbox', { name: 'The brief says exactly what I want done.' });
+  const amountTick = page.getByRole('checkbox', { name: /^I’m paying / });
+  const pay = page.getByRole('button', { name: /^Pay \d/ });
+  await expect(pay).toBeVisible();
+  if (options.confirm !== false) {
+    await briefTick.check();
+    if (options.payable !== false) await amountTick.check();
+  }
+  return { ...price, briefTick, amountTick, pay };
 }

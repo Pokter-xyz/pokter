@@ -52,7 +52,7 @@ import { explainFailure } from '@/lib/hire/failure';
 import type { AnsweredTask } from '@/lib/agent/answered-tasks';
 import { stoppedHireEvent } from '@/lib/conversion/funnel';
 import { exampleLabels, withWalletPlaceholder } from '@/lib/hire/example-chips';
-import { WALLET_PLACEHOLDER } from '@/lib/hire/example-wallet';
+import { placeholderIssue } from '@/lib/hire/example-wallet';
 import { useLiveSwitchChain } from '@/lib/wallet/use-live-switch-chain';
 
 type Step = 'describe' | 'request' | 'review' | 'pay';
@@ -706,7 +706,7 @@ export function HireFlow(props: HireFlowProps) {
           <div className="flex flex-col gap-3">
             <TaskEditor
               label="Your brief"
-              placeholder="What should this agent do? Include the wallet address if needed."
+              placeholder="What should this agent do? Include the wallet or token address if it needs one."
               task={hire.task}
               schema={hire.taskSchema}
               onChange={(value) => {
@@ -830,15 +830,15 @@ export function HireFlow(props: HireFlowProps) {
             </div>
           </Details>
 
-          <div className={cn('flex items-center justify-end gap-3', actionRow)}>
+          <div className={cn('flex items-center justify-end gap-3 max-sm:flex-wrap', actionRow)}>
             {/* A disabled button always says why. "Who delivers" used to say it when nobody could; that box is now folded away. */}
             {(taskIssues.length > 0 || hire.exampleCheck.placeholder || !hire.providerCanDeliver) && (
-              <p className="mr-auto text-[12.5px] text-ink-3">
+              <p className="mr-auto text-[12.5px] text-ink-3 max-sm:w-full">
                 {hire.providerCanDeliver ? 'To continue: ' : ''}
                 {[
                   ...(!hire.providerCanDeliver ? [`Nobody can deliver this job on ${networkLabel} right now${relayBlocked ? `. ${relayBlocked}` : ''}${network.options.length > 1 ? '; try the other network' : ''}`] : []),
                   ...taskIssues,
-                  ...(hire.exampleCheck.placeholder ? [hire.task.includes(WALLET_PLACEHOLDER) ? `replace ${WALLET_PLACEHOLDER} with the wallet to check` : 'replace “0x…” with the wallet to check'] : []),
+                  ...[placeholderIssue(hire.task)].filter((issue) => issue !== null),
                 ].join('; ')}.
               </p>
             )}
@@ -1402,7 +1402,8 @@ function Balance({ label, value, ok, known, note }: { label: string; value: stri
  * needed about 680px of the 640 there are, so "Fund escrow" ran into the
  * sheet's edge on a wide screen. Under 44rem the steps take their short
  * names and spread across the row; under 26rem only the current one is
- * named, as on a phone before. Each step starts from the width of its own
+ * named, as on a phone before, and under 18rem, the smallest phones, that
+ * one takes its short name too. Each step starts from the width of its own
  * name and the rails share what is left: equal shares pushed "Fund escrow"
  * past the edge of a phone.
  */
@@ -1440,8 +1441,8 @@ function StepTracker({ index, className }: { index: number; className?: string }
                   !current && 'hidden @[26rem]:inline',
                 )}
               >
-                <span className="@[44rem]:hidden">{current ? step.label : step.short}</span>
-                <span className="hidden @[44rem]:inline">{step.label}</span>
+                <span className={current ? '@[18rem]:hidden' : '@[44rem]:hidden'}>{step.short}</span>
+                <span className={cn('hidden', current ? '@[18rem]:inline' : '@[44rem]:inline')}>{step.label}</span>
               </span>
             </li>
           );

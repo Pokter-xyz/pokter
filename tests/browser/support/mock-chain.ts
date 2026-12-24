@@ -35,6 +35,13 @@ const MULTICALL_ABI = parseAbi([
   'function getCurrentBlockTimestamp() view returns (uint256 timestamp)',
 ]);
 const STATUS = ['OPEN', 'FUNDED', 'SUBMITTED', 'COMPLETED', 'REJECTED', 'EXPIRED'] as const;
+/* PancakeSwap's quoter: a pool that sells the amount answers with its cost, and one that cannot reverts. */
+const QUOTER = '0xb048bbc1ee6b733fffcfb9e9cef7375518e25997';
+const QUOTER_ABI = parseAbi([
+  'struct Quote { address tokenIn; address tokenOut; uint256 amount; uint24 fee; uint160 sqrtPriceLimitX96; }',
+  'function quoteExactOutputSingle(Quote params) returns (uint256 amountIn, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)',
+]);
+
 const ZERO = '0x0000000000000000000000000000000000000000';
 const NODES = /publicnode\.com|bnbchain\.org|binance\.org|defibit\.io|ninicoin\.io/;
 
@@ -64,6 +71,8 @@ export interface MockChainState {
   /** The head block's timestamp, in seconds. */
   now: number;
   jobs?: Record<string, MockJob>;
+  /** Wei per gas, as `eth_gasPrice` answers. Unset: refused. */
+  gasPrice?: bigint;
   /** What `eth_getBalance` answers for any account, in wei. Unset: refused. */
   native?: bigint;
   /** ERC-20s by address (any case). A token not listed is not modelled. */
@@ -73,6 +82,8 @@ export interface MockChainState {
   /** The policy's `disputeWindow()`, in seconds. Unset: refused. */
   disputeWindow?: number;
   disputeQuorum?: number;
+  /** What the 0.05% pool charges in BNB, in wei per whole token bought. 0n: no pool sells it. Unset: the quoter is not modelled. */
+  bnbPerToken?: bigint;
 }
 
 /** One request the page made, and which node it asked. */
@@ -84,6 +95,7 @@ export interface AskedRequest {
 }
 
 class NotModelled extends Error {}
+class Reverted extends Error {}
 
 export async function mockChain(page: Page, chain: MockChainState) {
   const asked: string[] = [];
@@ -92,6 +104,11 @@ export async function mockChain(page: Page, chain: MockChainState) {
 
   /** One contract call's return data. Throws `NotModelled` for anything this chain does not know. */
   const call = (to: string, data: Hex): Hex => {
+    if (to.toLowerCase() === QUOTER && chain.bnbPerToken !== undefined) {
+      const { functionName, args } = decodeFunctionData({ abi: QUOTER_ABI, data });
+      if (chain.bnbPerToken === 0n || args[0].fee !== 500) throw new Reverted();
+      return encodeFunctionResult({ abi: QUOTER_ABI, functionName, result: [(args[0].amount * chain.bnbPerToken) / 10n ** 18n, 0n, 0, 0n] });
+    }
     const token = tokens.get(to.toLowerCase());
     if (token) {
       const { functionName } = decodeFunctionData({ abi: TOKEN_ABI, data });
@@ -184,6 +201,9 @@ export async function mockChain(page: Page, chain: MockChainState) {
       case 'eth_getBalance':
         if (chain.native === undefined) break;
         return toHex(chain.native);
+      case 'eth_gasPrice':
+        if (chain.gasPrice === undefined) break;
+        return toHex(chain.gasPrice);
       case 'eth_call': {
         const tx = params[0] as { to?: string; data?: Hex; input?: Hex };
         return call(tx.to ?? ZERO, tx.data ?? tx.input ?? '0x');
@@ -200,7 +220,8 @@ export async function mockChain(page: Page, chain: MockChainState) {
       requests.push({ host, method: r.method, data: tx?.data ?? tx?.input });
       try {
         return { jsonrpc: '2.0', id: r.id, result: answer(r.method, r.params ?? []) };
-      } catch {
+      } catch (error) {
+        if (error instanceof Reverted) return { jsonrpc: '2.0', id: r.id, error: { code: 3, message: 'execution reverted', data: '0x' } };
         return { jsonrpc: '2.0', id: r.id, error: { code: -32601, message: `${r.method} is not modelled by this test` } };
       }
     };

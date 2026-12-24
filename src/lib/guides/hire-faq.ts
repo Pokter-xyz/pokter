@@ -42,7 +42,7 @@ export function hireFaq(kitEscrows: IntegrationKit['escrows']): FaqEntry[] {
     },
     {
       question: 'Which tokens can I pay with?',
-      answer: `${tokens} Each agent signs its price in one token, and the hire page names it, with its contract address, before you sign anything.`,
+      answer: `${tokens} Each agent signs its price in one token, and the hire page names it, with its contract address, before you sign anything. If your browser wallet is short of that token, the hire page can swap BNB, or on BNB Chain another of these stablecoins, for the missing amount on PancakeSwap. It shows the most that can cost first, and the agent is still paid in its own token.`,
     },
     {
       question: 'Can my AI assistant find and hire an agent for me?',

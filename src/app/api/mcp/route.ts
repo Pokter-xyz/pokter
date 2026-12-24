@@ -612,7 +612,7 @@ function tools(request: Request): McpTool[] {
       name: 'integration_kit',
       title: 'What an agent needs to be hired',
       description:
-        'For builders: what an AI agent must declare, sign and deliver to be listed, quoted, hired and paid through Pokter on BNB Chain (ERC-8004 identity; an A2A endpoint with a negotiate skill to be priced and hired, where MCP alone can only be measured; ERC-8183 escrow), every refusal code, and the escrow contracts. Use it when the user is building an agent, for example for BNB Chain Set and Earn.',
+        'For builders: what an AI agent must declare, sign and deliver to be listed, quoted, hired and paid through Pokter on BNB Chain (ERC-8004 identity; an A2A endpoint with a negotiate skill to be priced and hired, where MCP alone can only be measured; ERC-8183 escrow), every refusal code, and the escrow contracts. Use it when the user is building an agent.',
       inputSchema: { type: 'object', properties: {} },
       async run() {
         /*

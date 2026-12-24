@@ -386,6 +386,14 @@ does, and says "not recorded" otherwise.
 agent's signed price names: $U, USDT, USDC or USD1 on BNB Chain, and $U or
 test USDT on BNB testnet (`NEXT_PUBLIC_HIRE_TOKENS` lists the extra ones).
 
+**A buyer can pay with another token they hold.** A browser wallet short of the
+agent's token is offered BNB, or another of the dollar stablecoins above, with
+the most each can cost. Pokter swaps only the missing amount on PancakeSwap,
+then funds the job in the token the agent signed for. A stablecoin route costing
+over 1% extra is refused (`src/lib/hire/pay-with.ts`,
+`src/lib/wallet/acquire-token.ts`). `tests/fork/pay-with.fork.mts` runs this
+against the live contracts on a local fork.
+
 **The passkey wallet is testnet only.** A mainnet hire needs a browser wallet.
 The code can set a passkey up on both networks and act on each job's own
 network (`src/lib/wallet/passkey-networks.ts`), but production leaves the

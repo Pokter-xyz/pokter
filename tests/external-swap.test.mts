@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildSwapCalls, buildSwapTransaction, wrappedNative } from '../src/lib/pancakeswap/swap';
+import { decodeFunctionData, parseAbi } from 'viem';
+
+import { buildSwapCalls, buildSwapTransaction, PANCAKE_V3_SWAP_ROUTER, wrappedNative } from '../src/lib/pancakeswap/swap';
 import { walletActionError } from '../src/lib/wallet/errors';
 
 const quote = {
+  native: true,
   tokenIn: wrappedNative(97),
   amountOut: 100_000_000_000_000_000n,
   amountIn: 900_000_000_000_000n,
@@ -12,6 +15,7 @@ const quote = {
   fee: 500,
   quotedAt: Date.now(),
 };
+const ROUTER_ABI = parseAbi(['function exactOutputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 deadline, uint256 amountOut, uint256 amountInMaximum, uint160 sqrtPriceLimitX96)) payable returns (uint256)']);
 const TOKEN = '0xc70b8741b8b07a6d61e54fd4b20f22fa648e5565' as const;
 const ME = '0x3fb8779f4f42e1800f27aaec9564530bcaa852bf' as const;
 
@@ -50,11 +54,11 @@ test('the swap failures say what went wrong and what to do', () => {
   assert.match(native, /lower the budget/i);
   assert.doesNotMatch(native, /INSUFFICIENT_NATIVE_FOR_SWAP/);
 
-  // There is no WBNB/$U pool on the escrow chain, so this is the branch a
-  // short wallet actually hits. It has to name the way out, which is the
-  // faucet rather than a swap.
+  // One message for both networks, so it cannot send a real-money buyer to a
+  // faucet: the payment screen links that itself where there is one.
   const route = walletActionError(new Error('NO_SWAP_ROUTE'), 'Funding');
-  assert.match(route, /faucet/i);
+  assert.match(route, /choose something else to pay with/i);
+  assert.doesNotMatch(route, /faucet/i);
   assert.doesNotMatch(route, /NO_SWAP_ROUTE/);
 
   const reverted = walletActionError(new Error('SWAP_REVERTED'), 'Funding');
@@ -62,7 +66,7 @@ test('the swap failures say what went wrong and what to do', () => {
   assert.doesNotMatch(reverted, /SWAP_REVERTED/);
 
   const short = walletActionError(new Error('INSUFFICIENT_PAYMENT_TOKEN'), 'Funding');
-  assert.match(short, /\$U/);
+  assert.match(short, /nothing was funded/i);
   assert.doesNotMatch(short, /INSUFFICIENT_PAYMENT_TOKEN/);
 });
 
@@ -93,5 +97,23 @@ test('the swap executes against exactly the token that was quoted', () => {
   assert.ok(
     calls[0].data.toLowerCase().includes(quote.tokenIn.slice(2).toLowerCase()),
     'the quoted tokenIn is encoded into the swap, not re-derived',
+  );
+});
+
+const USDT = '0x55d398326f99059fF775485246999027B3197955' as const;
+const DOLLAR_U = '0xcE24439F2D9C6a2289F741120FE202248B666666' as const;
+
+test('a swap that spends a stablecoin is one plain call that sends no BNB', () => {
+  const stable = { ...quote, native: false, tokenIn: USDT, amountOut: 100n, amountIn: 100n, amountInMaximum: 101n, fee: 100 };
+  const calls = buildSwapCalls(stable, DOLLAR_U, ME);
+  assert.equal(calls.length, 1, 'the router pulls only what it uses, so there is nothing to refund');
+  const tx = buildSwapTransaction(stable, DOLLAR_U, ME);
+  assert.equal(tx.value, 0n);
+  assert.equal(tx.to, PANCAKE_V3_SWAP_ROUTER);
+  const { functionName, args } = decodeFunctionData({ abi: ROUTER_ABI, data: tx.data });
+  assert.equal(functionName, 'exactOutputSingle');
+  assert.deepEqual(
+    { in: args[0].tokenIn, out: args[0].tokenOut, to: args[0].recipient.toLowerCase(), amount: args[0].amountOut, most: args[0].amountInMaximum },
+    { in: USDT, out: DOLLAR_U, to: ME, amount: 100n, most: 101n },
   );
 });

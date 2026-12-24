@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { parseUnits } from 'viem';
 import test from 'node:test';
 
-import { fundsVerdict, gasNeeded, GAS_PRICE_MARGIN, HIRE_GAS_UNITS } from '../src/lib/board/hire-funds';
+import { fundsVerdict, gasNeeded, HIRE_GAS_UNITS } from '../src/lib/board/hire-funds';
+import { GAS_PRICE_MARGIN } from '../src/lib/wallet/network-fee';
 import { hireShortReply } from '../src/lib/board/hire-reply';
 
 /*

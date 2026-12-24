@@ -1,4 +1,4 @@
-import { WALLET_PLACEHOLDER, nonAccountAddresses } from './example-wallet';
+import { nonAccountAddresses, placeholderAt } from './example-wallet';
 
 /**
  * Examples offered as small chips under the brief, each filling the field.
@@ -19,27 +19,31 @@ const INTENTS: Array<[RegExp, string]> = [
   [/\brebalanc/i, 'Rebalance plan'],
   [/\bgrid\b/i, 'Grid plan'],
   [/\b(yield|apy|apr)\b/i, 'Yield comparison'],
-  [/\b(honeypot|rug|token safety|token risk)\b/i, 'Token safety'],
+  [/\bhoney ?pot\b/i, 'Honeypot check'],
+  [/\bsafe to (buy|trade)\b|\bbefore (a|you) buy\b/i, 'Safe to buy'],
+  [/\b(rug|token safety|token risk)\b/i, 'Token safety'],
 ];
 
 const ADDRESS = /0x[0-9a-fA-F]{40}|0x(?:…|\.{2,})(?![0-9a-fA-F])/g;
 
 /**
  * The example with every account address replaced by a placeholder the
- * buyer fills; token and contract addresses stay. In a JSON example the
+ * buyer fills; token and contract addresses stay, and one left as "0x…" is
+ * asked for as what it is, a token or a wallet. In a JSON example the
  * field is emptied instead, so the editor shows it as a field to fill and
  * offers the connected wallet (`withWallet` fills only empty fields).
  */
 export function withWalletPlaceholder(example: string): string {
   const keep = nonAccountAddresses(example);
-  const blank = example.trim().startsWith('{') ? '' : WALLET_PLACEHOLDER;
-  return example.replace(ADDRESS, (match) => (keep.has(match.toLowerCase()) ? match : blank));
+  const json = example.trim().startsWith('{');
+  return example.replace(ADDRESS, (match, index: number) => (keep.has(match.toLowerCase()) ? match : json ? '' : placeholderAt(example, index)));
 }
 
 function openingWords(example: string, max = 26): string {
-  const words = withWalletPlaceholder(example).replace(/\[wallet address\]/g, '').replace(/\s+/g, ' ').trim();
+  /* What is left to fill reads as a gap. Dropped, "Is 0x… a honeypot?" became "Is a honeypot?". */
+  const words = withWalletPlaceholder(example).replace(/\[(?:wallet|token) address\]/g, '…').replace(/\s+/g, ' ').trim();
   if (words.length <= max) return words;
-  return `${words.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+  return `${words.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/\s*…$/, '')}…`;
 }
 
 export function exampleLabel(example: string): string {

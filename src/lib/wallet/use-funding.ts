@@ -1,14 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { parseEther, parseUnits, type Address } from 'viem';
+import { parseUnits, type Address } from 'viem';
 
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
+import { feeCover } from '@/lib/wallet/network-fee';
 import { WALLET_NETWORK, walletNetworkFor } from '@/lib/wallet/passkey';
+import { useNetworkFee } from '@/lib/wallet/use-network-fee';
 import { createClient } from '@altananetwork/sdk';
-
-/** Enough for an approval and a fund call, with room for a retry. */
-export const MIN_GAS = parseEther('0.002');
 
 /**
  * Whether a wallet can actually pay for a job, as one answer.
@@ -31,6 +30,8 @@ export function useWalletFunding(
    * measured against exactly the signed amount, not against a $U budget.
    */
   tokenHire?: { address: Address; requiredRaw: bigint } | null,
+  /** A passkey wallet's fee is set by its relay; a browser wallet's by the network. */
+  passkey = true,
 ) {
   const paymentToken = tokenHire?.address ?? correctedErc8183Addresses(chainId).paymentToken;
 
@@ -46,9 +47,11 @@ export function useWalletFunding(
   const native = balance.data?.native;
   const budgetRaw = tokenHire ? tokenHire.requiredRaw : parseUnits(String(requiredBudgetU), 18);
 
-  const gasKnown = balance.isSuccess && native !== undefined;
+  const feeMinimum = useNetworkFee(chainId, { passkey, enabled: Boolean(address) });
+  const gas = feeCover(balance.isSuccess ? native : null, feeMinimum);
+  const gasKnown = gas !== 'unknown';
   const paymentKnown = balance.isSuccess && Boolean(token?.ok);
-  const gasReady = native !== undefined && native >= MIN_GAS;
+  const gasReady = gas === 'enough';
   const paymentReady = Boolean(token?.ok && token.raw >= budgetRaw);
 
   return {
@@ -58,7 +61,9 @@ export function useWalletFunding(
     paymentKnown,
     gasReady,
     paymentReady,
-    gasLow: gasKnown && !gasReady,
+    gasLow: gas === 'low',
+    /** What to hold for the network fee, or null while the network's price is unknown. */
+    feeMinimum,
     paymentLow: paymentKnown && !paymentReady,
     allReady: gasReady && paymentReady,
     native,

@@ -408,7 +408,7 @@ export function useAgentDraft(initial?: StoredDraft | null, onBound?: (draftId: 
 
   const passkeyCanPublish = Boolean(passkeyWallet && passkeySigner && !externalConnected);
   const signingAddress = (externalConnected ? externalAddress : passkeyWallet?.address) ?? null;
-  const funding = useChainFunding((signingAddress as `0x${string}` | null) ?? null);
+  const funding = useChainFunding((signingAddress as `0x${string}` | null) ?? null, passkeyCanPublish);
 
   /*
    * A passkey wallet signs this too, now that the signature asked for is

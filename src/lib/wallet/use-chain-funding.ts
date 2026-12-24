@@ -1,16 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createPublicClient, http, parseEther, type Address } from 'viem';
+import { createPublicClient, http, type Address } from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 
-/** Enough to mint an identity and write its profile, with room for a retry. */
-export const MIN_REGISTRATION_GAS = parseEther('0.002');
+import { feeCover, networkFeeMinimum, PASSKEY_MINIMUM } from './network-fee';
 
 export type ChainFunding = {
   /** null while unknown — not the same as zero, and must not be drawn as it. */
   funded: boolean | null;
   balance: bigint | null;
+  /** What minting an identity and writing its profile needs, or null when the network gave no price. */
+  minimum: bigint | null;
 };
 
 /**
@@ -25,7 +26,7 @@ export type ChainFunding = {
  * unfunded warning over a request still in flight tells somebody to go and
  * find a faucet they may not need.
  */
-export function useChainFunding(address: Address | null | undefined): {
+export function useChainFunding(address: Address | null | undefined, passkey: boolean): {
   56: ChainFunding;
   97: ChainFunding;
 } {
@@ -34,21 +35,25 @@ export function useChainFunding(address: Address | null | undefined): {
     enabled: Boolean(address),
     refetchInterval: 30_000,
     queryFn: async () => {
-      const balances = await Promise.all(
-        ([bsc, bscTestnet] as const).map((chain) =>
-          createPublicClient({ chain, transport: http() })
-            .getBalance({ address: address! })
-            .catch(() => null),
-        ),
+      const reads = await Promise.all(
+        ([bsc, bscTestnet] as const).map(async (chain) => {
+          const client = createPublicClient({ chain, transport: http() });
+          const [balance, gasPrice] = await Promise.all([
+            client.getBalance({ address: address! }).catch(() => null),
+            client.getGasPrice().catch(() => null),
+          ]);
+          return { balance, gasPrice };
+        }),
       );
-      return { 56: balances[0], 97: balances[1] };
+      return { 56: reads[0], 97: reads[1] };
     },
   });
 
   const at = (chainId: 56 | 97): ChainFunding => {
-    const balance = read.data?.[chainId] ?? null;
-    if (!read.isSuccess || balance === null) return { funded: null, balance: null };
-    return { funded: balance >= MIN_REGISTRATION_GAS, balance };
+    const balance = read.data?.[chainId].balance ?? null;
+    const minimum = passkey ? PASSKEY_MINIMUM : networkFeeMinimum(read.data?.[chainId].gasPrice);
+    const cover = feeCover(balance, minimum);
+    return { funded: cover === 'unknown' ? null : cover === 'enough', balance, minimum };
   };
 
   return { 56: at(56), 97: at(97) };

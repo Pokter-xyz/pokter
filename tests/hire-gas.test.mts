@@ -43,8 +43,10 @@ test('the buyer reads which transaction failed, how, and that only its fee was s
 test('every transaction the external wallet sends carries Pokter’s limit', () => {
   const external = readFileSync(new URL('../src/lib/wallet/external.ts', import.meta.url), 'utf8');
   const sends = external.match(/wallet\.sendTransaction\(/g)?.length ?? 0;
+  /* The swap's one send is handed to `acquire-token`, which sets the limit there. */
+  assert.equal(external.match(/send: \(transaction\) => wallet\.sendTransaction\(/g)?.length, 1);
   assert.ok(sends >= 7);
-  assert.equal(external.match(/gasLimitFor\(read, /g)?.length, sends, 'one estimate per send');
+  assert.equal(external.match(/gasLimitFor\(read, /g)?.length, sends - 1, 'one estimate per send');
   assert.doesNotMatch(external, /`\$\{step\.toUpperCase\(\)\}_REVERTED`/, 'a failed step is classified, not assumed refused');
   assert.equal(external.match(/throw new Error\(await failureOf\(read, step, (?:receipt|confirmed\.value)\.transactionHash, (?:receipt|confirmed\.value)\.gasUsed\)\)/g)?.length, 2, 'both hire paths');
 });

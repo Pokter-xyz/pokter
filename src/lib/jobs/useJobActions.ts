@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getAddress, isAddress, parseUnits } from 'viem';
+import { formatEther, getAddress, isAddress } from 'viem';
 import {
   buildClaimRefundCall,
   getErc8183DeliverableUrl,
@@ -14,6 +14,7 @@ import { savedJobMismatch, unreadJob } from '@/lib/jobs/record-match';
 import { assertRefundEligible } from '@/lib/erc8183/reclaim-check';
 import type { HiredJob } from '@/lib/erc8183/types';
 import { usePasskeySigner, usePasskeyWallet } from '@/lib/wallet/PasskeyProvider';
+import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
 import { walletClient, walletNetworkFor } from '@/lib/wallet/passkey';
 import { passkeyActsOn } from '@/lib/wallet/passkey-networks';
 import { updateRememberedJob } from '@/lib/wallet/activity';
@@ -22,7 +23,6 @@ import { useActiveWallet } from '@/lib/wallet/active';
 import { reclaimFromExternalWallet, settleFromExternalWallet } from '@/lib/wallet/external';
 import { releaseAllowed } from './release';
 
-const MIN_TRANSACTION_GAS = parseUnits('0.002', 18);
 const POLL_MS = 30_000;
 
 export type JobAction = 'refresh' | 'verify' | 'approve' | 'dispute' | 'reclaim';
@@ -236,8 +236,8 @@ export function useJobActions(initial: HiredJob) {
   async function requireGas(purpose: string) {
     if (!wallet) throw new Error('The passkey signer is unavailable.');
     const balances = await walletClient().balances({ wallet: wallet.address, chainId: job.chainId });
-    if (balances.native < MIN_TRANSACTION_GAS) {
-      throw new Error(`Your passkey wallet needs at least 0.002 ${nativeSymbolFor(job.chainId)} to ${purpose}.`);
+    if (balances.native < PASSKEY_MINIMUM) {
+      throw new Error(`Your passkey wallet needs at least ${formatEther(PASSKEY_MINIMUM)} ${nativeSymbolFor(job.chainId)} to ${purpose}.`);
     }
   }
 

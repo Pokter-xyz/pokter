@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
+import { formatEther } from 'viem';
 
 import { campaignTimeLeft, isCampaignLive } from '@/lib/campaign/window';
 import { FAUCETS, IS_TESTNET, NATIVE_SYMBOL, NETWORK_LABEL, chainLabel, nativeSymbolFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
 import { useDismissibleLayer } from '@/lib/ui/useDismissibleLayer';
+import { useNetworkFee } from '@/lib/wallet/use-network-fee';
 import { buttonClass } from '@/ui/Button';
 import { CopyButton } from '@/ui/Data';
 import { Icon } from '@/ui/icons';
@@ -49,6 +51,7 @@ export function AccountButton({ compact }: { compact?: boolean }) {
   const [mountedAt] = useState(() => Date.now());
   const close = useCallback(() => setOpen(false), []);
   const layer = useDismissibleLayer<HTMLDivElement>({ open, onDismiss: close });
+  const fee = useNetworkFee(w.balances.chainId, { passkey: w.mode === 'passkey', enabled: open && Boolean(w.address) });
 
   if (!w.hydrated) {
     return <span className={cn(buttonClass('secondary', 's'), 'w-24 opacity-0', compact && HEADER_HEIGHT)} aria-hidden />;
@@ -66,7 +69,7 @@ export function AccountButton({ compact }: { compact?: boolean }) {
     );
   }
 
-  const lowGas = w.balances.native !== null && w.balances.native < 0.002;
+  const lowGas = w.balances.native !== null && fee !== null && w.balances.native < Number(formatEther(fee));
   /*
    * $U always, and any other offered token only when this wallet holds some:
    * a USDT line reading zero beside every $U balance is noise, but a buyer

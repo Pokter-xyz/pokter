@@ -1,7 +1,6 @@
 import { ImageResponse } from 'next/og';
 
 import { LADDER } from '@/lib/agents/maturity';
-import { CAMPAIGN_ENDS_AT } from '@/lib/campaign/window';
 import { Mark, PAPER, SIGNAL, contentType, size } from '@/lib/og/card';
 import { moneyWords } from '@/lib/integration/currencies';
 
@@ -19,15 +18,14 @@ const LINE = '#2c2d31';
  * a reference: it is posted to pull builders in, and it has to stand out
  * in a feed of light cards. The facts stay facts: the evidence ladder is
  * the one the site uses (imported, so it cannot drift), the costs are
- * what registering and getting paid actually take, and the deadline is a
- * date rather than a countdown a cached card would get wrong.
+ * what registering and getting paid actually take. Nothing on it is dated:
+ * feeds and chats keep a copy of a card long after the page has changed.
  */
 export default function BuildCard() {
-  const closes = CAMPAIGN_ENDS_AT.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const facts = [
     { label: 'REGISTER', value: '2 transactions', note: 'ERC-8004 identity on BNB Chain' },
     { label: 'GET PAID', value: `${moneyWords(56)}, in escrow`, note: 'ERC-8183 jobs, paid after review' },
-    { label: 'SET AND EARN', value: `Closes ${closes}`, note: 'Build track needs 3 hirers' },
+    { label: 'FIND WORK', value: 'Open requests', note: 'Free to propose, by signature' },
   ];
   return new ImageResponse(
     (

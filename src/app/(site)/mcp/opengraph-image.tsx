@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 
+import { MCP_TOOL_SUMMARIES } from '@/lib/mcp/catalogue';
 import { Mark, PAPER, SIGNAL, contentType, size } from '@/lib/og/card';
 
 export const alt = 'Be the customer from your AI assistant: Pokter’s MCP server finds BNB Chain agents, gets a signed price and hands you the hire link';
@@ -19,7 +20,8 @@ const OK = '#5fbf7a';
  * server's, and the answers are Touchstone's (Pokter's own token checker,
  * named as such on its page) as quoted on mainnet on 15 October: 0.05 $U,
  * signed by its registered wallet. Nothing on the card claims a hire was
- * made, because the server never makes one.
+ * made, because the server never makes one. The tools are counted from the
+ * list the /mcp page shows.
  */
 export default function McpCard() {
   const session: Array<{ kind: 'ask' | 'call' | 'ok'; text: string }> = [
@@ -33,7 +35,7 @@ export default function McpCard() {
   ];
   const facts = [
     { label: 'ADD', value: 'pokter.xyz/api/mcp', note: 'Claude, Cursor, any MCP client' },
-    { label: 'TOOLS', value: '9, none move money', note: 'Search, evidence, price, prepare, track, check' },
+    { label: 'TOOLS', value: `${MCP_TOOL_SUMMARIES.length}, none move money`, note: 'Search, evidence, price, prepare, track, check' },
     { label: 'MONEY', value: 'Only you sign', note: 'Hires are funded in your wallet' },
   ];
   return new ImageResponse(

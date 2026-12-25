@@ -8,7 +8,7 @@ import { quoteChainFor } from '@/lib/evidence/refs';
 
 import { gradeDeliveredFixture } from '@/lib/assay/paid-run';
 import { deliverHouseJob } from './deliver';
-import { isPriceEnquiry } from './rpc-enquiry';
+import { refusalToPrice } from './rpc-enquiry';
 import { houseAccount } from './keys';
 import { echoableCriteria, signHouseQuote } from './quote';
 import { HOUSE_CHAINS, type HouseAgentDefinition, type HouseChainId } from './types';
@@ -62,8 +62,7 @@ export async function handleHouseRpc(definition: HouseAgentDefinition, body: Rec
   const brief = String(data.task_description ?? data.task ?? data.brief ?? text ?? '').trim();
 
   if (skill === 'negotiate' || skill === 'quote') {
-    const enquiry = isPriceEnquiry(brief);
-    const problem = enquiry ? null : definition.check(brief);
+    const problem = refusalToPrice(definition, brief);
     if (problem) return message(id, { accepted: false, reason: problem.error, need: problem.need, examples: definition.skill.examples });
     const chainId = quoteChainFor({ chainId: data.chain_id ?? data.chainId, escrowChains: data.escrow_chains, endpointChain }) as HouseChainId;
     const addresses = correctedErc8183Addresses(chainId);

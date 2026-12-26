@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { agentNameIn, asksForAgents, looksLikeName, nameMatches } from '../src/lib/scout/web-routing';
+import { agentNameIn, asksForAgents, comparedNamesIn, looksLikeName, nameMatches } from '../src/lib/scout/web-routing';
 
 /*
  * When Scout on the website looks an agent up, and when it searches.
@@ -68,4 +68,31 @@ test('a capital or a digit is how a name is written', () => {
   assert.equal(looksLikeName('BrinkWatch'), true);
   assert.equal(looksLikeName('agent 007'), true);
   assert.equal(looksLikeName('yield farming'), false);
+});
+
+test('a question that sets agents against each other is read as their names', () => {
+  assert.deepEqual(comparedNamesIn('Compare Brinkwatch and Centreline'), ['Brinkwatch', 'Centreline']);
+  assert.deepEqual(comparedNamesIn('compare brinkwatch with centreline?'), ['brinkwatch', 'centreline']);
+  assert.deepEqual(comparedNamesIn('Can you compare Brinkwatch, Centreline and Hevo Yield for me'), ['Brinkwatch', 'Centreline', 'Hevo Yield']);
+  assert.deepEqual(comparedNamesIn('Brinkwatch vs Centreline'), ['Brinkwatch', 'Centreline']);
+  assert.deepEqual(comparedNamesIn('How does Brinkwatch compare to Centreline?'), ['Brinkwatch', 'Centreline']);
+  assert.deepEqual(comparedNamesIn('Which is better, Brinkwatch or Centreline?'), ['Brinkwatch', 'Centreline']);
+  assert.deepEqual(comparedNamesIn('Is Brinkwatch better than Centreline?'), ['Brinkwatch', 'Centreline']);
+  assert.deepEqual(comparedNamesIn('What is the difference between the agent Ledger Lens and “Touchstone”?'), ['Ledger Lens', 'Touchstone']);
+  assert.deepEqual(comparedNamesIn('compare Brinkwatch and brinkwatch and Centreline'), ['Brinkwatch', 'Centreline'], 'a name given twice is one agent');
+  assert.deepEqual(comparedNamesIn('compare Alpha, Beta, Gamma, Delta and Epsilon'), ['Alpha', 'Beta', 'Gamma', 'Delta'], 'the compare page takes four');
+});
+
+test('one name, a kind of agent, or Pokter’s own terms is not a comparison', () => {
+  for (const question of [
+    'Compare Brinkwatch', 'compare prices of yield agents', 'Compare the best trading bots',
+    'What is the difference between escrow and a signed price?', 'difference between testnet and mainnet',
+    'Compare it with the first one', 'Tell me about Brinkwatch', 'How do I compare agents?', 'Find me an agent for yield',
+    'How do I hire an agent vs post a request?', 'Compare Brinkwatch to an agent for yield',
+  ]) {
+    assert.equal(comparedNamesIn(question), null, question);
+  }
+  /* A comparison with one name is a question about that agent. */
+  assert.equal(agentNameIn('Compare Brinkwatch'), 'Brinkwatch');
+  assert.equal(agentNameIn('compare prices of yield agents'), null);
 });

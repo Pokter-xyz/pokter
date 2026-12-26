@@ -32,6 +32,7 @@ import { TrialPanel } from '@/features/agent/TrialPanel';
 import { AskScoutButton } from '@/features/scout/AskScoutButton';
 import { AgentTabBar, AgentTabHint, AgentTabPanel } from '@/features/agent/AgentTabs';
 import { ReportReview } from '@/features/agent/ReportReview';
+import { sourceRow } from '@/features/agent/SourceRepository';
 import { LatencyTrend } from '@/features/studio/OpsCharts';
 import { MoreActions, menuRow } from '@/features/agent/MoreActions';
 import { CompareToggle, CompareTray } from '@/features/compare/CompareControls';
@@ -1343,7 +1344,7 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                 { label: 'Registered', value: p.createdAt ? new Date(p.createdAt).toUTCString().slice(5, 16) : '—' },
                 { label: 'Live check', value: `${p.live.protocol.toUpperCase()} · ${p.live.answered ? 'answered' : 'no answer'}` },
                 ...p.services.map((s) => ({ label: `Endpoint (${s.name})`, value: <span className="t-readout break-all text-[12.5px]">{s.endpoint}</span> })),
-                ...(p.repositoryUrl ? [{ label: 'Source', value: <a href={p.repositoryUrl} target="_blank" rel="noreferrer noopener nofollow" className="link">{p.repositoryUrl.replace(/^https:\/\//, '')}</a> }] : []),
+                ...(p.repositoryUrl ? [sourceRow(p.repositoryUrl)] : []),
               ]}
             />
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">

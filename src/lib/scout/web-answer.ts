@@ -15,7 +15,7 @@ import { generateScoutAnswer } from '@/lib/telegram/scout-gemini';
 import { scoutDocsFor, scoutKnowledgeFor } from '@/lib/telegram/scout-knowledge';
 import { holdsWalletSecret, matchingNamedAgents, namedAgentQuery } from '@/lib/telegram/scout-routing';
 import { HANDOFF_MARK, sitePath, takeHandoff, type AgentRef, type ScoutAnswer, type ScoutLink, type ScoutRequest } from './web-chat';
-import { agentNameIn, asksForAgents, looksLikeName, nameMatches } from './web-routing';
+import { agentNameIn, asksForAgents, comparedNamesIn, looksLikeName, nameMatches } from './web-routing';
 
 /*
  * Scout's answers on the website.
@@ -151,6 +151,32 @@ async function agentsNamed(name: string, loose: boolean): Promise<CatalogueEntry
   }
 }
 
+/*
+ * Added to the channel's rules when the question sets agents against each
+ * other. The compare page marks the rows that differ and names no winner
+ * the evidence cannot support, and Scout holds to the same.
+ */
+const COMPARE_INSTRUCTIONS = `The question asks to compare the agents in pokter_evidence. Take the same facts for each, in the same order: what it does, how it answers Pokter's checks, its last signed price, and its paid jobs. Say plainly where they differ and where Pokter has nothing recorded for one of them. Do not compare a testnet price with a mainnet one as if they were the same money. Do not name a winner or recommend one unless the evidence itself separates them, and say which fact does. If links_below_answer has a link to compare side by side, mention it once.`;
+
+/**
+ * One agent for each name in a comparison, mainnet first, as `agentsNamed`
+ * orders them, and the page that sets them side by side once two are found.
+ * A name with no agent, or one that could not be looked up, is said so.
+ */
+async function comparedEvidence(names: string[]): Promise<{ entries: CatalogueEntry[]; notes: EvidencePart[]; link: ScoutLink | null }> {
+  const found = await Promise.all(names.map((name) => agentsNamed(name, false)));
+  const entries: CatalogueEntry[] = [];
+  const notes: EvidencePart[] = [];
+  found.forEach((matches, index) => {
+    const name = names[index];
+    if (matches === null) notes.push({ text: `Pokter could not search its catalogue for “${name}” just now.`, links: [discoverLink(name)] });
+    else if (!matches.length) notes.push({ text: `Pokter's catalogue has no agent named “${name}” on BNB Chain or BNB Testnet, so it is not part of this comparison.`, links: [discoverLink(name)] });
+    else entries.push(matches[0]);
+  });
+  const keys = [...new Set(entries.map((entry) => `${entry.listing.agent.chain_id}:${entry.listing.agent.token_id}`))];
+  return { entries, notes, link: keys.length >= 2 ? { label: 'Compare side by side', href: `/compare?agents=${keys.join(',')}` } : null };
+}
+
 function limited(clientKey: string): number | null {
   const visitor = consumeRateLimit(`scout-web:${clientKey}`, VISITOR_LIMIT);
   if (!visitor.allowed) return visitor.retryAfterSeconds;
@@ -199,9 +225,15 @@ export async function webScoutAnswer(request: ScoutRequest, clientKey: string, c
     .filter((ref): ref is AgentRef => ref !== null);
   for (const ref of subjects) await addAgent(ref, true);
 
+  /* Agents set against each other by name ("compare X and Y"): each one's record, and the page that shows them side by side. */
+  const comparedNames = pasted ? null : comparedNamesIn(message);
+  const compared = comparedNames ? await comparedEvidence(comparedNames) : null;
+  for (const entry of compared?.entries ?? []) addEntry(entry);
+  parts.push(...(compared?.notes ?? []));
+
   /* An agent asked about by name: explicitly ("an agent called X"), or the way people ask ("tell me more about X"). */
   const explicit = namedAgentQuery(message);
-  const asked = pasted ? null : explicit ?? agentNameIn(message);
+  const asked = pasted || comparedNames ? null : explicit ?? agentNameIn(message);
   const named = asked ? await agentsNamed(asked, explicit !== null) : [];
   const foundByName = named?.length ?? 0;
   if (named === null) {
@@ -210,7 +242,7 @@ export async function webScoutAnswer(request: ScoutRequest, clientKey: string, c
   for (const entry of named ?? []) addEntry(entry);
 
   /* Agents for a task, or for the kind of thing a name turned out to be ("tell me about yield farming"). */
-  const wantsSearch = !pasted && (asksForAgents(message) || (asked !== null && named !== null && foundByName === 0 && !!scoutCategoryFor(asked)));
+  const wantsSearch = !pasted && !comparedNames && (asksForAgents(message) || (asked !== null && named !== null && foundByName === 0 && !!scoutCategoryFor(asked)));
   const search = wantsSearch ? await marketEvidence(message) : null;
   if (search) parts.push({ text: search.text, links: linksFrom(search) });
 
@@ -232,14 +264,16 @@ export async function webScoutAnswer(request: ScoutRequest, clientKey: string, c
   const evidenceLinks = parts.flatMap((part) => part.links);
   /* Only the guides this question touches: a link under every answer, greetings included, is noise. */
   const docLinks = docs.map((doc) => ({ label: doc.label, href: doc.path }));
-  const links = unique([...evidenceLinks, ...docLinks]);
+  /* The comparison first: only four links are shown, and it is the one the question asked for. */
+  const links = unique([...(compared?.link ? [compared.link] : []), ...evidenceLinks, ...docLinks]);
   const apiKey = process.env.SCOUT_GEMINI_API_KEY;
 
   if (apiKey) {
     try {
       const raw = await generateScoutAnswer({
         message, turns, evidence, docs: knowledge.context, apiKey,
-        channelInstructions, links: links.map((link) => link.label), emptyEvidence: '',
+        channelInstructions: compared?.entries.length ? `${channelInstructions}\n${COMPARE_INSTRUCTIONS}` : channelInstructions,
+        links: links.map((link) => link.label), emptyEvidence: '',
       });
       const { text, handoff } = takeHandoff(raw);
       if (text) return { ok: true, value: { answer: text, links, handoff } };

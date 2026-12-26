@@ -24,7 +24,7 @@ const BACK_REFERENCE = /^(?:it|its|this|that|these|those|them|they|their|one|you
 /** Questions about one thing by name, with the name captured. Matched against the message without its final punctuation. */
 const ASKED_ABOUT = [
   /\b(?:tell me|talk|know|say)\s+(?:a (?:bit|little)\s+|some(?:thing)?\s+|anything\s+)?(?:more\s+)?about\s+(.+)$/i,
-  /^(?:more (?:about|on)|info(?:rmation)? (?:about|on)|details (?:about|on|of)|thoughts on|what about|explain|describe|review|check|look up)\s+(.+)$/i,
+  /^(?:more (?:about|on)|info(?:rmation)? (?:about|on)|details (?:about|on|of)|thoughts on|what about|explain|describe|review|check|look up|compare)\s+(.+)$/i,
   /^(?:what|who)(?:\s+(?:is|are)|['’]s)\s+(.+)$/i,
   /^what\s+does\s+(.+?)\s+do$/i,
   /^(?:is|are)\s+(.+?)\s+(?:any good|good|reliable|safe|legit|legitimate|trustworthy|real|active|working|online|worth (?:it|hiring))$/i,
@@ -63,6 +63,45 @@ function nameFrom(raw: string): string | null {
   return name;
 }
 
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Questions that set agents against each other, with the list of names captured. */
+const COMPARED = [
+  /\bcompare\s+(.+)$/i,
+  /\b(?:difference|differences|choose|pick|decide)\s+between\s+(.+)$/i,
+  /^(?:which|what|who)(?:\s+(?:one|agent|bot))?(?:\s+(?:is|are)|['’]s)\s+(?:better|best|cheaper|cheapest|faster|safer|more reliable)[,:]?\s+(.+)$/i,
+  /^how\s+(?:does|do|would)\s+(.+\s+compare\s+(?:to|with|against)\s+.+)$/i,
+  /^(?:is|are)\s+(.+\s+(?:better|cheaper|faster|safer|more reliable)\s+than\s+.+)$/i,
+  /* A bare "X vs Y". A how-to that happens to hold "vs" is a question for the guides. */
+  /^(?!(?:how|why|when|where|what|who|which|can|could|should|do|does|is|are|i)\b)(.+\s+(?:vs\.?|versus)\s+.+)$/i,
+];
+const BETWEEN_NAMES = /\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|vs\.?|versus|compared? (?:to|with|against)|(?:better|cheaper|faster|safer|more reliable) than|with|to|against)\s+/i;
+/** The compare page takes four, so Scout does. */
+export const COMPARE_LIMIT = 4;
+
+/**
+ * The names a question asks to compare, when it names at least two.
+ *
+ * Null for one name or none ("compare prices of yield agents" is a search),
+ * and for a comparison of Pokter's own terms ("difference between escrow
+ * and a signed price" is a question for the guides). Like `agentNameIn`,
+ * the names are candidates: the catalogue decides whether agents have them.
+ */
+export function comparedNamesIn(text: string): string[] | null {
+  const message = text.trim().replace(/[?.!\s]+$/, '');
+  for (const pattern of COMPARED) {
+    const list = pattern.exec(message)?.[1];
+    if (!list) continue;
+    const names = list
+      .split(BETWEEN_NAMES)
+      .map((part) => nameFrom(part.trim().replace(/\s+(?:for me|please|side by side|on pokter)$/i, '')))
+      .filter((name): name is string => name !== null);
+    const distinct = names.filter((name, index) => names.findIndex((other) => normalize(other) === normalize(name)) === index);
+    if (distinct.length >= 2) return distinct.slice(0, COMPARE_LIMIT);
+  }
+  return null;
+}
+
 /**
  * Whether a candidate reads as a proper name: a capital or a digit, as
  * people write names. A lowercase phrase that matches no agent is more
@@ -72,8 +111,6 @@ function nameFrom(raw: string): string | null {
 export function looksLikeName(name: string): boolean {
   return /[A-Z0-9]/.test(name);
 }
-
-const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
  * A strict name match, for a name read from an ordinary question: the

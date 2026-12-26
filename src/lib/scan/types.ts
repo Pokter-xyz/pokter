@@ -64,6 +64,8 @@ export interface ScanAgentDetail extends ScanAgent {
   tags: string[] | null;
   categories: string[] | null;
   services: Record<string, ScanService> | null;
+  /** The registration file as the indexer read it, with everything `services` leaves out. */
+  raw_metadata?: { offchain_content?: unknown } | null;
   scores: {
     quality?: number;
     popularity?: number;

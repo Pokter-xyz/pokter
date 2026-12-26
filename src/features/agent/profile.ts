@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 
 import { CATEGORY_BY_ID, categorySignalSource } from '@/lib/agents/categories';
+import { listedRepositoryUrl } from '@/lib/agents/repository-link';
 import { readCardForPage } from '@/lib/agents/agent-card';
 import { mcpCapabilities, type DeclaredSkill } from '@/lib/agents/capabilities';
 import { deliveryTimes, type DeliveryTimes } from '@/lib/agent/delivery-times';
@@ -526,7 +527,7 @@ async function toProfile(d: AgentDossier, requestedEscrow: number | null): Promi
     reviews: getReviewStore().byAgent(agent.chain_id, agent.token_id).filter((r) => r.visibility !== 'hidden'),
     categoryCheck,
     services,
-    repositoryUrl: httpsOnly(services.find((s) => s.name.toLowerCase() === 'repository')?.endpoint),
+    repositoryUrl: listedRepositoryUrl(agent),
     warnings,
     /* Nothing left to hire on when testnet was the only network and the relay cannot reach the agent. */
     hireable: providers.length > 0 && !(relayRefused && escrowOptions.length === 0),

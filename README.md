@@ -523,6 +523,7 @@ All optional for local browsing. Server-only unless marked public.
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | Public. Enables mobile wallets via WalletConnect |
 | `RESEND_API_KEY`, `NOTIFICATION_FROM_EMAIL` | Enable email; `NOTIFICATION_REPLY_TO` optional |
 | `NOTIFICATION_UNSUBSCRIBE_SECRET` | Signs unsubscribe links; recommended, otherwise the Resend key is used |
+| `GITHUB_TOKEN` | Optional. Raises GitHub's limit from 60 to 5,000 requests an hour for the repository facts on agent pages. Give it public repositories only and no added permissions |
 | `NODEREAL_API_KEY` | Enables grouping operators by funding wallet, wallet activity and the capability check (BSC mainnet) |
 | `SWEEP_SCHEDULER` | `on` runs the sweep inside the server about every ten minutes; production must have it on, and the deploy checks |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALERT_CHAT_ID`, `OPERATOR_ALERT_EMAIL` | Operator alerts: a new outside hire, a stuck job, a sweep that stopped |

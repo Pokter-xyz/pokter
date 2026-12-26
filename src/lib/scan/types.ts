@@ -38,6 +38,8 @@ export interface ScanAgent {
   average_score: number;
   /** Present on detail rows; list rows omit it. */
   tags?: string[] | null;
+  /** On a detail row, the publisher's own. The indexer's list rows omit it, and Pokter adds the one category the publisher chose (`withChosenCategory`). */
+  categories?: string[] | null;
   created_at: string;
   updated_at: string;
 }

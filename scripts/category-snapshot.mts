@@ -16,8 +16,8 @@
  *  - The public ERC-8004 indexer the catalogue is built from: the same
  *    discovery searches each category listing runs (so the dry run knows
  *    whether an agent that moves category would be found by its new
- *    listing), and each listed agent's registry record, for the tags its
- *    publisher declared. List rows carry no tags; the record does.
+ *    listing), and each listed agent's registry record, for the category and
+ *    tags its publisher declared. List rows carry neither; the record does.
  *
  * It never contacts an agent, never reads an agent card, never asks for a
  * quote and sends no key: anonymous indexer reads are limited to 30 a
@@ -70,6 +70,8 @@ export interface SnapshotAgent {
   description: string | null;
   /** Publisher-declared tags from the registry record. Null when the record was not read. */
   tags: string[] | null;
+  /** The registry record's own category field, which Pokter's form fills in. Null when the record was not read. */
+  categories: string[] | null;
   owner: string | null;
   /** In Pokter's public catalogue when the snapshot was taken. */
   listed: boolean;
@@ -154,6 +156,7 @@ interface IndexerRow {
   description: string | null;
   owner_address: string | null;
   tags?: string[] | null;
+  categories?: string[] | null;
 }
 
 export async function takeSnapshot(flags: Pick<Flags, 'site' | 'indexer'>, log: (line: string) => void = () => {}): Promise<Snapshot> {
@@ -179,6 +182,7 @@ export async function takeSnapshot(flags: Pick<Flags, 'site' | 'indexer'>, log: 
       name: item.name,
       description: item.description?.value ?? null,
       tags: null,
+      categories: null,
       owner: item.owner?.value ?? null,
       listed: true,
       liveCategory: item.category.value,
@@ -220,6 +224,7 @@ export async function takeSnapshot(flags: Pick<Flags, 'site' | 'indexer'>, log: 
               name: row.name,
               description: row.description,
               tags: null,
+              categories: null,
               owner: row.owner_address,
               listed: false,
               liveCategory: null,
@@ -243,6 +248,7 @@ export async function takeSnapshot(flags: Pick<Flags, 'site' | 'indexer'>, log: 
     try {
       const row = (await getJson(new URL(`${flags.indexer}/agents/${agent.chainId}/${agent.tokenId}`), { paced: true })) as IndexerRow;
       agent.tags = Array.isArray(row.tags) ? row.tags : [];
+      agent.categories = Array.isArray(row.categories) ? row.categories : [];
     } catch (error) {
       failures.push(`record ${agent.chainId}:${agent.tokenId}: ${(error as Error).message}`);
     }

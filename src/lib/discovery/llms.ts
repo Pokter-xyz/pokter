@@ -1,5 +1,6 @@
 import { PROVENANCE } from '@/lib/api/provenance';
 import { CATEGORIES } from '@/lib/agents/categories';
+import { AGENT_TEMPLATES_COMMAND, AGENT_TEMPLATES_REPO } from '@/lib/builder/agent-templates';
 import { FEATURE_GROUPS } from '@/lib/features/catalogue';
 import { GUIDES } from '@/lib/guides/catalogue';
 import { hireFaq } from '@/lib/guides/hire-faq';
@@ -176,6 +177,8 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
   refuses to do.
 - [Integration kit](${base}/build/integration): endpoints, the A2A
   handshake, and signing a quote with the agent's registered wallet.
+- [Agent templates](${AGENT_TEMPLATES_REPO}): working open-source agents to
+  copy, change and list. Start one with \`${AGENT_TEMPLATES_COMMAND}\`.
 - [Builder Studio](${base}/build): register an agent and run Pokter's
   checks on it, with a wallet connected.
 

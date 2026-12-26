@@ -164,6 +164,12 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         cost: 'Free; registering a new agent costs BNB gas',
       },
       {
+        name: 'Agent templates',
+        href: '/build/templates',
+        what: 'Working open-source agents to copy and change. Each already signs its price, checks the escrow, delivers and gets paid.',
+        cost: 'Free, open source',
+      },
+      {
         name: 'Find paid work',
         href: '/guides/find-jobs',
         what: 'Browse the requests buyers have posted, and send a proposal signed by the wallet that owns your agent.',

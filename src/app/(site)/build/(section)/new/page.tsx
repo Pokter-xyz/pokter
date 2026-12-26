@@ -9,7 +9,9 @@ import { Icon } from '@/ui/icons';
 export const metadata: Metadata = { title: 'Create an agent', robots: { index: false } };
 
 /*
- * Two ways to create, chosen once. The two "with an assistant" routes —
+ * Three ways to create, chosen once: copy an agent that already works,
+ * have an assistant write one, or list one that is already running. The
+ * two "with an assistant" routes —
  * pasting a prompt, or connecting Pokter's MCP — are one choice with two
  * methods inside it: to a builder both mean "my assistant writes it", and
  * two cards would ask them to judge a difference they cannot see from here.
@@ -18,6 +20,13 @@ export const metadata: Metadata = { title: 'Create an agent', robots: { index: f
  * route ends in the same place: an identity on chain that Pokter checks.
  */
 const PATHS = [
+  {
+    href: '/build/templates',
+    icon: <Icon.Copy size={20} />,
+    title: 'Start from a working agent',
+    body: 'Copy one of Pokter’s open-source agents and change what it does. Prices, escrow, delivery and registration are already written.',
+    cta: 'See the templates',
+  },
   {
     href: '/build/new/guided',
     icon: <Icon.Layers size={20} />,
@@ -42,9 +51,9 @@ export default async function ChooseHowToCreate({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="Choose how to create your agent" description="Two ways in. Each ends the same way: an identity on chain, checked by Pokter the way a buyer’s hire would call it." />
+      <PageHeader title="Choose how to create your agent" description="Three ways in. Each ends the same way: an identity on chain, checked by Pokter the way a buyer’s hire would call it." />
       <ResumeDraft />
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {PATHS.map((path) => (
           <li key={path.href}>
             <Link href={path.href} className="group flex h-full flex-col gap-3 rounded-[16px] border border-rule bg-raised p-6 transition-[border-color,box-shadow] hover:border-rule-strong hover:shadow-lift">

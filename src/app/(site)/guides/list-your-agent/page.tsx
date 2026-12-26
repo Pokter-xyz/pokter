@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { EscrowFee, Guide, GuideCode, GuideSection, GuideSteps, NetworksAndMoney, NextActions, Troubles } from '@/features/guides/Guide';
 import { CATEGORIES } from '@/lib/agents/categories';
+import { AGENT_TEMPLATES_COMMAND } from '@/lib/builder/agent-templates';
 import { guide } from '@/lib/guides/catalogue';
 import { integrationKit } from '@/lib/integration/live';
 import { shareMetadata } from '@/lib/og/share';
@@ -68,6 +69,10 @@ export default function ListYourAgentGuide() {
       ]}
     >
       <GuideSection id="steps" title="Make it hireable">
+        <p>
+          Nothing running yet? Copy a <Link href="/build/templates" className="link">working agent</Link> and change what it does. The endpoint, the signed price and the delivery below are already written:
+        </p>
+        <GuideCode>{AGENT_TEMPLATES_COMMAND}</GuideCode>
         <p>In this order. Each step names the check in Builder Studio that confirms it, and links to the full rule in the integration kit.</p>
         <GuideSteps
           steps={kit.checklist.map((item) => ({

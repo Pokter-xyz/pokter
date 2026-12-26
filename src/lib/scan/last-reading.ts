@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { chosenCategory } from '@/lib/agents/categories';
+
 import type { ScanAgent, ScanAgentDetail } from './types';
 
 /**
@@ -118,6 +120,48 @@ export function topReadingsIn(db: DatabaseSync, chainId: number, limit: number):
 export function countReadingsIn(db: DatabaseSync, chainId: number): number {
   const row = db.prepare('SELECT COUNT(*) AS n FROM registry_rows WHERE chain_id = ?').get(chainId) as unknown as { n: number };
   return row.n;
+}
+
+/** What a publisher declared about an agent, from its full record. */
+export type Declaration = Pick<ScanAgent, 'tags' | 'categories'>;
+
+/** The declarations of these agents, by token id, for those Pokter has read. */
+export function declarationsIn(db: DatabaseSync, chainId: number, tokenIds: string[]): Map<string, Declaration> {
+  if (tokenIds.length === 0) return new Map();
+  const rows = db
+    .prepare(
+      `SELECT token_id, row -> '$.tags' AS tags, row -> '$.categories' AS categories
+       FROM registry_rows WHERE chain_id = ? AND token_id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(chainId, JSON.stringify(tokenIds)) as unknown as Array<{ token_id: string; tags: string | null; categories: string | null }>;
+  const list = (value: string | null): string[] => {
+    const parsed: unknown = value === null ? [] : JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+  };
+  return new Map(rows.map((row) => [row.token_id, { tags: list(row.tags), categories: list(row.categories) }]));
+}
+
+/**
+ * List rows with the category each publisher chose, which the indexer leaves out.
+ *
+ * Without it a listing sorted agents by their prose alone while the agent's
+ * own page read the full record, so the builder's choice counted on only one
+ * of them. Only the choice is added, never the rest of the tags: those feed
+ * the score a listing ranks by, and the agents Pokter has read, its own
+ * among them, would rank above the ones it has not.
+ */
+export function withChosenCategory(
+  agents: ScanAgent[],
+  read: (chainId: number, tokenIds: string[]) => Map<string, Declaration>,
+): ScanAgent[] {
+  const missing = agents.filter((agent) => !agent.tags && !agent.categories);
+  const chains = new Map([...new Set(missing.map((agent) => agent.chain_id))].map((chainId) =>
+    [chainId, read(chainId, missing.filter((agent) => agent.chain_id === chainId).map((agent) => agent.token_id))] as const));
+  return agents.map((agent) => {
+    const declaration = agent.tags || agent.categories ? undefined : chains.get(agent.chain_id)?.get(agent.token_id);
+    const choice = declaration ? chosenCategory({ ...agent, ...declaration }) : null;
+    return choice ? { ...agent, categories: [choice] } : agent;
+  });
 }
 
 /** When the freshest row on this chain was read, for telling a reader how old a fallback is. */

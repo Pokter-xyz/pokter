@@ -19,10 +19,11 @@ import { catalogueImagesFor } from '@/lib/registry/image';
 import { registryOwner } from '@/lib/registry/onchain';
 import { summariseProof, type ProofSummary } from '@/lib/proof/engine';
 import { probeAgent, type LiveReading } from '@/lib/proof/prober';
-import { mapWithConcurrency } from '@/lib/concurrency';
+import { rebuildingCache } from '@/lib/cache/stale-while-rebuilding';
+import { mapWithConcurrency, mapYielding } from '@/lib/concurrency';
 import { cache } from 'react';
 
-import { timed, timedSync } from '@/lib/health/span';
+import { timed } from '@/lib/health/span';
 import {
   catalogueSuggestion,
   suggestionsByCategory,
@@ -914,36 +915,38 @@ type SearchableWithStatus = {
   lastReadAt: string | null;
 };
 
-/** How long one built catalogue serves every request. Its stores change when the sweep runs, about every ten minutes. */
-export const CATALOGUE_FRESH_MS = 60_000;
-const catalogueCache = new Map<string, { at: number; version: number; value: Promise<SearchableWithStatus> }>();
+/**
+ * How long one built catalogue is served before another is started. The
+ * stores it reads change when the sweep runs, and a stored price check
+ * starts a rebuild sooner (`catalogueChanged`).
+ */
+export const CATALOGUE_FRESH_MS = 5 * 60_000;
+/** Past this a catalogue is too old to show, and a read waits for a new one. */
+const CATALOGUE_MAX_STALE_MS = 30 * 60_000;
+const CATALOGUE_RETRY_MS = 30_000;
 
 /**
- * The catalogue, shared across requests for a minute.
+ * The catalogue, shared across requests.
  *
- * It was built per request, and only `react`'s per-request `cache` stood in
- * front of it: about 600ms of CPU each time (`catalogue.entries`), on the
- * one CPU that serves the site. Steady traffic of about one page a second
- * was enough to keep the event loop 1.5s behind, and on 23 October the home
- * page, Discover and the agent list each took 10 to 13 seconds to load.
- *
- * One build now serves every request for `CATALOGUE_FRESH_MS`, and requests
- * that arrive while it is building wait for that build rather than starting
- * their own. A build that fails is not kept, so the next request tries
- * again. Nothing it reads changes faster than the sweep writes it.
+ * A build takes about ten seconds, most of it waiting on the registry, and
+ * a few seconds of the one CPU that serves the site. So only a read with
+ * nothing to show waits for one. Every other read is answered from the last
+ * build, and when that is no longer fresh, or a price check has been stored
+ * since, a rebuild runs behind it: the read after that build finishes sees
+ * the change.
+ * Callers ask with different limits and each is its own build, so rebuilds
+ * run one at a time rather than together.
  */
+const catalogueCache = rebuildingCache({
+  build: buildSearchableWithStatus,
+  freshMs: CATALOGUE_FRESH_MS,
+  maxStaleMs: CATALOGUE_MAX_STALE_MS,
+  retryMs: CATALOGUE_RETRY_MS,
+  version: catalogueVersion,
+});
+
 export function listSearchableWithStatus(options: { chainId?: ChainId; limit?: number } = {}): Promise<SearchableWithStatus> {
-  const key = `${options.chainId ?? 'all'}:${options.limit ?? 'default'}`;
-  const now = Date.now();
-  const hit = catalogueCache.get(key);
-  /* Fresh, and built since the last stored price check (`catalogueChanged`). */
-  if (hit && now - hit.at < CATALOGUE_FRESH_MS && hit.version === catalogueVersion()) return hit.value;
-  const value = buildSearchableWithStatus(options);
-  catalogueCache.set(key, { at: now, version: catalogueVersion(), value });
-  value.catch(() => {
-    if (catalogueCache.get(key)?.value === value) catalogueCache.delete(key);
-  });
-  return value;
+  return catalogueCache.get(`${options.chainId ?? 'all'}:${options.limit ?? 'default'}`, options);
 }
 
 /*
@@ -1038,7 +1041,8 @@ async function buildSearchableWithStatus(
   /* The image each agent registered, ahead of the indexer's proxy copy; see `catalogueImagesFor`. */
   const registeredImages = catalogueImagesFor(all.map((l) => ({ chainId: l.agent.chain_id, tokenId: l.agent.token_id })));
 
-  const entries = timedSync('catalogue.entries', () => all.map((listing) => ({
+  /* All CPU, and a second of it on the full store: run in slices so requests are answered meanwhile. */
+  const entries = await timed('catalogue.entries', () => mapYielding(all, (listing) => ({
     listing: {
       ...listing,
       agent: {
@@ -1082,7 +1086,7 @@ async function buildSearchableWithStatus(
 
 /*
  * Registry rows for signed agents outside the category listings, kept
- * between catalogue builds: the catalogue rebuilds every minute, and these
+ * between catalogue builds: the catalogue rebuilds every few minutes, and these
  * rows change far less often than that. A failed read is retried sooner.
  */
 const SIGNED_ROW_TTL_MS = 30 * 60_000;

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createBreaker } from './breaker';
+import { withChosenCategory } from './last-reading';
 import { getRegistryMirror } from './mirror';
 import { boundedFetch } from '@/lib/net/bounded';
 
@@ -205,6 +206,21 @@ async function scanFetch<T>(
   }
 }
 
+/**
+ * A page with the category each publisher chose, from Pokter's own last reading.
+ *
+ * No request is made for it. A store that will not read leaves the page as
+ * the indexer sent it.
+ */
+function withChoices(page: ScanPage<ScanAgent>): ScanPage<ScanAgent> {
+  try {
+    return { ...page, items: withChosenCategory(page.items, (chainId, tokenIds) => getRegistryMirror().declarations(chainId, tokenIds)) };
+  } catch (error) {
+    console.warn(`[8004scan] could not read the chosen categories: ${String(error)}`);
+    return page;
+  }
+}
+
 export interface ListAgentsOptions {
   chainId?: ChainId;
   limit?: number;
@@ -221,7 +237,7 @@ export interface ListAgentsOptions {
   hasMcp?: boolean;
 }
 
-export function listAgents({
+export async function listAgents({
   chainId,
   limit = 40,
   offset = 0,
@@ -233,7 +249,7 @@ export function listAgents({
   hasA2a,
   hasMcp,
 }: ListAgentsOptions = {}): Promise<ScanPage<ScanAgent>> {
-  return scanFetch<ScanPage<ScanAgent>>('/agents', {
+  return withChoices(await scanFetch<ScanPage<ScanAgent>>('/agents', {
     chain_id: chainId,
     limit,
     offset: cursor ? undefined : offset,
@@ -244,7 +260,7 @@ export function listAgents({
     owner_address: ownerAddress,
     has_a2a: hasA2a,
     has_mcp: hasMcp,
-  });
+  }));
 }
 
 /**
@@ -291,7 +307,7 @@ export async function getAgent(
  * which is how the marketplace answers intent queries ("protect me from
  * liquidation") without us standing up our own embedding index.
  */
-export function searchAgents(
+export async function searchAgents(
   query: string,
   { chainId, limit = 24 }: { chainId?: ChainId; limit?: number } = {},
 ): Promise<ScanPage<ScanAgent>> {
@@ -300,11 +316,11 @@ export function searchAgents(
   // while the queries themselves are fixed strings whose results shift slowly.
   // Paying that latency once an hour is the difference between a fast page and
   // a thirty-second one.
-  return scanFetch<ScanPage<ScanAgent>>(
+  return withChoices(await scanFetch<ScanPage<ScanAgent>>(
     '/agents/search/semantic',
     { q: query, chain_id: chainId, limit },
     3600,
-  );
+  ));
 }
 
 /**

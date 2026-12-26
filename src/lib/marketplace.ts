@@ -11,7 +11,7 @@ import { withLastReading } from '@/lib/scan/last-reading';
 import { getRegistryMirror } from '@/lib/scan/mirror';
 import type { ChainId, ScanAgent, ScanAgentDetail } from '@/lib/scan/types';
 import { BSC_MAINNET, BSC_TESTNET } from '@/lib/scan/types';
-import { classify, scoreCategories, CATEGORIES } from '@/lib/agents/categories';
+import { chosenCategory, classify, scoreCategories, CATEGORIES } from '@/lib/agents/categories';
 import type { Category } from '@/lib/agents/categories';
 import { toAttestation, type Attestation } from '@/lib/proof/attestation';
 import { resolveAttestationAuthors } from '@/lib/proof/attestation-authors';
@@ -261,11 +261,11 @@ function rank(listing: Listing): number {
  * listed here that a live read would not have listed; what changes is only
  * how recently it was read, which `readAt` carries out to the reader.
  */
-const readCategory = cache(async function readCategory(
+const gatherCategory = cache(async function gatherCategory(
   category: Category,
   chainId: ChainId,
   limit: number,
-): Promise<{ listings: Listing[]; failed: number; total: number; fromLastReading: number; readAt: string | null }> {
+): Promise<{ candidates: ScanAgent[]; failed: number; total: number; fromLastReading: number; readAt: string | null }> {
   const queries = DISCOVERY_QUERIES[category];
 
   const empty = { items: [] as ScanAgent[], total: 0, limit: 0, offset: 0 };
@@ -295,30 +295,29 @@ const readCategory = cache(async function readCategory(
     () => KEYWORD_TERMS[category].flatMap((term) => getRegistryMirror().search(chainId, term, limit * 3)),
   );
 
-  const scored: Listing[] = candidates
-    .map((agent) => {
-      const [best] = scoreCategories(agent);
-      return {
-        agent,
-        category,
-        confidence: best?.confidence ?? 0,
-        attestationCount: agent.total_feedbacks,
-      };
-    })
-    // Only keep agents our own classifier agrees belong in this category.
-    .filter((l) => classify(l.agent) === category);
+  return { candidates, failed, total: lookups.length, fromLastReading, readAt };
+});
+
+/** An agent as this category lists it. Its score there is what the category's own terms found, whoever placed it. */
+function listingIn(category: Category, agent: ScanAgent): Listing {
+  const confidence = scoreCategories(agent).find((score) => score.category === category)?.confidence ?? 0;
+  return { agent, category, confidence, attestationCount: agent.total_feedbacks };
+}
+
+/** The candidates Pokter's classifier agrees belong in this category, ranked and capped. */
+function shelve(category: Category, candidates: ScanAgent[], limit: number): Listing[] {
+  const scored = candidates.filter((agent) => classify(agent) === category).map((agent) => listingIn(category, agent));
 
   /*
    * Collapse, rank, then cap. The cap runs on ranked input so a publisher
    * keeps their strongest listings rather than whichever the registry
    * happened to return first.
    */
-  const listings = capPerOwner(
+  return capPerOwner(
     collapseClones(scored).sort((a, b) => rank(b) - rank(a)),
     MAX_LISTINGS_PER_OWNER_PER_CATEGORY,
   ).slice(0, limit);
-  return { listings, failed, total: lookups.length, fromLastReading, readAt };
-});
+}
 
 /**
  * Throws when every registry read for the category failed and the last
@@ -328,11 +327,12 @@ export async function listCategory(
   category: Category,
   { chainId = BSC_MAINNET, limit = 8 }: { chainId?: ChainId; limit?: number } = {},
 ): Promise<Listing[]> {
-  const read = await readCategory(category, chainId, limit);
-  if (read.total > 0 && read.failed === read.total && read.listings.length === 0) {
+  const read = await gatherCategory(category, chainId, limit);
+  const listings = shelve(category, read.candidates, limit);
+  if (read.total > 0 && read.failed === read.total && listings.length === 0) {
     throw new Error(`The registry did not answer any read for ${category} on chain ${chainId}.`);
   }
-  return read.listings;
+  return listings;
 }
 
 /** The full marketplace: every category, fetched in parallel, treated equally. */
@@ -391,6 +391,7 @@ export async function listMarketplaceWithStatus(
   lastReadAt: string | null;
 }> {
   const chains = options.chainId ? [options.chainId] : LISTED_CHAINS;
+  const limit = options.limit ?? 8;
   let attempts = 0;
   let failures = 0;
   let lastReadAt: string | null = null;
@@ -399,17 +400,31 @@ export async function listMarketplaceWithStatus(
   // All categories at once. The inner fan-out is what used to trip the
   // rate limit; with a key in place, serialising categories only adds the
   // slowest semantic query's latency four times over.
-  const sections = await mapWithConcurrency(CATEGORIES, 4, async ({ id }) => {
+  const gathered = await mapWithConcurrency(CATEGORIES, 4, async ({ id }) => {
     const perChain = await mapWithConcurrency(chains, 2, async (chainId) => {
       attempts += 1;
-      const read = await readCategory(id, chainId, options.limit ?? 8).catch(() => ({ listings: [] as Listing[], failed: 1, total: 1, fromLastReading: 0, readAt: null }));
+      const read = await gatherCategory(id, chainId, limit).catch(() => ({ candidates: [] as ScanAgent[], failed: 1, total: 1, fromLastReading: 0, readAt: null }));
       if (read.failed > 0) incomplete.push({ category: id, chainId });
       if (read.total > 0 && read.failed === read.total) failures += 1;
       if (read.fromLastReading > 0 && read.readAt && (lastReadAt === null || read.readAt > lastReadAt)) lastReadAt = read.readAt;
-      return read.listings;
+      return read.candidates;
     });
-    return { category: id, listings: perChain.flat() };
+    return { category: id, perChain };
   });
+
+  /*
+   * An agent whose publisher chose a category its text does not name is found
+   * by some other category's search, so each shelf also takes the agents that
+   * chose it from everything found on that chain.
+   */
+  const chosen = chains.map((_, chain) => {
+    const found = dedupe(gathered.flatMap(({ perChain }) => perChain[chain]));
+    return Map.groupBy(found, chosenCategory);
+  });
+  const sections = gathered.map(({ category, perChain }) => ({
+    category,
+    listings: perChain.flatMap((own, chain) => shelve(category, dedupe([...own, ...(chosen[chain].get(category) ?? [])]), limit)),
+  }));
 
   await addEnrolledMisses(sections, chains);
 
@@ -442,8 +457,7 @@ async function addEnrolledMisses(sections: { category: Category; listings: Listi
     const category = classify(agent);
     const section = sections.find((s) => s.category === category);
     if (!section) continue;
-    const [best] = scoreCategories(agent);
-    section.listings.push({ agent, category, confidence: best?.confidence ?? 0, attestationCount: agent.total_feedbacks });
+    section.listings.push(listingIn(section.category, agent));
   }
 }
 

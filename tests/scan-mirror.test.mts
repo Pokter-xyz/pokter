@@ -9,11 +9,13 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   applyRegistryMirrorSchema,
   countReadingsIn,
+  declarationsIn,
   newestReadingIn,
   readingIn,
   rememberReadingIn,
   searchReadingsIn,
   topReadingsIn,
+  withChosenCategory,
   withLastReading,
 } from '../src/lib/scan/last-reading';
 
@@ -35,6 +37,7 @@ function mirror() {
     search: (chainId: number, term: string, limit: number) => searchReadingsIn(db, chainId, term, limit),
     top: (chainId: number, limit: number) => topReadingsIn(db, chainId, limit),
     count: (chainId: number) => countReadingsIn(db, chainId),
+    declarations: (chainId: number, tokenIds: string[]) => declarationsIn(db, chainId, tokenIds),
     readAt: (chainId: number) => newestReadingIn(db, chainId),
   };
 }
@@ -200,4 +203,29 @@ test('an agent on another chain with the same token id is a different agent', ()
 
   assert.equal(result.candidates.length, 2);
   assert.deepEqual(result.candidates.map((a) => a.chain_id), [56, 97]);
+});
+
+test('a list row takes the category its publisher chose from the record Pokter last read', () => {
+  const store = mirror();
+  const malformed = { tags: 'yield', categories: [{ id: 'yield' }] } as unknown as Partial<ScanAgentDetail>;
+  store.remember(agent({ token_id: '1', tags: ['x402', 'audit'], categories: ['research'] }));
+  store.remember(agent({ token_id: '1', chain_id: 97, tags: ['yield'], categories: null }));
+  store.remember(agent({ token_id: '3', ...malformed }));
+  store.remember(agent({ token_id: '5', tags: ['health-factor', 'defi'], categories: [] }));
+
+  const listRow = (over: Partial<ScanAgentDetail> & { token_id: string }) => ({ ...agent(over), tags: undefined, categories: undefined, ...over }) as ScanAgent;
+  const asked: string[] = [];
+  const rows = withChosenCategory(
+    [listRow({ token_id: '1' }), listRow({ token_id: '1', chain_id: 97 }), listRow({ token_id: '2' }), listRow({ token_id: '3' }), listRow({ token_id: '4', tags: ['trading'] }), listRow({ token_id: '5' })],
+    (chainId, tokenIds) => {
+      asked.push(`${chainId}:${tokenIds.join(',')}`);
+      return store.declarations(chainId, tokenIds);
+    },
+  );
+
+  assert.deepEqual(rows.map((row) => row.categories), [['research'], ['yield'], undefined, undefined, undefined, undefined]);
+  /* The other tags stay out: they feed the score, and only agents Pokter has read would have them. */
+  assert.deepEqual(rows.map((row) => row.tags), [undefined, undefined, undefined, undefined, ['trading'], undefined]);
+  /* One read per network, and none for a row that already says. */
+  assert.deepEqual(asked, ['56:1,2,3,5', '97:1']);
 });

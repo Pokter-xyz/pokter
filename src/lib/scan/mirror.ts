@@ -7,11 +7,13 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   applyRegistryMirrorSchema,
   countReadingsIn,
+  declarationsIn,
   newestReadingIn,
   readingIn,
   rememberReadingIn,
   searchReadingsIn,
   topReadingsIn,
+  type Declaration,
   type LastReading,
 } from './last-reading';
 
@@ -48,6 +50,10 @@ class RegistryMirror {
 
   top(chainId: number, limit: number): LastReading[] {
     return topReadingsIn(this.db, chainId, limit);
+  }
+
+  declarations(chainId: number, tokenIds: string[]): Map<string, Declaration> {
+    return declarationsIn(this.db, chainId, tokenIds);
   }
 
   count(chainId: number): number {

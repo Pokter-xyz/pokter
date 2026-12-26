@@ -261,6 +261,38 @@ function corpusFor(agent: ClassifiableAgent): {
   };
 }
 
+/** Pokter's categories by the two ways a publisher writes one: its id, and the label on its shelf. */
+const CATEGORY_BY_NAME = new Map(CATEGORIES.flatMap(({ id, label }) => [[normalise(id), id], [normalise(label), id]] as const));
+
+/**
+ * The category the publisher chose for this agent, or null.
+ *
+ * A choice is a field that holds one of Pokter's categories and nothing
+ * else: the listing form writes it to both fields, and other publishers write
+ * it to `categories`. One name among other labels describes the agent rather
+ * than placing it, and is scored like the rest of its text.
+ *
+ * It does not stand against the agent's own text when that names another
+ * category's work and never mentions this one: a rebalancing plan filed under
+ * Grid Trading would mislead whoever opens that shelf.
+ */
+export function chosenCategory(agent: ClassifiableAgent): Category | null {
+  const choice = soleCategoryIn(agent.categories) ?? soleCategoryIn(agent.tags);
+  if (!choice) return null;
+  const { text } = corpusFor(agent);
+  const has = (term: string) => text.includes(term);
+  const mentioned = SIGNALS[choice].strong.some(has) || SIGNALS[choice].weak.some(has);
+  return mentioned || !CATEGORIES.some(({ id }) => SIGNALS[id].strong.some(has)) ? choice : null;
+}
+
+/** Publisher-written JSON, so it is not trusted to be a list of strings. */
+function soleCategoryIn(values: unknown): Category | null {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  const named = new Set(values.map((value) => (typeof value === 'string' ? CATEGORY_BY_NAME.get(normalise(value)) : undefined)));
+  const [only] = named;
+  return named.size === 1 && only ? only : null;
+}
+
 /**
  * Score an agent against every category. Returns all non-zero matches, sorted,
  * because an agent can legitimately span two (a yield vault that also
@@ -318,6 +350,7 @@ export function categorySignalSource(
   agent: ClassifiableAgent,
   category: Category,
 ): 'declared' | 'name' | 'description' | null {
+  if (chosenCategory(agent) === category) return 'declared';
   const { tags, name, text } = corpusFor(agent);
   const { strong, weak } = SIGNALS[category];
   const terms = [...strong, ...weak];
@@ -327,7 +360,16 @@ export function categorySignalSource(
   return null;
 }
 
+/**
+ * The publisher's choice decides, and the evidence decides when there is none.
+ *
+ * `scoreCategories` is left out of it on purpose: a listing ranks by that
+ * score, so choosing a category puts an agent on its shelf without moving it
+ * up there.
+ */
 export function classify(agent: ClassifiableAgent): Classification {
+  const chosen = chosenCategory(agent);
+  if (chosen) return chosen;
   const [best] = scoreCategories(agent);
   if (!best || best.confidence < CLASSIFY_THRESHOLD) return 'unclassified';
   return best.category;

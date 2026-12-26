@@ -29,6 +29,7 @@
  */
 import {
   CATEGORIES,
+  chosenCategory,
   classify,
   scoreCategories,
   type Category,
@@ -262,6 +263,9 @@ export function decide(agent: ClassifiableAgent, rules: RuleSet): Decision {
     const category = classify(agent);
     return { category, evidence: scored.find((e) => e.category === category) ?? null, strongest: scored[0] ?? null };
   }
+  /* A publisher's choice decides under every rule set, as it does in production. */
+  const chosen = chosenCategory(agent);
+  if (chosen) return { category: chosen, evidence: scored.find((e) => e.category === chosen) ?? null, strongest: scored[0] ?? null };
   const prose = normalise(`${agent.name} ${agent.description ?? ''}`);
   const admitted = scored.find((e) => e.confidence >= CLASSIFY_THRESHOLD && (rules.admits?.(e, prose) ?? true));
   return { category: admitted?.category ?? 'unclassified', evidence: admitted ?? null, strongest: scored[0] ?? null };
@@ -485,6 +489,8 @@ export interface DryRunAgent {
   name: string;
   description: string | null;
   tags: string[] | null;
+  /** Absent from snapshots taken before it was recorded. */
+  categories?: string[] | null;
   listed?: boolean;
   liveCategory?: Classification | null;
   signedPrice?: boolean | null;
@@ -499,9 +505,9 @@ export const keyOf = (agent: { chainId: number; tokenId: string }) => `${agent.c
  * Which record the catalogue classified.
  *
  * Category listings are built from the indexer's list rows, which carry no
- * tags. Agents added because they signed a price, or because Pokter
- * enrolled them, are read from the full record, which does. A snapshot
- * cannot see which way an agent came in, so the view is the one whose
+ * tags or category of their own: Pokter adds the category an agent's
+ * publisher chose, for the agents whose full record it has read. Agents added because they signed a price, or because
+ * Pokter enrolled them, are read from that record. A snapshot cannot see which way an agent came in, so the view is the one whose
  * production category matches what the catalogue showed, list row first,
  * since that is how nearly every agent is listed. An agent neither
  * explains is reported.
@@ -513,6 +519,7 @@ export function asClassified(agent: DryRunAgent, view: RecordView): Classifiable
     name: agent.name,
     description: agent.description,
     tags: view === 'list-row' ? undefined : agent.tags,
+    categories: view === 'list-row' ? undefined : agent.categories,
   } as unknown as ClassifiableAgent;
 }
 
@@ -764,6 +771,8 @@ export interface DryRunReport {
     discovery: { listRowAgents: number; foundByOwnListing: number };
     /** Listed agents whose registry record carries any tag at all. */
     tagged: number;
+    /** Listed agents whose publisher chose one of Pokter's categories (`chosenCategory`). */
+    chose: number;
     /** Terms production can never match, and how many agents' text holds what they were meant to find. */
     deadTerms: Array<{ category: Category; term: string; normalised: string; agents: number }>;
     /**
@@ -870,6 +879,7 @@ export function runDryRun(
         foundByOwnListing: fromListing.filter((a) => (a.surfacedBy ?? []).includes(a.liveCategory as Category)).length,
       },
       tagged: listed.filter((a) => (a.tags ?? []).length > 0).length,
+      chose: listed.filter((a) => chosenCategory(asClassified(a, 'record')) !== null).length,
       deadTerms: deadTerms().map((d) => ({
         ...d,
         agents: snapshot.agents.filter((a) => normalise(`${a.name} ${a.description ?? ''} ${(a.tags ?? []).join(' ')}`).includes(d.normalised)).length,
@@ -964,7 +974,7 @@ const COSTS: Record<string, string[]> = {
 const AGAINST: Record<string, string[]> = {
   'a-no-lone-weak-name': ['It also drops agents that name their category with its own word ("grid", "yield"); C keeps them.'],
   'b-two-prose-terms': [
-    "Most correctly filed agents carry exactly one strong term, so asking for two unclassifies far more good agents than bad. Its tag exemption barely reaches the listings: category listings classify the indexer's list rows, which carry no tags, so a tag only helps an agent that is also added on its record.",
+    "Most correctly filed agents carry exactly one strong term, so asking for two unclassifies far more good agents than bad. Its tag exemption barely reaches the listings, because few listed agents carry a tag.",
   ],
   'c-lone-name-word-must-name-category': ['It leaves the strong-prose misfiles where they are.'],
   'd-c-plus-anchored-everyday-terms': [
@@ -1014,7 +1024,7 @@ export function renderMarkdown(report: DryRunReport): string {
   );
   if (checks.liveReproduced.unexplained.length) lines.push(`- Not reproduced: ${checks.liveReproduced.unexplained.join('; ')}.`);
   lines.push(`- The mirror scorer agrees with production's \`scoreCategories\` and \`classify\` on ${checks.mirrorParity.matched} of ${checks.mirrorParity.of} records (each agent with and without tags).` + (checks.mirrorParity.mismatches.length ? ` Disagrees on: ${checks.mirrorParity.mismatches.join('; ')}.` : ''));
-  lines.push(`- ${checks.tagged} of ${input.listed} listed agents carry any tag in their registry record. Category listings classify list rows, which carry none, so tags decide only for agents added on their record.`);
+  lines.push(`- ${checks.tagged} of ${input.listed} listed agents carry any tag in their registry record, and ${checks.chose} chose one of Pokter's categories. Category listings read only the choice, for the agents whose full record Pokter holds.`);
   lines.push(
     `- ${checks.profileDisagrees.length} agents listed from their list row classify differently from their full record, so their profile page and their listing disagree today.` +
       (checks.profileDisagrees.length ? ' ' + checks.profileDisagrees.map((d) => `${d.name} (${d.key}): listed ${d.listing}, record ${d.profile}, tags [${d.tags.join(', ')}]`).join('; ') + '.' : ''),

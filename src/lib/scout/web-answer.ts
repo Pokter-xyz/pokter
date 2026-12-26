@@ -163,7 +163,12 @@ function unique(links: ScoutLink[]): ScoutLink[] {
   return links.filter((link) => (seen.has(link.href) ? false : (seen.add(link.href), true))).slice(0, 4);
 }
 
-export async function webScoutAnswer(request: ScoutRequest, clientKey: string): Promise<ScoutOutcome> {
+/**
+ * `channelInstructions` are the rules for where the answer is read. Another
+ * channel (the Discord command) passes its own and shares everything else,
+ * the visitor and site limits included.
+ */
+export async function webScoutAnswer(request: ScoutRequest, clientKey: string, channelInstructions: string = WEB_INSTRUCTIONS): Promise<ScoutOutcome> {
   const { message, turns, about, recent } = request;
   if (holdsWalletSecret(message)) {
     return { ok: true, value: { answer: 'Please keep wallet secrets out of chat: Scout never needs a seed phrase or private key, and nobody at Pokter will ask for one. I can explain an agent or how hiring works instead.', links: [], handoff: false } };
@@ -234,7 +239,7 @@ export async function webScoutAnswer(request: ScoutRequest, clientKey: string): 
     try {
       const raw = await generateScoutAnswer({
         message, turns, evidence, docs: knowledge.context, apiKey,
-        channelInstructions: WEB_INSTRUCTIONS, links: links.map((link) => link.label), emptyEvidence: '',
+        channelInstructions, links: links.map((link) => link.label), emptyEvidence: '',
       });
       const { text, handoff } = takeHandoff(raw);
       if (text) return { ok: true, value: { answer: text, links, handoff } };

@@ -107,6 +107,9 @@ export default function PrivacyPage() {
           <strong>Scout chat on this website:</strong> Pokter keeps no copy of the conversation. After you accept Scout&rsquo;s notice, each question is sent with up to six recent turns from your browser and, when you ask about an agent, that agent&rsquo;s number, so Pokter can read its public evidence. The answer comes back and nothing is stored; only the rate-limit counter above is kept, keyed by your IP address for about an hour.
         </li>
         <li>
+          <strong>Scout in Discord:</strong> Pokter keeps no copy of a question asked with the /scout command or of its answer; both stay in the Discord channel, where everyone there can read them. Only a rate-limit counter is kept, keyed by your Discord user id for about an hour.
+        </li>
+        <li>
           <strong>Scout public request alerts:</strong> opt-in stores your Telegram chat id and records which new public requests have been sent, to avoid repeat alerts. Sent records are removed after 30 days when the store next opens. /alerts off removes your subscription and its records immediately. These alerts include a public request title, network, budget and link; they do not include private builder-directed requests.
         </li>
         <li>
@@ -155,6 +158,9 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Telegram</strong> carries messages you send to Scout. After you opt into AI chat, <strong>Google Gemini</strong> receives your latest message, up to six short recent turns and the relevant public Pokter evidence to generate an answer. Pokter does not send the Telegram chat id or a wallet address as an account identifier, and asks the API not to store the interaction. Google&rsquo;s free tier may use submitted content to improve its products. Do not send passwords, seed phrases, private keys or confidential briefs to Scout.
+        </li>
+        <li>
+          <strong>Discord</strong> carries a question asked with the /scout command and Scout&rsquo;s answer, and <strong>Google Gemini</strong> receives the question and the public Pokter evidence used to answer it. Pokter does not send your Discord id or name with it, and asks the API not to store the interaction; Google&rsquo;s free tier may use submitted content to improve its products.
         </li>
         <li>
           <strong>Google Gemini</strong> also answers Scout on this website, once you accept its notice: it receives your question, up to six recent turns and the public Pokter evidence used. Pokter sends no IP address, wallet or account identifier with it, and asks the API not to store the interaction; Google&rsquo;s free tier may use submitted content to improve its products. When Scout suggests asking a person, the email is written and sent by your own mail app.

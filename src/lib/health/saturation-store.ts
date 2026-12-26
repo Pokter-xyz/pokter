@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { sampleCpu, type CpuSummary } from './cpu-profile';
 import { continuesEpisode, extendEpisode, openEpisode, type SaturationEpisode, type SaturationSighting } from './saturation';
 
 /**
@@ -39,6 +40,22 @@ const SCHEMA = `
   );
 `;
 
+/*
+ * What the CPU was doing during an episode: the few hottest frames of a
+ * short sample, one row per sample. To read them on the machine:
+ * SELECT * FROM saturation_profiles ORDER BY taken_at DESC.
+ */
+const PROFILE_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS saturation_profiles (
+    taken_at   TEXT PRIMARY KEY,
+    lag_p99_ms REAL,
+    sampled_ms INTEGER NOT NULL,
+    busy_ms    INTEGER NOT NULL,
+    frames     TEXT NOT NULL
+  );
+`;
+const PROFILES_KEPT = 60;
+
 type Row = { started_at: string; last_seen_at: string; checks: number; peak_lag_p99_ms: number | null; peak_timed_out: number; reasons: string };
 
 const fromRow = (r: Row): SaturationEpisode => ({
@@ -57,6 +74,7 @@ class SaturationStore {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL');
     this.db.exec(SCHEMA);
+    this.db.exec(PROFILE_SCHEMA);
   }
 
   /** The newest episode, open or closed. */
@@ -68,6 +86,16 @@ class SaturationStore {
   /** Newest first, for reading a pattern rather than one event. */
   recent(limit = 20): SaturationEpisode[] {
     return (this.db.prepare('SELECT * FROM saturation_episodes ORDER BY started_at DESC LIMIT ?').all(limit) as Row[]).map(fromRow);
+  }
+
+  /** Keep one sample, and drop the oldest past `PROFILES_KEPT`. */
+  noteProfile(takenAt: string, lagP99Ms: number | null, summary: CpuSummary): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO saturation_profiles (taken_at, lag_p99_ms, sampled_ms, busy_ms, frames) VALUES (?, ?, ?, ?, ?)')
+      .run(takenAt, lagP99Ms, summary.sampledMs, summary.busyMs, JSON.stringify(summary.frames));
+    this.db
+      .prepare('DELETE FROM saturation_profiles WHERE taken_at NOT IN (SELECT taken_at FROM saturation_profiles ORDER BY taken_at DESC LIMIT ?)')
+      .run(PROFILES_KEPT);
   }
 
   /** Record a check that found the process saturated. */
@@ -110,6 +138,37 @@ export function recordSaturation(sighting: SaturationSighting): void {
   } catch (error) {
     console.warn(`[health] could not record saturation: ${(error as Error).message}`);
   }
+  profileSaturation(sighting);
+}
+
+/*
+ * A sample is five seconds of profiling on a process already short of CPU,
+ * so one at a time and at most one in ten minutes: enough to name what an
+ * episode is made of, and to see it change over a long one.
+ */
+const PROFILE_MS = 5_000;
+const PROFILE_EVERY_MS = 10 * 60_000;
+let profiledAt = 0;
+let profiling = false;
+
+/** Sample the CPU when the loop itself is behind; waiting on an upstream costs no CPU and a profile of it says nothing. */
+function profileSaturation(sighting: SaturationSighting): void {
+  if (sighting.lagP99Ms === null || profiling || Date.now() - profiledAt < PROFILE_EVERY_MS) return;
+  if (!sighting.reasons.some((reason) => reason.startsWith('event loop lagging'))) return;
+  profiling = true;
+  profiledAt = Date.now();
+  sampleCpu(PROFILE_MS)
+    .then((summary) => {
+      getSaturationStore().noteProfile(sighting.at, sighting.lagP99Ms, summary);
+      const top = summary.frames.slice(0, 5).map((frame) => `${frame.name} ${frame.where} ${frame.selfMs}ms`).join(', ');
+      console.error(`[health] cpu while saturated: busy ${summary.busyMs}ms of ${summary.sampledMs}ms · ${top}`);
+    })
+    .catch((error: unknown) => {
+      console.warn(`[health] could not sample the cpu: ${(error as Error).message}`);
+    })
+    .finally(() => {
+      profiling = false;
+    });
 }
 
 export function lastSaturation(): SaturationEpisode | null {

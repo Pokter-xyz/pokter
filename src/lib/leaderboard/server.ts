@@ -42,7 +42,7 @@ import {
  * `listSearchableWithStatus` is the shared build, cached for
  * `CATALOGUE_FRESH_MS` across requests, and it already joins the probe
  * history and the local job index that both views need. Reading it twice in
- * one render costs nothing, and every visitor inside that minute is served
+ * one render costs nothing, and every visitor inside that time is served
  * the same build — which is the first half of the consistency claim this
  * page makes.
  *

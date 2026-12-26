@@ -25,3 +25,30 @@ export async function mapWithConcurrency<T, R>(
   await Promise.all(workers);
   return results;
 }
+
+/**
+ * `Array.map` for work that is all CPU, without holding the event loop for
+ * the whole of it.
+ *
+ * The server has one thread. A loop that takes a second answers nothing for
+ * that second: not a page, not a health check, not a webhook with a deadline.
+ * This runs the same loop in slices of about `sliceMs` and lets whatever is
+ * waiting run between them, so the work costs the same and delays nobody by
+ * more than a slice.
+ */
+export async function mapYielding<T, R>(
+  items: readonly T[],
+  task: (item: T, index: number) => R,
+  { sliceMs = 12, now = () => performance.now() }: { sliceMs?: number; now?: () => number } = {},
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let sliceStarted = now();
+  for (let index = 0; index < items.length; index += 1) {
+    results[index] = task(items[index], index);
+    if (index < items.length - 1 && now() - sliceStarted >= sliceMs) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      sliceStarted = now();
+    }
+  }
+  return results;
+}

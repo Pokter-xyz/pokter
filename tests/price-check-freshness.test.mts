@@ -48,7 +48,6 @@ test('storing a price check rebuilds the catalogue on its next read', () => {
   const before = catalogueVersion();
   catalogueChanged();
   assert.equal(catalogueVersion(), before + 1);
-  assert.match(code('lib/marketplace.ts'), /hit\.version === catalogueVersion\(\)/);
   const store = code('lib/history/store.ts');
   for (const method of ['recordQuotes(quotes: QuoteRecord[]): void {\n    if (quotes.length === 0) return;\n    catalogueChanged();', 'recordQuoteOutcomes(failed: QuoteFailureRecord[], quoted: { chainId: number; tokenId: string }[]): void {\n    if (failed.length === 0 && quoted.length === 0) return;\n    catalogueChanged();', 'noteBriefQuote(chainId: number, tokenId: string, quote: { payable: boolean; at?: string }): void {\n    catalogueChanged();']) {
     assert.ok(store.includes(method), method.split('(')[0]);

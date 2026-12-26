@@ -1,7 +1,7 @@
-import { Suspense } from 'react';
+import { Fragment, Suspense } from 'react';
 
 import { lookUpRepository, parseGitHubRepository, type RepositoryRef } from '@/lib/github/repository';
-import { repositoryLine } from '@/lib/github/wording';
+import { repositoryNotes } from '@/lib/github/wording';
 
 function SourceLink({ href }: { href: string }) {
   return (
@@ -12,8 +12,20 @@ function SourceLink({ href }: { href: string }) {
 }
 
 async function GitHubLine({ listed }: { listed: RepositoryRef }) {
-  const line = repositoryLine(listed, await lookUpRepository(listed));
-  return line && <span className="mt-1 block text-[12.5px] leading-snug text-ink-3">{line}</span>;
+  const notes = repositoryNotes(listed, await lookUpRepository(listed));
+  return (
+    notes && (
+      <span className="mt-1 block text-[12.5px] leading-snug text-ink-3">
+        {notes.map((note, i) => (
+          <Fragment key={note}>
+            {i > 0 && ' · '}
+            {/* A fact moves to the next line whole; one longer than the line still wraps. */}
+            <span className="inline-block">{note}</span>
+          </Fragment>
+        ))}
+      </span>
+    )
+  );
 }
 
 /**

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { afterEach, beforeEach } from 'node:test';
 
 const { forgetRepositories, lookUpRepository, parseGitHubRepository } = await import('../../src/lib/github/repository');
-const { repositoryLine } = await import('../../src/lib/github/wording');
+const { repositoryNotes } = await import('../../src/lib/github/wording');
 const { sourceRow } = await import('../../src/features/agent/SourceRepository');
 
 type Call = { url: string; headers: Headers; redirect?: string };
@@ -33,7 +33,7 @@ const repository = (changes: Record<string, unknown> = {}) => () =>
     ...changes,
   });
 const status = (code: number, headers: Record<string, string> = {}) => () => Response.json({ message: 'no' }, { status: code, headers });
-const line = async (ref = REF) => repositoryLine(ref, await lookUpRepository(ref));
+const line = async (ref = REF) => repositoryNotes(ref, await lookUpRepository(ref))?.join(' · ') ?? null;
 
 beforeEach(() => {
   calls = [];

@@ -12,6 +12,9 @@ import { readAgentDays, readAgentYear, readMedianLatency, readRateDistribution, 
 import type { CorrectableProbe, ProbeCorrection } from './corrections';
 
 /** One recorded probe of one agent at one moment. */
+/** The newest checks on record, leaving out the ones Pokter marked as its own error. Takes the limit. */
+export const RECENT_PROBES_SQL = 'SELECT * FROM probes WHERE id NOT IN (SELECT probe_id FROM probe_corrections) ORDER BY probed_at DESC LIMIT ?';
+
 export interface ProbeRecord {
   chainId: number;
   tokenId: string;
@@ -236,6 +239,11 @@ const SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_probes_agent
     ON probes (chain_id, token_id, probed_at DESC);
+
+  -- The newest checks across every agent (RECENT_PROBES_SQL). Pages read
+  -- them on each render, and without this that read sorts the whole table.
+  CREATE INDEX IF NOT EXISTS idx_probes_newest
+    ON probes (probed_at DESC);
 
   CREATE TABLE IF NOT EXISTS quotes (
     chain_id   INTEGER NOT NULL,
@@ -868,7 +876,7 @@ class SqliteProbeStore implements ProbeStore {
 
   recent(limit: number): ProbeRecord[] {
     const rows = this.db
-      .prepare('SELECT * FROM probes WHERE id NOT IN (SELECT probe_id FROM probe_corrections) ORDER BY probed_at DESC LIMIT ?')
+      .prepare(RECENT_PROBES_SQL)
       .all(limit) as unknown as ProbeRow[];
     return rows.map(rowToProbe);
   }

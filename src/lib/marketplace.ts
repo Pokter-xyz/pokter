@@ -9,6 +9,7 @@ import {
 } from '@/lib/scan/client';
 import { withLastReading } from '@/lib/scan/last-reading';
 import { getRegistryMirror } from '@/lib/scan/mirror';
+import { termLookups } from '@/lib/scan/term-search';
 import type { ChainId, ScanAgent, ScanAgentDetail } from '@/lib/scan/types';
 import { BSC_MAINNET, BSC_TESTNET } from '@/lib/scan/types';
 import { chosenCategory, classify, scoreCategories, CATEGORIES } from '@/lib/agents/categories';
@@ -269,13 +270,11 @@ const gatherCategory = cache(async function gatherCategory(
 ): Promise<{ candidates: ScanAgent[]; failed: number; total: number; fromLastReading: number; readAt: string | null }> {
   const queries = DISCOVERY_QUERIES[category];
 
-  const empty = { items: [] as ScanAgent[], total: 0, limit: 0, offset: 0 };
+  const empty = { items: [] as ScanAgent[] };
 
   const lookups: (() => Promise<typeof empty>)[] = [
     ...queries.map((q) => () => searchAgents(q, { chainId, limit: 12 })),
-    ...KEYWORD_TERMS[category].map(
-      (term) => () => listAgents({ chainId, search: term, limit: 20 }),
-    ),
+    ...termLookups(chainId, KEYWORD_TERMS[category], limit * 3),
   ];
 
   // Concurrency was capped at 3 to stay inside the anonymous 30/min limit. With

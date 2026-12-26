@@ -22,6 +22,8 @@ import type { ScanAgent, ScanAgentDetail } from './types';
  * Each row carries the time it was read, and callers must pass that on
  * rather than present it as current: a stale row shown as live is the one
  * way this could make Pokter less honest than having no catalogue at all.
+ * The exception is a search the registry is too slow to answer, which only
+ * recent rows stand in for (`recentListRows`).
  *
  * The SQL lives here, apart from the store that owns the database, so this
  * behaviour can be driven against a database of the caller's own.
@@ -162,6 +164,24 @@ export function withChosenCategory(
     const choice = declaration ? chosenCategory({ ...agent, ...declaration }) : null;
     return choice ? { ...agent, categories: [choice] } : agent;
   });
+}
+
+/** How old a saved reading may be and still stand in for a live search. */
+const RECENT_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * Recent readings as the indexer's list route would return them.
+ *
+ * Tags go for the same reason as above: a saved row must not outrank a live one for
+ * carrying more of its record. The category its publisher chose stays.
+ */
+export function recentListRows(readings: LastReading[], now = Date.now()): ScanAgent[] {
+  return readings
+    .filter((reading) => now - Date.parse(reading.readAt) <= RECENT_MS)
+    .map(({ agent }) => {
+      const choice = chosenCategory(agent);
+      return { ...agent, tags: undefined, categories: choice ? [choice] : undefined };
+    });
 }
 
 /** When the freshest row on this chain was read, for telling a reader how old a fallback is. */

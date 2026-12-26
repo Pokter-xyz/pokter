@@ -12,6 +12,7 @@ import {
   declarationsIn,
   newestReadingIn,
   readingIn,
+  recentListRows,
   rememberReadingIn,
   searchReadingsIn,
   topReadingsIn,
@@ -228,4 +229,20 @@ test('a list row takes the category its publisher chose from the record Pokter l
   assert.deepEqual(rows.map((row) => row.tags), [undefined, undefined, undefined, undefined, ['trading'], undefined]);
   /* One read per network, and none for a row that already says. */
   assert.deepEqual(asked, ['56:1,2,3,5', '97:1']);
+});
+
+test('only a recent reading stands in for a search, and only as the list route would show it', () => {
+  const now = Date.parse('2026-12-20T00:00:00.000Z');
+  const saved = (token_id: string, readAt: string, over: Partial<ScanAgentDetail> = {}) => ({ agent: agent({ token_id, ...over }), readAt });
+
+  const rows = recentListRows([
+    saved('1', '2026-12-19T00:00:00.000Z', { tags: ['trading', 'bot'], categories: ['finance'] }),
+    saved('2', '2026-12-13T00:00:00.000Z', { tags: [], categories: ['research'] }),
+    saved('3', '2026-12-12T23:59:59.000Z'),
+    saved('4', 'not a date'),
+  ], now);
+
+  assert.deepEqual(rows.map((row) => row.token_id), ['1', '2']);
+  assert.deepEqual(rows.map((row) => row.tags), [undefined, undefined]);
+  assert.deepEqual(rows.map((row) => row.categories), [undefined, ['research']]);
 });

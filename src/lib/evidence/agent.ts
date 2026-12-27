@@ -35,6 +35,8 @@ export const EVIDENCE_AGENT = {
   /** Nominal rather than free: some marketplaces reject an unsigned or zero price. */
   priceU: 0.01,
   deliveryWindowHours: 1,
+  /** Ways to name an agent, published on the card and quoted back when a brief names none. */
+  examples: ['56/303779', 'eip155:97:2554'],
 } as const;
 
 /**
@@ -101,7 +103,7 @@ export function evidenceCard(origin: URL, chainId?: ChainId) {
         description:
           'Give it an agent reference — "56/303779", "eip155:56:303779" or a bare token id — and it returns Pokter\'s measured record for that agent with the provenance of every field, including what Pokter has not measured.',
         tags: ['erc-8004', 'evidence', 'verification', 'bnb-chain'],
-        examples: ['56/303779', 'eip155:97:2554'],
+        examples: [...EVIDENCE_AGENT.examples],
       },
     ],
     metadata: {

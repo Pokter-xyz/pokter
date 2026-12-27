@@ -77,6 +77,24 @@ const ADDED_COLUMNS = [
   'ALTER TABLE escrow_jobs ADD COLUMN fields_read_at TEXT',
 ];
 
+/** A job last read before its deadline, or never: it may have moved since. */
+const READ_BEFORE_DEADLINE = "(e.status_read_at IS NULL OR e.status_read_at < strftime('%Y-%m-%dT%H:%M:%fZ', e.expired_at, 'unixepoch'))";
+
+/*
+ * Every delivery with money behind it, by when it was delivered. Partial and
+ * covering, so counting them reads neither the open jobs nor any task text.
+ * After the added columns, which it names.
+ */
+const DELIVERED_INDEX = `CREATE INDEX IF NOT EXISTS idx_escrow_delivered ON escrow_jobs (chain_id, provider, submitted_at, client)
+  WHERE submitted_at > 0 AND budget <> '0'`;
+
+/** One paid job an agent delivered: who paid, who was paid, and when it was delivered, in seconds. */
+export interface DeliveredHire {
+  client: string;
+  provider: string;
+  submittedAt: number;
+}
+
 export interface EscrowJob {
   chainId: number;
   jobId: number;
@@ -133,6 +151,7 @@ class QuestStore {
         if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) throw error;
       }
     }
+    this.db.exec(DELIVERED_INDEX);
   }
 
   cursor(chainId: number): JobCursor | null {
@@ -195,10 +214,13 @@ class QuestStore {
   }
 
   /**
-   * Jobs that can still change, of agent wallets or of no provider yet,
-   * least recently read first: funded or submitted; open and last read
-   * before its deadline; never re-read since its budget and provider were
-   * stored; or with its token unread, which every job has.
+   * Jobs that can still change, least recently read first. Of agent wallets
+   * or of no provider yet: funded or submitted; open and last read before
+   * its deadline; never re-read since its budget and provider were stored;
+   * or with its token unread, which every job has. Of anyone else: only a
+   * job whose delivery is not known yet and was last read before its
+   * deadline, so each stops being read soon after it (`deliveredHires`
+   * counts every seller's deliveries).
    *
    * The index reads new jobs every few minutes, so it often stores a job
    * between its creation and its funding: open, with no budget, and
@@ -210,14 +232,15 @@ class QuestStore {
     const rows = this.db
       .prepare(
         `SELECT e.* FROM escrow_jobs e
-          WHERE (e.provider = '0x0000000000000000000000000000000000000000'
-                 OR e.provider IN (SELECT wallet FROM registered_wallets WHERE chain_id = e.chain_id
-                                   UNION SELECT wallet FROM agent_wallets WHERE chain_id = e.chain_id))
-            AND (e.status IN (1, 2)
-                 OR e.fields_read_at IS NULL
-                 OR e.payment_token IS NULL
-                 OR (e.status = 0 AND (e.status_read_at IS NULL
-                                       OR e.status_read_at < strftime('%Y-%m-%dT%H:%M:%fZ', e.expired_at, 'unixepoch'))))
+          WHERE ((e.provider = '0x0000000000000000000000000000000000000000'
+                  OR e.provider IN (SELECT wallet FROM registered_wallets WHERE chain_id = e.chain_id
+                                    UNION SELECT wallet FROM agent_wallets WHERE chain_id = e.chain_id))
+                 AND (e.status IN (1, 2)
+                      OR e.fields_read_at IS NULL
+                      OR e.payment_token IS NULL
+                      OR (e.status = 0 AND ${READ_BEFORE_DEADLINE}))
+                 OR e.submitted_at IS NULL
+                 OR (e.submitted_at = 0 AND e.status IN (0, 1) AND ${READ_BEFORE_DEADLINE}))
             AND (e.status_read_at IS NULL OR e.status_read_at < ?)
           ORDER BY e.status_read_at IS NOT NULL, e.status_read_at, e.job_id DESC
           LIMIT ?`,
@@ -353,6 +376,22 @@ class QuestStore {
          ON CONFLICT (chain_id, job_id) DO UPDATE SET verdict = excluded.verdict, checked_at = excluded.checked_at`,
       )
       .run(chainId, jobId, verdict, new Date().toISOString());
+  }
+
+  /**
+   * Every paid job delivered on `chainId`, oldest first, leaving out one
+   * seller. Two ranges rather than `<>`, so the index skips that seller's
+   * rows instead of reading them: on mainnet they are 96% of all deliveries.
+   */
+  deliveredHires(chainId: number, exceptProvider: string): DeliveredHire[] {
+    const except = exceptProvider.toLowerCase();
+    const range = (compare: '<' | '>') =>
+      `SELECT client, provider, submitted_at AS submittedAt FROM escrow_jobs
+        WHERE chain_id = ? AND provider ${compare} ? AND submitted_at > 0 AND budget <> '0'`;
+    const rows = this.db
+      .prepare(`${range('<')} UNION ALL ${range('>')}`)
+      .all(chainId, except, chainId, except) as unknown as DeliveredHire[];
+    return rows.map((row) => ({ ...row })).sort((a, b) => a.submittedAt - b.submittedAt);
   }
 
   byClient(client: string): EscrowJob[] {

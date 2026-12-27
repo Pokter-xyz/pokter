@@ -157,13 +157,13 @@ export const ESCROW_STATUS_FRESH_MS = 60 * 60_000;
 const REFRESH_LIMIT = 300;
 
 /**
- * Read again the jobs of agent wallets whose status can still change.
+ * Read again the jobs whose status can still change.
  *
  * A stored row is the job as it stood when indexed, and a job indexed as
  * open may since have been given its budget and provider, funded,
- * delivered and paid. Only agents' jobs, and jobs with no provider yet,
- * are re-read, at most hourly each and least recently read first
- * (`jobsToRefresh` says which can still move). Status, delivery time,
+ * delivered and paid. Agents' jobs are followed until they are paid, and
+ * everyone else's until their deadline, at most hourly each and least
+ * recently read first (`jobsToRefresh` says which). Status, delivery time,
  * budget and provider are all taken from the read, and the token when it
  * was never read. A failed read leaves the row for the next pass.
  */

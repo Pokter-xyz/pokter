@@ -88,14 +88,14 @@ test('one wallet row per agent, so a shared wallet names every agent on it', () 
   assert.equal(store.walletOf(56, '1'), null);
 });
 
-test('agents’ jobs that can still move are read again, hourly, and nobody else’s', async () => {
+test('agents’ jobs that can still move are read again hourly, and a stranger’s once more after its deadline', async () => {
   chain[8] = { ...chain[8], status: 3, submittedAt: s(NOW + 600_000) };
   chain[10] = { ...chain[10], status: 2, submittedAt: s(NOW + 600_000) };
   reads.length = 0;
   const later = () => NOW + 2 * 3_600_000;
   const first = await refreshEscrowStatuses({ clients: { 56: reader, 97: reader }, now: later });
-  assert.deepEqual(reads.sort((a, b) => a - b), [8, 10], 'open before its deadline, and funded; not 6, open past it, nor 9, a stranger’s');
-  assert.deepEqual(first, { read: 2, changed: 2, failed: 0 });
+  assert.deepEqual(reads.sort((a, b) => a - b), [8, 9, 10], 'open before its deadline, whoever sells, and funded; not 6, nor a stranger’s 3 to 5, open past it');
+  assert.deepEqual(first, { read: 3, changed: 2, failed: 0 });
   const rows = new Map(getQuestStore().byProvider(97, W1).map((job) => [job.jobId, job]));
   assert.equal(rows.get(8)?.status, 3);
   assert.equal(rows.get(10)?.status, 2);
@@ -104,7 +104,26 @@ test('agents’ jobs that can still move are read again, hourly, and nobody else
   await refreshEscrowStatuses({ clients: { 56: reader, 97: reader }, now: () => later() + 60_000 });
   assert.deepEqual(reads, [], 'within the hour nothing is read twice');
   await refreshEscrowStatuses({ clients: { 56: reader, 97: reader }, now: () => later() + 3_660_000 });
-  assert.deepEqual(reads, [10], 'an hour on, the delivered job awaiting settlement is; settled 8 is not read again');
+  assert.deepEqual(reads, [10], 'an hour on, the delivered job awaiting settlement is; settled 8 and a stranger’s 9, past its deadline, are not read again');
+});
+
+test('a delivery by a seller Pokter does not list is learned, and counted with the rest', async () => {
+  const store = getQuestStore();
+  const buyer = '0x00000000000000000000000000000000000000cc';
+  const funded = { client: buyer, provider: STRANGER, status: 1, expiredAt: s(NOW + 3_600_000), submittedAt: 0n };
+  const stored = { chainId: 97, client: buyer, provider: STRANGER, budget: String(10n ** 16n), expiredAt: Number(funded.expiredAt), status: 1, description: '', submittedAt: 0 };
+  store.advance(97, [{ ...stored, jobId: 20 }, { ...stored, jobId: 21, budget: '0', status: 0 }], 1, 22, new Date(NOW).toISOString());
+  const buyers = () => store.deliveredHires(97, SHARED).map((hire) => hire.client);
+  assert.ok(!buyers().includes(buyer), 'funded, not delivered yet');
+
+  chain[20] = { ...funded, status: 2, submittedAt: s(NOW + 600_000) };
+  chain[21] = { ...funded, status: 0 };
+  await refreshEscrowStatuses({ clients: { 56: reader, 97: reader }, now: () => NOW + 3 * 3_600_000 });
+  const hires = store.deliveredHires(97, SHARED);
+  assert.deepEqual(hires.filter((hire) => hire.client === buyer), [{ client: buyer, provider: STRANGER, submittedAt: Number(s(NOW + 600_000)) }]);
+  assert.ok(hires.every((hire, i) => i === 0 || hires[i - 1].submittedAt <= hire.submittedAt), 'oldest first');
+  assert.ok(!hires.some((hire) => hire.provider === SHARED), 'the seller left out');
+  assert.ok(store.deliveredHires(97, STRANGER).some((hire) => hire.provider === SHARED));
 });
 
 test('an agent’s record is Pokter’s jobs and its wallet’s others, each once; a shared wallet’s are said, not counted', () => {

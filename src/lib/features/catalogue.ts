@@ -224,6 +224,12 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         cost: FREE_NO_WALLET,
       },
       {
+        name: 'Repeat buyers',
+        href: '/repeat-buyers',
+        what: 'How many wallets pay for an agent on BNB Chain each month, on any marketplace that uses the shared escrow, and how many come back.',
+        cost: FREE_NO_WALLET,
+      },
+      {
         name: 'Public API',
         href: '/developers',
         what: 'The same data as JSON, with every figure naming its source.',

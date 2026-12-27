@@ -167,6 +167,8 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
   yet).
 - [Production proof](${base}/proof): the funnel, from registered identities
   to paid jobs actually answered.
+- [Repeat buyers](${base}/repeat-buyers): wallets that paid for an agent on
+  BNB Chain's shared escrow each month, and how many had hired before.
 - [Where we were wrong](${base}/corrections): every published figure, label
   or rule that turned out to be false, what was true, and what changed.
 - [Developers](${base}/developers): the public API, the query language,

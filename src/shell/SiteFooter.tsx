@@ -21,6 +21,7 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
       { href: '/check', label: 'Check a token' },
       { href: '/watch', label: 'Venus liquidation alerts' },
       { href: '/proof', label: 'Production proof' },
+      { href: '/repeat-buyers', label: 'Repeat buyers' },
       { href: '/board', label: 'PokterBoard' },
       { href: '/rankings', label: 'Outcome rankings' },
       { href: '/leaderboard', label: 'Leaderboard' },

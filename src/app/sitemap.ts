@@ -60,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/evaluators/challenge', priority: 0.7 },
     { path: '/compare', priority: 0.5 },
     { path: '/proof', priority: 0.8 },
+    { path: '/repeat-buyers', priority: 0.7 },
     { path: '/rankings', priority: 0.8 },
     { path: '/leaderboard', priority: 0.8 },
     { path: '/agent-advantage', priority: 0.5 },

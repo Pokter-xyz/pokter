@@ -1,7 +1,7 @@
 import { getAddress, keccak256, toBytes, type Address } from 'viem';
 
 import { canonicalJson, quoteUsableForEscrow, verifyNegotiationSignature, type ContractSignatureCheck } from '@/lib/erc8183/negotiation';
-import { decodeReferenceJobDescription } from '@/lib/erc8183/job-envelope';
+import { decodeReferenceJobDescription, type ReferenceJobDescription } from '@/lib/erc8183/job-envelope';
 
 /**
  * Whether a reference-format job may be delivered, and by which agent.
@@ -83,9 +83,21 @@ export interface ReferenceDeliveryInput {
   nowMs: number;
 }
 
-const refuse = (code: ReferenceRefusal, reason: string): ReferenceDeliveryVerdict => ({ ok: false, code, reason });
+const refuse = (code: ReferenceRefusal, reason: string) => ({ ok: false as const, code, reason });
 
-export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Promise<ReferenceDeliveryVerdict> {
+export type SignedTermsVerdict =
+  | { ok: true; reference: ReferenceJobDescription; priceRaw: bigint }
+  | { ok: false; code: ReferenceRefusal; reason: string };
+
+/**
+ * Whether a reference-format description is a quote its provider really
+ * signed, for this escrow and this money.
+ *
+ * The amount is returned rather than compared, because the callers hold it
+ * to different rules: a delivery on an agent's behalf wants the exact price,
+ * an agent delivering its own job only wants at least that.
+ */
+export async function signedTermsOf(input: Pick<ReferenceDeliveryInput, 'description' | 'escrow' | 'contractSignature'> & { provider: Address }): Promise<SignedTermsVerdict> {
   const reference = decodeReferenceJobDescription(input.description);
   if (!reference) return refuse('not-reference-format', 'The description is not a reference-format quote.');
 
@@ -121,7 +133,7 @@ export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Pr
     await verifyNegotiationSignature({
       negotiationHash: String(claimedHash),
       providerSignature: String(providerSig),
-      expectedProvider: input.job.provider,
+      expectedProvider: input.provider,
       contractSignature: input.contractSignature,
       /* The chain this job settles on, which is the chain a typed-data quote must be bound to; the domain check below holds the seller's own domain to the same one. */
       typedDataChainId: input.escrow.chainId,
@@ -130,7 +142,7 @@ export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Pr
     return refuse('signature', (error as Error).message);
   }
 
-  /* The quote has to bind to this escrow, this money and this amount. */
+  /* The quote has to bind to this escrow and this money. */
   const domain = reference.quote.domain;
   if (domain && domain.chainId !== input.escrow.chainId) {
     return refuse('wrong-chain', `The quote is signed for chain ${domain.chainId}, and this job is on ${input.escrow.chainId}.`);
@@ -145,8 +157,16 @@ export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Pr
   if (!currency || !sameAddress(currency, input.escrow.paymentToken)) {
     return refuse('currency-mismatch', 'The quote is priced in a different token from the one this job is funded in.');
   }
-  if (reference.quote.priceRaw === undefined || BigInt(reference.quote.priceRaw) !== input.job.budget) {
-    return refuse('budget-mismatch', `The quote is for ${reference.quote.priceRaw ?? 'no stated price'} and the job is funded with ${input.job.budget}.`);
+  if (reference.quote.priceRaw === undefined) return refuse('budget-mismatch', 'The quote states no price.');
+  return { ok: true, reference, priceRaw: BigInt(reference.quote.priceRaw) };
+}
+
+export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Promise<ReferenceDeliveryVerdict> {
+  const signed = await signedTermsOf({ ...input, provider: input.job.provider });
+  if (!signed.ok) return signed;
+  const { reference } = signed;
+  if (signed.priceRaw !== input.job.budget) {
+    return refuse('budget-mismatch', `The quote is for ${signed.priceRaw} and the job is funded with ${input.job.budget}.`);
   }
 
   /*
@@ -158,7 +178,7 @@ export async function verifyReferenceDelivery(input: ReferenceDeliveryInput): Pr
     return refuse('funding-time-unknown', 'The funding transaction could not be read, so the quote cannot be shown to have been live when the job was funded.');
   }
   const atFunding = quoteUsableForEscrow(
-    { expiresAt: reference.quote.expiresAt, domain },
+    { expiresAt: reference.quote.expiresAt, domain: reference.quote.domain },
     input.escrow.chainId,
     new Date(input.fundedAtMs),
     input.escrow.commerce,

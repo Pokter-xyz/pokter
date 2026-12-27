@@ -123,7 +123,7 @@ export const NAV_GROUPS: NavGroup[] = [
     href: '/proof',
     links: [
       { href: '/proof', label: 'Production proof', description: 'Funded hires and receipts, checkable against the chain' },
-      { href: '/repeat-buyers', label: 'Repeat buyers', description: 'Who pays for an agent on BNB Chain each month, and who comes back' },
+      { href: '/repeat-buyers', label: 'Repeat buyers', description: 'Who hires an agent on BNB Chain, and who comes back' },
       { href: '/board', label: 'PokterBoard', description: 'Requests and reviews recorded by Agent ID holders' },
       { href: '/methodology', label: 'Methodology', description: 'How every figure on this site is counted' },
       { href: '/corrections', label: 'Corrections', description: 'What Pokter published wrongly, and when it was fixed' },

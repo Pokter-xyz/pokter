@@ -35,7 +35,7 @@ const wallet = privateKeyToAccount(KEY).address;
 const testnet = paid.find((job) => job.chainId === 97)!;
 const router = testnet.router as Hex;
 const paymentToken = testnet.paymentToken as Hex;
-const abi = [...GET_JOB_ABI, ...parseAbi(['function jobPaymentToken(uint256) view returns (address)', 'function disputeWindow() view returns (uint64)'])];
+const abi = [...GET_JOB_ABI, ...parseAbi(['function jobPaymentToken(uint256) view returns (address)', 'function disputeWindow() view returns (uint64)', 'function getAgentWallet(uint256) view returns (address)'])];
 
 let ran = 0;
 const agent = {
@@ -46,16 +46,20 @@ const agent = {
 };
 
 const TASK = 'Where should 1000 USDT earn the most?';
-const chain = { budget: 50_000_000_000_000_000n, evaluator: router, tokenReads: true, task: TASK };
+const chain = { budget: 50_000_000_000_000_000n, evaluator: router, tokenReads: true, task: TASK, identity: '1', wallets: { '1': wallet } as Record<string, Hex> };
 const asked: string[] = [];
 globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
   const body = JSON.parse(init.body) as { id: number; method: string; params: Array<{ data: Hex }> };
   asked.push(body.method);
   const reply = (fields: object) => new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, ...fields }), { headers: { 'content-type': 'application/json' } });
-  const { functionName } = decodeFunctionData({ abi, data: body.params[0]!.data });
+  const { functionName, args } = decodeFunctionData({ abi, data: body.params[0]!.data });
   if (functionName === 'disputeWindow') return reply({ result: encodeFunctionResult({ abi, functionName, result: 900n }) });
   if (functionName === 'jobPaymentToken') return chain.tokenReads ? reply({ result: encodeFunctionResult({ abi, functionName, result: paymentToken }) }) : reply({ error: { code: -32000, message: 'header not found' } });
-  const description = encodePokterJobEnvelope({ identityChainId: 97, agentTokenId: '1', category: 'yield', provider: wallet, task: chain.task });
+  if (functionName === 'getAgentWallet') {
+    const registered = chain.wallets[String(args[0])];
+    return registered ? reply({ result: encodeFunctionResult({ abi, functionName, result: registered }) }) : reply({ error: { code: -32000, message: 'header not found' } });
+  }
+  const description = encodePokterJobEnvelope({ identityChainId: 97, agentTokenId: chain.identity, category: 'yield', provider: wallet, task: chain.task });
   const job = { id: 7n, client: wallet, provider: wallet, evaluator: chain.evaluator, description, budget: chain.budget, expiredAt: BigInt(Math.floor(Date.now() / 1000) + 86_400), status: 1, hook: router, submittedAt: 0n, deliverable: `0x${'0'.repeat(64)}` as Hex };
   return reply({ result: encodeFunctionResult({ abi, functionName: 'getJob', result: job }) });
 }) as typeof fetch;
@@ -85,9 +89,24 @@ test('a job that pays the price goes on to the work', async () => {
   assert.deepEqual([...new Set(asked)], ['eth_call']);
 });
 
-test('Pokter Evidence holds a job to its own price the same way', async () => {
-  chain.task = '97/2618';
-  chain.budget = 1n;
+/* Underpaid throughout: the price is the last thing asked, so that refusal means the brief was read and the job taken as this agent's. */
+const UNDERPAID = 'This job pays 0.000000000000000001 $U and the price is 0.01 $U. Nothing was submitted; the escrow stays reclaimable.';
+const evidenceReason = async (over: Partial<typeof chain>) => {
+  Object.assign(chain, { budget: 1n, identity: '1', ...over });
   const outcome = await deliverEvidenceJob(97, '7');
-  assert.deepEqual(outcome, { status: 'refused', jobId: '7', reason: 'This job pays 0.000000000000000001 $U and the price is 0.01 $U. Nothing was submitted; the escrow stays reclaimable.' });
+  assert.equal(outcome.status, 'refused');
+  return (outcome as { reason: string }).reason;
+};
+
+test('Pokter Evidence reads an agent named in a sentence, and holds the job to its own price', async () => {
+  for (const task of ['97/2618', 'Report on agent 97/2618 (Brinkwatch), and say where each number came from.']) assert.equal(await evidenceReason({ task }), UNDERPAID);
+  assert.match(await evidenceReason({ task: 'Report on a lending agent' }), /^The brief names no agent .* the escrow stays reclaimable\.$/);
+  assert.match(await evidenceReason({ task: 'Compare 97/2618 with 97/2619' }), /more than one agent \(97\/2618, 97\/2619\)/);
+});
+
+test('Pokter Evidence leaves a trial job for another agent alone, though it is paid to the same wallet', async () => {
+  chain.wallets['2620'] = router;
+  assert.equal(await evidenceReason({ identity: '2620', task: 'Compare your answer with agent 97/2618' }), 'This job is for another agent.');
+  chain.identity = '404';
+  await assert.rejects(deliverEvidenceJob(97, '7'), /could not be read from the registry/);
 });

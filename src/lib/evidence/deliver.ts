@@ -21,7 +21,9 @@ import { altanaNetworkFor } from '@/lib/altana/client';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { readDeliverable, writeDeliverable } from '@/lib/erc8183/deliverables';
 import { jobTaskFromDescription } from '@/lib/erc8183/job-envelope';
+import { fundedPaymentProblem } from '@/lib/erc8183/job-payment-read';
 import { getErc8183Job } from '@/lib/erc8183/job-read';
+import { EVIDENCE_AGENT } from '@/lib/evidence/agent';
 import { evidenceAgentWallet } from '@/lib/evidence/negotiate';
 import { siteOrigin } from '@/lib/evidence/origin';
 import { evidenceFor, parseAgentRef } from '@/lib/evidence/report';
@@ -46,7 +48,8 @@ import { sendingTransport } from '@/lib/chain/transport';
  *
  * Nothing here trusts the message. The job is re-read from the escrow
  * and must be funded, must name this agent's own wallet as the provider,
- * and must carry a brief naming an agent: Pokter's envelope, or the signed quote alone.
+ * must carry a brief naming an agent (Pokter's envelope, or the signed
+ * quote alone), and must pay the agent's price (`job-payment`).
  * A caller who simply knows a job number cannot make the agent spend gas
  * on somebody else's work.
  */
@@ -142,6 +145,9 @@ export async function deliverEvidenceJob(
         'The brief does not name an agent to report on. Ask for one as "56/303779" or "eip155:97:2554", and the escrow is reclaimable in the meantime.',
     };
   }
+
+  const unpaid = await fundedPaymentProblem(chainId, jobIdText, job, EVIDENCE_AGENT.priceU);
+  if (unpaid) return { status: 'refused', jobId: jobIdText, reason: unpaid };
 
   const report = await evidenceFor(ref.chainId, ref.tokenId, siteOrigin().origin);
   const addresses = correctedErc8183Addresses(chainId);

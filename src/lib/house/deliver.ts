@@ -12,6 +12,7 @@ import { deliverableKey, readDeliverable, writeDeliverable } from '@/lib/erc8183
 import { disputeWindowSeconds } from '@/lib/erc8183/dispute-window';
 import { jobTaskFromDescription } from '@/lib/erc8183/job-envelope';
 import { indexIfMissing } from '@/lib/erc8183/job-identity';
+import { fundedPaymentProblem } from '@/lib/erc8183/job-payment-read';
 import { getErc8183Job } from '@/lib/erc8183/job-read';
 import { siteOrigin } from '@/lib/evidence/origin';
 
@@ -87,6 +88,8 @@ async function deliverHouseJobOnce(definition: HouseAgentDefinition, chainId: Ho
   if (brief === null) return { status: 'refused', jobId, reason: 'The job carries no readable brief.' };
   const problem = definition.check(brief);
   if (problem) return { status: 'refused', jobId, reason: `${problem.error}. ${problem.need}` };
+  const unpaid = await fundedPaymentProblem(chainId, jobId, job, definition.priceU);
+  if (unpaid) return { status: 'refused', jobId, reason: unpaid };
 
   const addresses = correctedErc8183Addresses(chainId);
   let manifest: Erc8183DeliverableManifest;

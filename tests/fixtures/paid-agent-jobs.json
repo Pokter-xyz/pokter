@@ -1,0 +1,98 @@
+[
+ {
+  "chainId": 56,
+  "jobId": "57007",
+  "agent": "gridloom",
+  "listPrice": 0.08,
+  "commerce": "0xEa4DAa3100A767e86FDed867729ae7446476EBA6",
+  "router": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+  "paymentToken": "0xcE24439F2D9C6a2289F741120FE202248B666666",
+  "job": {
+   "provider": "0x8272Ac23f4c14F578b0dd06E6754B0bc84D99c49",
+   "evaluator": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "hook": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "budget": "80000000000000000",
+   "description": "{\"version\":1,\"negotiated_at\":1792098278,\"task\":\"BTC grid with 2000 USDT for 14 days\",\"terms\":{\"deliverables\":\"A JSON assessment with assumptions and data sources.\",\"quality_standards\":\"Read-only analysis only. Execute no transaction and move no funds.\"},\"price\":\"80000000000000000\",\"currency\":\"0xcE24439F2D9C6a2289F741120FE202248B666666\",\"quote_expires_at\":1792099178,\"chain_id\":56,\"verifying_contract\":\"0xEa4DAa3100A767e86FDed867729ae7446476EBA6\",\"negotiation_hash\":\"0xdc1b5e970e42b76abe404896df3c7f7b2704a451bfca26fbd876c5504a09b167\",\"provider_sig\":\"0x27401aa74002fb0fac6d0b0e367285d55167f93ebc5e5c3cc4be8b34a0a07e9e16e72ce0596d8bed430574cc0520cbc7da56318139c221a2e1904e00f3017dd71b\"}"
+  }
+ },
+ {
+  "chainId": 56,
+  "jobId": "57097",
+  "agent": "touchstone",
+  "listPrice": 0.05,
+  "commerce": "0xEa4DAa3100A767e86FDed867729ae7446476EBA6",
+  "router": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+  "paymentToken": "0x55d398326f99059fF775485246999027B3197955",
+  "job": {
+   "provider": "0x071044a5A92F6C90cf9D08D5059921da734D19e7",
+   "evaluator": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "hook": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "budget": "50000000000000000",
+   "description": "{\"version\":1,\"negotiated_at\":1793047079,\"task\":\"Check the BNB Chain token 0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82 before a buy: is it safe to trade, and why.\",\"terms\":{\"deliverables\":\"A JSON assessment with assumptions and data sources.\",\"quality_standards\":\"Read-only analysis only. Execute no transaction and move no funds.\"},\"price\":\"50000000000000000\",\"currency\":\"0x55d398326f99059fF775485246999027B3197955\",\"quote_expires_at\":1793047979,\"chain_id\":56,\"verifying_contract\":\"0xEa4DAa3100A767e86FDed867729ae7446476EBA6\",\"negotiation_hash\":\"0x5d3bae307069b10bdd5945645289dc864f181979b37f94e26465d8da8d57233e\",\"provider_sig\":\"0xc2709575451a24e491e69500ba9c44c2c856f869901b877a7dcb407eb43f95582889cdfaa9a4cc699af559fb8e8b3aff175822827927d3a699c0addabdedbc3f1b\"}"
+  }
+ },
+ {
+  "chainId": 56,
+  "jobId": "57099",
+  "agent": "touchstone",
+  "listPrice": 0.05,
+  "commerce": "0xEa4DAa3100A767e86FDed867729ae7446476EBA6",
+  "router": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+  "paymentToken": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+  "job": {
+   "provider": "0x071044a5A92F6C90cf9D08D5059921da734D19e7",
+   "evaluator": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "hook": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "budget": "50000000000000000",
+   "description": "{\"version\":1,\"negotiated_at\":1793051303,\"task\":\"Check the BNB Chain token 0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82 before a buy: is it safe to trade, and why.\",\"terms\":{\"deliverables\":\"A JSON assessment with assumptions and data sources.\",\"quality_standards\":\"Read-only analysis only. Execute no transaction and move no funds.\"},\"price\":\"50000000000000000\",\"currency\":\"0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d\",\"quote_expires_at\":1793052203,\"chain_id\":56,\"verifying_contract\":\"0xEa4DAa3100A767e86FDed867729ae7446476EBA6\",\"negotiation_hash\":\"0xdd5379707b9002c4b6c306768fe52c5b108c9464a3421b9bd626afe11fd1002c\",\"provider_sig\":\"0x5139b70f24757b48f419b4fc3fea9444723b146bd8b107fca08051ea993c599b146bb9a64cc0e966f6beca8f8733b535f37f2396972015084e79411ee3a94bfc1b\"}"
+  }
+ },
+ {
+  "chainId": 56,
+  "jobId": "57101",
+  "agent": "touchstone",
+  "listPrice": 0.05,
+  "commerce": "0xEa4DAa3100A767e86FDed867729ae7446476EBA6",
+  "router": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+  "paymentToken": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
+  "job": {
+   "provider": "0x071044a5A92F6C90cf9D08D5059921da734D19e7",
+   "evaluator": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "hook": "0x51895229E12F9876011789B04f8698af06cCD6DA",
+   "budget": "50000000000000000",
+   "description": "{\"version\":1,\"negotiated_at\":1793053141,\"task\":\"Check the BNB Chain token 0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82 before a buy: is it safe to trade, and why.\",\"terms\":{\"deliverables\":\"A JSON assessment with assumptions and data sources.\",\"quality_standards\":\"Read-only analysis only. Execute no transaction and move no funds.\"},\"price\":\"50000000000000000\",\"currency\":\"0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d\",\"quote_expires_at\":1793054041,\"chain_id\":56,\"verifying_contract\":\"0xEa4DAa3100A767e86FDed867729ae7446476EBA6\",\"negotiation_hash\":\"0x95bf9740f259ee66f2f2edcab8088730c532b519b1764691c0e9d597dc325e57\",\"provider_sig\":\"0xd0a8266f4154578327a612e1b3787a0d5e9848bd53d9628a3b917c0243e1066371f7b73064015578fb111fd0d5aebdfc99c4782fc2a7fc21c2e5f9c5778980851c\"}"
+  }
+ },
+ {
+  "chainId": 97,
+  "jobId": "1472",
+  "agent": "gridloom",
+  "listPrice": 0.08,
+  "commerce": "0xa206c0517B6371C6638CD9e4a42Cc9f02A33B0DE",
+  "router": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+  "paymentToken": "0xc70B8741B8B07A6d61E54fd4B20f22Fa648E5565",
+  "job": {
+   "provider": "0x8272Ac23f4c14F578b0dd06E6754B0bc84D99c49",
+   "evaluator": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+   "hook": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+   "budget": "80000000000000000",
+   "description": "{\"protocol\":\"pokter-job\",\"version\":1,\"identity\":{\"chainId\":97,\"tokenId\":\"2621\",\"name\":\"Gridloom\"},\"category\":\"grid-trading\",\"provider\":\"0x8272Ac23f4c14F578b0dd06E6754B0bc84D99c49\",\"task\":\"{\\\"task\\\":\\\"Grid plan for BNB with 1000 USDT, range 900 to 1100, 8 grids. Geometric spacing. Reply with JSON only.\\\",\\\"data\\\":{\\\"suite\\\":\\\"grid-plan-2\\\",\\\"base\\\":\\\"BNB\\\",\\\"budget_usdt\\\":1000,\\\"range\\\":{\\\"lower\\\":900,\\\"upper\\\":1100},\\\"grids\\\":8,\\\"spacing\\\":\\\"geometric\\\"},\\\"requested_by\\\":\\\"Pokter correctness check\\\",\\\"pokter_check\\\":{\\\"suite\\\":\\\"grid-plan-2\\\",\\\"scenario\\\":\\\"bnb-stated-range\\\"}}\"}"
+  }
+ },
+ {
+  "chainId": 97,
+  "jobId": "1708",
+  "agent": "vice-watch",
+  "listPrice": 0.01,
+  "commerce": "0xa206c0517B6371C6638CD9e4a42Cc9f02A33B0DE",
+  "router": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+  "paymentToken": "0xc70B8741B8B07A6d61E54fd4B20f22Fa648E5565",
+  "job": {
+   "provider": "0xAF70435642B34FC94600902Af78eCAC7602a908F",
+   "evaluator": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+   "hook": "0xD7d36D66d2F1B608A0F943f722D27e3744f66F25",
+   "budget": "10000000000000000",
+   "description": "{\"version\":1,\"negotiated_at\":1793898367,\"task\":\"Give me the latest official GTA VI update. What is the currently announced release date, which platforms are confirmed, and what are the latest official announcements featured by Rockstar? Include preload dates and installation size only if you can verify them from an accessible official source. For each claim, link to the source and include its publication or update date where available, plus the time you checked it. If a source is unavailable or information is unconfirmed, say so. Do not include rumours or leaks.”\",\"terms\":{\"deliverables\":\"A JSON assessment with assumptions and data sources.\",\"quality_standards\":\"Read-only analysis only. Execute no transaction and move no funds.\",\"success_criteria\":[\"pokter-plan-check/1 spec=0x11837f36be98714b822140c901cde3ac68e38ce372e02157227218cebbf77fd5\",\"Structured delivery checked by research-plan@1.\",\"Pokter checks that each structured finding names its source and provenance.\",\"Where a report gives call and answer counts, Pokter recalculates its stated answer rate.\",\"Missing dates and sources are shown; a citation is not verification of the source or claim.\",\"External facts, completeness and the quality of conclusions are not verified.\"]},\"price\":\"10000000000000000\",\"currency\":\"0xc70B8741B8B07A6d61E54fd4B20f22Fa648E5565\",\"quote_expires_at\":1793899267,\"chain_id\":97,\"verifying_contract\":\"0xa206c0517B6371C6638CD9e4a42Cc9f02A33B0DE\",\"negotiation_hash\":\"0xf7304151e3a439e22dac71d0a7a3e4aaaaa95dea8035906e137f4613d60051f0\",\"provider_sig\":\"0x352fe6d2bec08d4b1ca3616d5193ea9e779c97f690f205c57a93827cbf9598120463a69555655cc5a8257e88abbf72e483666c2757f9630a27756a829255d9d51b\"}"
+  }
+ }
+]

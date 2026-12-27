@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 
 import { EVIDENCE_AGENT, evidenceCard } from '@/lib/evidence/agent';
+import { evidenceSubject } from '@/lib/evidence/brief';
 import { deliverEvidenceJob } from '@/lib/evidence/deliver';
 import { signEvidenceQuote } from '@/lib/evidence/negotiate';
 import { evidenceQuoteToken } from '@/lib/evidence/quote-token';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { siteOrigin } from '@/lib/evidence/origin';
-import { evidenceFor, parseAgentRef } from '@/lib/evidence/report';
+import { evidenceFor } from '@/lib/evidence/report';
 import { EVIDENCE_CHAINS, evidenceChain, quoteChainFor } from '@/lib/evidence/refs';
+import { isPriceEnquiry } from '@/lib/house/rpc-enquiry';
 import { consumeRateLimit, requestClientKey } from '@/lib/security/rate-limit';
 import type { ChainId } from '@/lib/scan/types';
 import { logAndPublic } from '@/lib/api/public-error';
@@ -122,11 +124,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       endpointChain: new URL(request.url).searchParams.get('chain'),
     });
     const askedTerms = object(data.terms);
+    /* Asked before signing, while the money is still the buyer's: a brief is priced only if it can be delivered. */
+    const brief = String(data.task_description ?? data.task ?? data.brief ?? text ?? '');
+    const subject = isPriceEnquiry(brief) ? null : evidenceSubject(brief, chainId);
+    if (subject && !subject.ok) {
+      return reply(id, { accepted: false, reason: subject.error, need: subject.need, examples: EVIDENCE_AGENT.examples });
+    }
     try {
       const quote = await signEvidenceQuote({
         chainId,
         currency: evidenceQuoteToken(chainId, data, correctedErc8183Addresses(chainId).paymentToken),
-        taskDescription: String(data.task_description ?? text ?? 'Quote an evidence report.'),
+        taskDescription: brief.trim() ? brief : 'Quote an evidence report.',
         deliverables:
           typeof askedTerms?.deliverables === 'string' ? askedTerms.deliverables : undefined,
         qualityStandards:
@@ -207,22 +215,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const raw = String(data.agent ?? data.agent_id ?? data.query ?? text ?? '').trim();
-  if (!raw) {
-    return rpcError(
-      id,
-      -32602,
-      'Name an agent, for example "56/303779" or "eip155:97:2554".',
-    );
-  }
-
-  const ref = parseAgentRef(raw, EVIDENCE_CHAINS[0] as ChainId);
-  if (!ref) {
-    return rpcError(
-      id,
-      -32602,
-      `Could not read "${raw}" as an agent on chain ${EVIDENCE_CHAINS.join(' or ')}.`,
-    );
-  }
+  const ref = evidenceSubject(raw, EVIDENCE_CHAINS[0] as ChainId);
+  if (!ref.ok) return rpcError(id, -32602, `${ref.error}. ${ref.need}`);
 
   try {
     const report = await evidenceFor(ref.chainId, ref.tokenId, siteOrigin().origin);

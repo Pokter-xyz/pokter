@@ -20,12 +20,16 @@ import { bsc, bscTestnet } from 'viem/chains';
 import { altanaNetworkFor } from '@/lib/altana/client';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { readDeliverable, writeDeliverable } from '@/lib/erc8183/deliverables';
-import { jobTaskFromDescription } from '@/lib/erc8183/job-envelope';
+import { decodePokterJobEnvelope, jobTaskFromDescription } from '@/lib/erc8183/job-envelope';
+import { fundedPaymentProblem } from '@/lib/erc8183/job-payment-read';
 import { getErc8183Job } from '@/lib/erc8183/job-read';
+import { EVIDENCE_AGENT } from '@/lib/evidence/agent';
+import { evidenceSubject } from '@/lib/evidence/brief';
 import { evidenceAgentWallet } from '@/lib/evidence/negotiate';
 import { siteOrigin } from '@/lib/evidence/origin';
-import { evidenceFor, parseAgentRef } from '@/lib/evidence/report';
+import { evidenceFor } from '@/lib/evidence/report';
 import { EVIDENCE_CHAINS } from '@/lib/evidence/refs';
+import { registeredWalletRead } from '@/lib/registry/live-agent';
 import type { ChainId } from '@/lib/scan/types';
 import { builtWithPokter } from '@/lib/brand/built-with';
 import { sendingTransport } from '@/lib/chain/transport';
@@ -46,7 +50,8 @@ import { sendingTransport } from '@/lib/chain/transport';
  *
  * Nothing here trusts the message. The job is re-read from the escrow
  * and must be funded, must name this agent's own wallet as the provider,
- * and must carry a brief naming an agent: Pokter's envelope, or the signed quote alone.
+ * must carry a brief naming an agent (Pokter's envelope, or the signed
+ * quote alone), and must pay the agent's price (`job-payment`).
  * A caller who simply knows a job number cannot make the agent spend gas
  * on somebody else's work.
  */
@@ -81,6 +86,20 @@ function submitterAccount() {
     throw new Error('ALTANA_ADMIN_KEY is not usable, so the agent cannot sign a submission.');
   }
   return privateKeyToAccount(key as Hex);
+}
+
+/**
+ * Whether a job in this wallet is for another agent. Pokter's trial jobs are
+ * paid to the same wallet and name the agent being tried in the envelope, so
+ * a brief that mentions an agent is not enough to make the job this one's.
+ * Throws when the registry does not answer: a fault to retry, not a refusal.
+ */
+async function isForAnotherAgent(description: string, wallet: Address): Promise<boolean> {
+  const identity = decodePokterJobEnvelope(description)?.identity;
+  if (!identity) return false;
+  const { answered, wallet: registered } = await registeredWalletRead(identity.chainId, identity.tokenId);
+  if (!answered) throw new Error('The agent this job names could not be read from the registry. Try again shortly.');
+  return registered !== getAddress(wallet);
 }
 
 export async function deliverEvidenceJob(
@@ -127,21 +146,18 @@ export async function deliverEvidenceJob(
     return { status: 'refused', jobId: jobIdText, reason: 'The job carries no readable brief.' };
   }
 
-  /*
-   * The brief is the buyer's own words. An evidence report needs an
-   * agent to report on, so a brief naming none is refused rather than
-   * answered with a guess — delivering the wrong agent's record would be
-   * worse than delivering nothing.
-   */
-  const ref = parseAgentRef(brief, chainId);
-  if (!ref) {
-    return {
-      status: 'refused',
-      jobId: jobIdText,
-      reason:
-        'The brief does not name an agent to report on. Ask for one as "56/303779" or "eip155:97:2554", and the escrow is reclaimable in the meantime.',
-    };
+  if (await isForAnotherAgent(job.description, wallet)) {
+    return { status: 'refused', jobId: jobIdText, reason: 'This job is for another agent.' };
   }
+
+  /* A brief naming no agent, or two, is refused rather than answered with a guess: the wrong agent's record would be worse than nothing. */
+  const ref = evidenceSubject(brief, chainId);
+  if (!ref.ok) {
+    return { status: 'refused', jobId: jobIdText, reason: `${ref.error}. ${ref.need} Nothing was submitted; the escrow stays reclaimable.` };
+  }
+
+  const unpaid = await fundedPaymentProblem(chainId, jobIdText, job, EVIDENCE_AGENT.priceU);
+  if (unpaid) return { status: 'refused', jobId: jobIdText, reason: unpaid };
 
   const report = await evidenceFor(ref.chainId, ref.tokenId, siteOrigin().origin);
   const addresses = correctedErc8183Addresses(chainId);

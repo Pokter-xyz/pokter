@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { decodeFunctionData, encodeFunctionResult, parseAbi, toHex, type Hex } from 'viem';
+import { decodeFunctionData, encodeFunctionResult, keccak256, parseAbi, toHex, type Hex } from 'viem';
 
 /*
  * The chain as a test wants the page to find it: every JSON-RPC request the
@@ -84,6 +84,12 @@ export interface MockChainState {
   disputeQuorum?: number;
   /** What the 0.05% pool charges in BNB, in wei per whole token bought. 0n: no pool sells it. Unset: the quoter is not modelled. */
   bnbPerToken?: bigint;
+  /**
+   * Set, the chain takes signed transactions: every call is priced at
+   * `gasEstimate`, and `take` is handed each one before its receipt says it
+   * succeeded, to change what the page reads next. Unset: refused.
+   */
+  accepts?: { gasEstimate: bigint; take: (serialized: Hex) => void };
 }
 
 /** One request the page made, and which node it asked. */
@@ -181,7 +187,31 @@ export async function mockChain(page: Page, chain: MockChainState) {
     throw new NotModelled();
   };
 
+  const mined = new Set<string>();
+
   const answer = (method: string, params: unknown[]): unknown => {
+    if (chain.accepts) {
+      switch (method) {
+        case 'eth_getCode':
+          return '0x';
+        case 'eth_getTransactionCount':
+          return toHex(mined.size);
+        case 'eth_estimateGas':
+          return toHex(chain.accepts.gasEstimate);
+        case 'eth_sendRawTransaction': {
+          const serialized = params[0] as Hex;
+          chain.accepts.take(serialized);
+          mined.add(keccak256(serialized));
+          return keccak256(serialized);
+        }
+        case 'eth_getTransactionReceipt':
+          if (!mined.has(String(params[0]))) return null;
+          return {
+            transactionHash: params[0], transactionIndex: '0x0', blockHash: `0x${'11'.repeat(32)}`, blockNumber: '0x100', from: ZERO, to: ZERO, contractAddress: null,
+            cumulativeGasUsed: '0x1', gasUsed: '0x1', effectiveGasPrice: '0x1', logs: [], logsBloom: `0x${'0'.repeat(512)}`, status: '0x1', type: '0x4',
+          };
+      }
+    }
     switch (method) {
       case 'eth_chainId':
         return toHex(chain.chainId);

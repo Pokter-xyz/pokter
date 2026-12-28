@@ -47,13 +47,17 @@ export function altanaFailureMessage(error: unknown, action: string): string | n
 }
 
 /**
- * The transaction a passkey action landed in. The SDK also returns a hash for
- * a transaction the network undid, so a hash alone is not success.
+ * Stops when the network undid a passkey transaction. The SDK returns that as
+ * an ordinary result, hash included, so a hash alone is not success.
  */
+export function assertNotUndone(outcome: { status?: string }, action: string): void {
+  if (outcome.status !== 'FAILED') return;
+  throw new Error(`${action} did not go through: the network undid the transaction. Only its network fee was spent. Try again.`);
+}
+
+/** The transaction a passkey action landed in, or why there is none. */
 export function landedHash(outcome: { status?: string; transactionHash?: Hex }, action: string, noHash: string): Hex {
-  if (outcome.status === 'FAILED') {
-    throw new Error(`${action} did not go through: the network undid the transaction. Only its network fee was spent. Try again.`);
-  }
+  assertNotUndone(outcome, action);
   if (!outcome.transactionHash) throw new Error(noHash);
   return outcome.transactionHash;
 }

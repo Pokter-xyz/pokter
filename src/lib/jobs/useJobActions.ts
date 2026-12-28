@@ -8,6 +8,7 @@ import {
   settleErc8183Job,
 } from '@altananetwork/sdk';
 
+import { assertNotUndone } from '@/lib/altana/failures';
 import { nativeSymbolFor } from '@/lib/network/presentation';
 import { getErc8183Job } from '@/lib/erc8183/job-read-browser';
 import { savedJobMismatch, unreadJob } from '@/lib/jobs/record-match';
@@ -263,6 +264,7 @@ export function useJobActions(initial: HiredJob) {
             { jobId: BigInt(job.jobId), action },
             { network },
           );
+          assertNotUndone(outcome, action === 'approve' ? 'The release' : 'The dispute');
           transactionHash = outcome.transactionHash ?? null;
         }
         if (action === 'approve') settleTxHash = transactionHash;
@@ -284,6 +286,7 @@ export function useJobActions(initial: HiredJob) {
             calls: [buildClaimRefundCall(job.chainId, BigInt(job.jobId))],
             chainId: job.chainId,
           });
+          assertNotUndone(outcome, 'The refund');
           reclaimTxHash = outcome.transactionHash ?? null;
         }
       }

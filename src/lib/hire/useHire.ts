@@ -9,6 +9,7 @@ import { createPublicClient, fallback, http } from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 import { formatEther, formatUnits, parseUnits } from 'viem';
 import { getErc8183DeliverableUrl, hireErc8183Agent } from '@altananetwork/sdk';
+import { assertNotUndone } from '@/lib/altana/failures';
 import { getErc8183Job } from '@/lib/erc8183/job-read-browser';
 import { ensureGas, SponsorshipRefused } from '@/lib/wallet/sponsor-client';
 
@@ -1683,6 +1684,7 @@ export function useHire({
           /* One prompt: created, registered, priced, approved and funded together, or none of it. */
           session.beforePrompt('batch');
           const outcome = await walletClient().execute({ wallet: { address: wallet.address }, signer, calls, chainId: escrowChainId });
+          assertNotUndone(outcome, 'The payment');
           /*
            * Landed whole, so the predicted job is this one. Read back that it
            * is this wallet's and which token it holds before saying so; an
@@ -1797,12 +1799,13 @@ export function useHire({
         }
 
         setSwapQuote(quote);
-        await walletClient().execute({
+        const swapped = await walletClient().execute({
           wallet: { address: wallet.address },
           signer,
           calls: buildSwapCalls(quote, paymentToken, wallet.address),
           chainId: escrowChainId,
         });
+        assertNotUndone(swapped, 'The swap');
         acquired = `${formatUnits(shortfall, 18)} $U`;
         setStage('hiring');
       }
@@ -1851,6 +1854,7 @@ export function useHire({
           { provider: providerAddress as `0x${string}`, task: committedTask, budget: budgetRaw, deadlineSeconds: deliverySeconds },
           { network: walletNetworkFor(escrowChainId) },
         );
+        assertNotUndone(outcome, 'The payment');
         const now = new Date().toISOString();
         const record: HiredJob = {
           id: crypto.randomUUID(),

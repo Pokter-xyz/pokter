@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { AltanaError } from '@altananetwork/sdk';
 
-import { failureText, landedHash } from '../src/lib/altana/failures';
+import { assertNotUndone, failureText, landedHash } from '../src/lib/altana/failures';
 import { settlementError } from '../src/lib/jobs/settlement-error';
 import { walletActionError } from '../src/lib/wallet/errors';
 
@@ -50,4 +50,10 @@ test('a transaction the network undid is not a sent transfer, even with a hash',
   assert.throws(() => landedHash({ status: 'FAILED', transactionHash: HASH }, 'The transfer', 'none'), /did not go through/);
   assert.throws(() => landedHash({ status: 'PENDING' }, 'The transfer', 'No hash came back.'), /No hash came back/);
   assert.equal(landedHash({ status: 'CONFIRMED', transactionHash: HASH }, 'The transfer', 'none'), HASH);
+});
+
+test('an undone payment stops the hire; one that landed or is still on its way does not', () => {
+  assert.throws(() => assertNotUndone({ status: 'FAILED' }, 'The payment'), /The payment did not go through: the network undid the transaction/);
+  assert.doesNotThrow(() => assertNotUndone({ status: 'CONFIRMED' }, 'The payment'));
+  assert.doesNotThrow(() => assertNotUndone({ status: 'PENDING' }, 'The payment'));
 });

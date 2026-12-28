@@ -10,11 +10,13 @@ import { cn } from '@/lib/ui/cn';
 import { markAllNotificationsRead, markNotificationRead } from '@/lib/wallet/notifications';
 import { markSavedAgentAlertsRead, toggleSavedAgent } from '@/lib/wallet/saved-agents';
 import { walletActionError } from '@/lib/wallet/errors';
-import { sendFromPasskey } from '@/lib/wallet/send';
+import { sendFromDevice } from '@/lib/wallet/device/send';
+import { sendFromPasskey, type SendPlan } from '@/lib/wallet/send';
 import { describeSendProblem, parseAmount, sendableNative } from '@/lib/wallet/send-rules';
 import { usePasskeySigner } from '@/lib/wallet/PasskeyProvider';
 import { useActiveWallet } from '@/lib/wallet/active';
 import { passkeyMoneyNote } from '@/shell/wallet/PasskeyMoneyNote';
+import { DeviceWalletNote, SaveKeyButton } from './DeviceWallet';
 import { useWalletState } from '@/shell/wallet/useWalletState';
 import { AgentAvatar } from '@/ui/Agent';
 import { Button, LinkButton } from '@/ui/Button';
@@ -402,17 +404,18 @@ function SendForm({ onSent }: { onSent: () => void }) {
       )}
       <Button
         onClick={async () => {
-          if (!w.passkey.wallet || chainId === null) return;
+          if (chainId === null) return;
+          const plan: SendPlan = { token: selected ? 'payment' : 'native', tokenAddress: selected?.address, to: to.trim() as Address, amount: raw };
           setBusy(true);
           setError(null);
           setSent(null);
           try {
-            const hash = await sendFromPasskey({
-              wallet: { address: w.passkey.wallet.address },
-              signer,
-              plan: { token: selected ? 'payment' : 'native', tokenAddress: selected?.address, to: to.trim() as Address, amount: raw },
-              chainId,
-            });
+            const hash = w.device
+              ? await sendFromDevice({ from: w.device.address, plan, chainId })
+              : w.passkey.wallet
+                ? await sendFromPasskey({ wallet: { address: w.passkey.wallet.address }, signer, plan, chainId })
+                : null;
+            if (!hash) return;
             setSent(hash);
             setAmount('');
             onSent();
@@ -472,7 +475,9 @@ export function WalletPage() {
           <Segmented label="Network" value={String(w.balances.chainId)} onChange={(value) => w.choosePasskeyChain(Number(value) as 56 | 97)} options={w.passkeyChains.map((id) => ({ value: String(id), label: shortNetworkLabel(id) }))} />
         </div>
       )}
-      {moneyNote ? (
+      {w.device ? (
+        <DeviceWalletNote record={w.device} />
+      ) : moneyNote ? (
         <Notice tone="watch" className="mb-6" title={moneyNote.title}>{moneyNote.body}</Notice>
       ) : (
         testFunds && <Notice tone="neutral" className="mb-6">{escrowMoney(97).note}</Notice>
@@ -482,7 +487,7 @@ export function WalletPage() {
         <div className="flex flex-col gap-2 rounded-[14px] border border-rule bg-raised p-5 sm:col-span-1">
           <span className="t-label">{w.mode === 'passkey' ? 'Passkey wallet' : (w.connectorName ?? 'Browser wallet')}</span>
           <AddressView address={w.address} />
-          <span className="text-[12px] text-ink-3">{w.mode === 'passkey' ? 'A smart account secured by your passkey.' : 'Signs in your browser wallet.'}</span>
+          <span className="text-[12px] text-ink-3">{w.device ? 'Your passkey is the key.' : w.mode === 'passkey' ? 'A smart account secured by your passkey.' : 'Signs in your browser wallet.'}</span>
         </div>
         {/* Every token Pokter offers for a hire on this chain, each in its own decimals; $U first. */}
         {(w.balances.tokens.length ? w.balances.tokens : [null]).map((t) => (
@@ -503,11 +508,12 @@ export function WalletPage() {
         <Button intent="secondary" size="s" onClick={w.refreshBalances} icon={<Icon.Refresh size={14} />}>
           Refresh balances
         </Button>
-        {w.mode === 'passkey' && (
+        {(w.mode === 'passkey' || w.device) && (
           <Button intent="secondary" size="s" onClick={() => setSend((v) => !v)} icon={<Icon.Send size={14} />}>
             Send tokens
           </Button>
         )}
+        {w.device && <SaveKeyButton record={w.device} />}
         {testFunds && FAUCETS && (
           <>
             <LinkButton href={FAUCETS.paymentTokenBot?.url ?? FAUCETS.paymentToken} target="_blank" intent="ghost" size="s" trailing={<Icon.ArrowUpRight size={13} />}>
@@ -525,7 +531,7 @@ export function WalletPage() {
         </p>
       )}
 
-      {send && w.mode === 'passkey' && w.balances.chainId !== null && (
+      {send && (w.mode === 'passkey' || w.device) && w.balances.chainId !== null && (
         <section className="mt-6 max-w-md rounded-[14px] border border-rule bg-raised p-5">
           {/* Keyed by network, so a token chosen on one network is never sent on the other. */}
           <SendForm key={w.balances.chainId} onSent={w.refreshBalances} />

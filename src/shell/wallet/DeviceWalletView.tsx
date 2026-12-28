@@ -1,0 +1,69 @@
+'use client';
+
+import { useState } from 'react';
+
+import { createDeviceWallet, NoDeviceKey, OlderPasskey, openDeviceWallet } from '@/lib/wallet/device/ceremony';
+import { devicePasskeyError } from '@/lib/wallet/passkey-errors';
+import { Button } from '@/ui/Button';
+import { Notice } from '@/ui/Feedback';
+import { DEVICE_MONEY_NOTE } from './PasskeyMoneyNote';
+import type { WalletState } from './useWalletState';
+
+/** Making a passkey wallet, or opening one made before, on this device or another the passkey reached. */
+export function DeviceWalletView({ w }: { w: WalletState }) {
+  const [busy, setBusy] = useState<'creating' | 'opening' | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+
+  async function run(kind: 'creating' | 'opening', act: () => Promise<unknown>) {
+    setBusy(kind);
+    setFailure(null);
+    try {
+      await act();
+      w.connectDevice();
+    } catch (cause) {
+      setFailure(cause);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <p className="text-sm leading-relaxed text-ink-2">
+        Your Face ID, fingerprint or device PIN is the key. There is no app to install and no words to write down, and
+        Pokter never sees or keeps the key. It is an ordinary wallet address, so you can take the key and use it in any
+        wallet app.
+      </p>
+      <Notice tone="watch" title={DEVICE_MONEY_NOTE.title}>{DEVICE_MONEY_NOTE.body}</Notice>
+      {failure instanceof OlderPasskey ? (
+        <Notice
+          tone="neutral"
+          title="That is your older test wallet"
+          action={
+            <Button size="s" intent="secondary" onClick={() => void w.passkey.recover()} busy={w.passkey.busy === 'recovering'}>
+              Open the older wallet
+            </Button>
+          }
+        >
+          It still works, and it opens separately. Choose a different passkey, or make a new wallet.
+        </Notice>
+      ) : failure ? (
+        <Notice tone="bad" title={failure instanceof NoDeviceKey ? 'This device cannot hold the wallet' : 'The passkey step did not finish'}>{devicePasskeyError(failure)}</Notice>
+      ) : null}
+      {w.passkey.error && <Notice tone="bad">{w.passkey.error}</Notice>}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button onClick={() => void run('creating', createDeviceWallet)} busy={busy === 'creating'} disabled={busy !== null} className="sm:flex-1">
+          Create a passkey wallet
+        </Button>
+        <Button intent="secondary" onClick={() => void run('opening', openDeviceWallet)} busy={busy === 'opening'} disabled={busy !== null} className="sm:flex-1">
+          I already have one
+        </Button>
+      </div>
+      {busy && (
+        <p className="text-[13px] text-ink-3" role="status">
+          {busy === 'creating' ? 'Your device may ask twice: once to make the passkey, once to open the wallet.' : 'Waiting for your device’s passkey prompt…'}
+        </p>
+      )}
+    </>
+  );
+}

@@ -3,7 +3,9 @@
 import type { ReactNode } from 'react';
 
 import { WalletProviders } from '@/lib/wallet/Providers';
+import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 import { ConnectProvider } from './ConnectProvider';
+import { DeviceApproval } from './DeviceApproval';
 
 /**
  * Wallet context (wagmi, react-query, passkey) plus the connect sheet.
@@ -15,6 +17,7 @@ export function WalletRoot({ children }: { children: ReactNode }) {
   return (
     <WalletProviders>
       <ConnectProvider>{children}</ConnectProvider>
+      {DEVICE_WALLET_ON && <DeviceApproval />}
     </WalletProviders>
   );
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parsePasskeyChains, passkeyActionChains, passkeyActsOn, storedPasskeyChains } from '../src/lib/wallet/passkey-networks';
+import { parsePasskeyChains, passkeyActionChains, passkeyActsOn, passkeyRealMoney, storedPasskeyChains } from '../src/lib/wallet/passkey-networks';
 
 /*
  * A passkey wallet's networks are fixed when it is made: Altana discards the
@@ -38,4 +38,11 @@ test('a wallet acts only where it was set up and the site has opened passkeys', 
   assert.equal(passkeyActsOn(null, 97, [97]), false);
   assert.deepEqual(passkeyActionChains(both, [97]), [97]);
   assert.deepEqual(passkeyActionChains(both, [97, 56]), [97, 56]);
+});
+
+test('real money is safe only in a wallet set up on BNB Chain once passkeys open there', () => {
+  assert.equal(passkeyRealMoney({ chains: [97] }, [97]), 'never');
+  assert.equal(passkeyRealMoney({ chains: [97] }, [97, 56]), 'never', 'opening BNB Chain does not add it to an old wallet');
+  assert.equal(passkeyRealMoney({ chains: [97, 56] }, [97]), 'not-yet');
+  assert.equal(passkeyRealMoney({ chains: [97, 56] }, [97, 56]), 'open');
 });

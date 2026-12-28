@@ -78,6 +78,24 @@ export function passkeyActsOn(
   return Boolean(wallet) && wallet!.chains.includes(chainId) && open.includes(chainId);
 }
 
+/**
+ * Where a passkey wallet stands with real money, which reaches its address on
+ * BNB Chain whether or not the wallet can move it there:
+ *
+ * - `open`: it can hold and spend it.
+ * - `not-yet`: it was set up on BNB Chain, but passkeys are not opened there.
+ * - `never`: it was not set up there, and cannot be any more.
+ */
+export type PasskeyRealMoney = 'open' | 'not-yet' | 'never';
+
+export function passkeyRealMoney(
+  wallet: { chains: readonly number[] },
+  open: readonly number[] = PASSKEY_ACTION_CHAINS,
+): PasskeyRealMoney {
+  if (!wallet.chains.includes(56)) return 'never';
+  return open.includes(56) ? 'open' : 'not-yet';
+}
+
 /** The networks this wallet can act on now, in the order recorded. */
 export function passkeyActionChains(
   wallet: { chains: readonly number[] } | null | undefined,

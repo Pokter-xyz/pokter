@@ -5,12 +5,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MAINNET_ESCROW, NETWORK_LABEL, IS_TESTNET, chainLabel } from '@/lib/network/presentation';
 import { enabledEscrowChains } from '@/lib/network/escrow';
 import { WALLET_NETWORK } from '@/lib/wallet/passkey';
+import { PASSKEY_SETUP_CHAINS } from '@/lib/wallet/passkey-networks';
 import { useGasSponsorship } from '@/lib/wallet/sponsor-client';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
 import { Sheet } from '@/ui/Sheet';
 import { cn } from '@/lib/ui/cn';
+import { passkeyMoneyNote } from './PasskeyMoneyNote';
 import { useWalletState } from './useWalletState';
 import { connectErrorMessage } from '@/lib/wallet/errors';
 
@@ -178,6 +180,7 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
             holds the key. If you made one before on any device synced to the same passkey account, restore it instead
             of creating a new one, or you will have two addresses.
           </p>
+          {NEW_PASSKEY_NOTE && <Notice tone="watch" title={NEW_PASSKEY_NOTE.title}>{NEW_PASSKEY_NOTE.body}</Notice>}
           {w.passkey.error && <Notice tone="bad" title="The passkey step did not finish">{w.passkey.error}</Notice>}
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button onClick={() => void w.passkey.create()} busy={passkeyBusy === 'creating'} disabled={passkeyBusy !== null} className="sm:flex-1">
@@ -207,6 +210,7 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
  * the browser wallet says it is the one for those hires, so nobody makes a
  * passkey wallet for a real-money hire and finds out after.
  */
+const NEW_PASSKEY_NOTE = passkeyMoneyNote({ chains: PASSKEY_SETUP_CHAINS });
 const PASSKEY_NETWORK_ONLY = enabledEscrowChains().some((chainId) => chainId !== WALLET_NETWORK.chainId);
 const BROWSER_WALLET_REACH = PASSKEY_NETWORK_ONLY
   ? `Needed for hires on ${chainLabel(enabledEscrowChains().find((chainId) => chainId !== WALLET_NETWORK.chainId) ?? 56)}, which use real funds, and for any token other than $U. It is the same address you use everywhere else.`

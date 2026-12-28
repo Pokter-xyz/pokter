@@ -9,7 +9,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
+import { createPasskeyError, hasNoKeyOnChain, recoverPasskeyError } from '@/lib/wallet/passkey-errors';
+import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
+import { isSetUpOn } from '@/lib/wallet/passkey-setup-check';
 import {
   passkeyRpId,
   clearStoredWallet,
@@ -21,6 +23,7 @@ import {
   setupClient,
   subscribeToWallet,
   walletClient,
+  walletNetworkFor,
   type StoredWallet,
 } from '@/lib/wallet/passkey';
 
@@ -102,13 +105,7 @@ export function PasskeyProvider({ children }: { children: React.ReactNode }) {
       };
       saveStoredWallet(stored);
     } catch (caught) {
-      // A user dismissing the OS prompt lands here; it is a choice, not a fault.
-      const message = (caught as Error).message ?? 'Passkey creation failed.';
-      setError(
-        /NotAllowed|abort/i.test(message)
-          ? 'Passkey prompt was dismissed. Nothing was created.'
-          : message,
-      );
+      setError(createPasskeyError(caught));
     } finally {
       setBusy(null);
     }
@@ -119,27 +116,14 @@ export function PasskeyProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const { result, chainId } = await recoverOnSomeNetwork();
-      /*
-       * Recorded on the network that recovered it, and only that one. A
-       * wallet made on both networks may never have acted on the second, and
-       * nothing read here can tell it apart from a wallet that was never set
-       * up there: recording a network it lacks would invite funds to an
-       * address nobody can move them from. Acting elsewhere waits until that
-       * can be read (Altana question 6 in the passkey plan).
-       */
       const stored: StoredWallet = {
         address: result.address,
         credential: result.signer.credential,
-        chains: [chainId],
+        chains: [chainId, ...(await otherNetworksOf(result.address, result.signer.credential.publicKey, chainId))],
       };
       saveStoredWallet(stored);
     } catch (caught) {
-      const message = (caught as Error).message ?? 'Recovery failed.';
-      setError(
-        /NotAllowed|abort/i.test(message)
-          ? 'No passkey was selected for Pokter.'
-          : message,
-      );
+      setError(recoverPasskeyError(caught));
     } finally {
       setBusy(null);
     }
@@ -162,23 +146,30 @@ export function PasskeyProvider({ children }: { children: React.ReactNode }) {
 
 /**
  * Recovery reads a network's key store, which holds a wallet's passkey only
- * once the wallet has acted there. The build's network is asked first, as
- * before; another setup network only when that one has no key for it, so a
- * wallet that has acted on the first is found with one prompt.
+ * once the wallet has acted there, so only networks passkeys may act on are
+ * asked. The build's network is first; another only when that one has no key
+ * for it, so a wallet that has acted on the first is found with one prompt.
  */
 async function recoverOnSomeNetwork() {
   let lastError: unknown = null;
-  for (const chainId of PASSKEY_SETUP_CHAINS as PasskeyChainId[]) {
+  for (const chainId of PASSKEY_ACTION_CHAINS) {
     try {
       const result = await walletClient().recoverFromPasskey({ chainId, rpId: passkeyRpId() });
       return { result, chainId };
     } catch (caught) {
       lastError = caught;
       /* Only "nothing registered here" moves on; a dismissed prompt or a network failure stops. */
-      if (!/no keys registered/i.test((caught as Error)?.message ?? '')) throw caught;
+      if (!hasNoKeyOnChain(caught)) throw caught;
     }
   }
   throw lastError;
+}
+
+/** The networks beside `found` that a recovered wallet was also set up on. */
+async function otherNetworksOf(address: string, publicKey: string, found: PasskeyChainId): Promise<PasskeyChainId[]> {
+  const others = PASSKEY_SETUP_CHAINS.filter((id) => id !== found);
+  const answers = await Promise.all(others.map((id) => isSetUpOn(walletNetworkFor(id), { address, publicKey })));
+  return others.filter((_, i) => answers[i]);
 }
 
 /** Signer for the connected wallet, or null when there is none. */

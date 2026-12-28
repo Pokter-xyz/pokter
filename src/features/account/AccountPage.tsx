@@ -160,7 +160,7 @@ export function AccountPage() {
               </Button>
             )}
           </div>
-          <p className="text-[12.5px] text-ink-3">Forgetting a passkey wallet only removes it from this browser. Restore it any time with the same passkey; the address and funds do not change.</p>
+          <p className="text-[12.5px] text-ink-3">Forgetting a passkey wallet only removes it from this browser. You can restore it with the same passkey once it has made a transaction; before that, it cannot be restored.</p>
         </div>
       </Section>
 

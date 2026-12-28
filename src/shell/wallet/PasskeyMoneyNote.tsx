@@ -8,11 +8,11 @@ import { passkeyRealMoney, type PasskeyRealMoney } from '@/lib/wallet/passkey-ne
  */
 export const PASSKEY_MONEY_NOTE: Record<Exclude<PasskeyRealMoney, 'open'>, { title: string; body: string }> = {
   never: {
-    title: 'Never send real money to this address',
+    title: 'Never send real money to this wallet',
     body: 'This wallet holds test tokens only. Pokter cannot move real money out of it.',
   },
   'not-yet': {
-    title: 'Don’t send real money to this address yet',
+    title: 'Don’t send real money to this wallet yet',
     body: 'This wallet holds test tokens for now. Pokter cannot move real money out of it until passkey wallets open on BNB Chain.',
   },
 };

@@ -24,6 +24,11 @@ primary_region = 'iad'
     # alone: BNB Chain opens to them with NEXT_PUBLIC_PASSKEY_CHAINS, on
     # purpose and later.
     NEXT_PUBLIC_PASSKEY_SETUP_CHAINS = '97,56'
+    # The passkey wallet whose key the device makes, offered to everyone who
+    # makes or opens one from now on. Testnet only: the code refuses 56.
+    # Without this line the site offers the older kind again, and a wallet of
+    # this kind opens only in another wallet app, with its saved key.
+    NEXT_PUBLIC_DEVICE_WALLET_CHAINS = '97'
 
 [env]
   PORT = '8080'

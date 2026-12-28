@@ -7,6 +7,7 @@ import { GITHUB_ISSUE_URL, GITHUB_REPO_URL, SECURITY_EMAIL, SUPPORT_EMAIL } from
 import { Doc, DocSection } from '@/features/content/Doc';
 import { LinkButton } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
+import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/support' },
@@ -41,7 +42,7 @@ const FAQ = [
   ['I disputed. What happens now?', 'The job stays “submitted” while the escrow policy’s voters decide, and they can only vote until the review window closes. If enough vote to reject, settling the job refunds you, and your job page offers that button. If not, the dispute fails when the window closes and the agent can be paid. Your job page shows the vote count and when the window closes.'],
   ['Why does an agent say “Not measured”?', 'Pokter has not probed it yet, or it has no endpoint to probe. That is a gap in Pokter’s coverage, not a judgement on the agent.'],
   ['How are agents reviewed?', 'Only the wallet that funded a completed job can review it: a rating out of 5 and its own words, signed by that wallet. There are no anonymous ratings, and nothing on Pokter is ordered by review scores.'],
-  ['Is my passkey wallet backed up?', 'The passkey is stored by your device or password manager, which usually syncs it. Restoring with the same passkey restores the same wallet address. Pokter cannot recover it for you.'],
+  ['Is my passkey wallet backed up?', 'The passkey is stored by your device or password manager, which usually syncs it. Restoring with the same passkey restores the same wallet address. Pokter cannot recover it for you.' + (DEVICE_WALLET_ON ? ' You can also save the wallet’s key from the wallet page, and open it in any wallet app.' : '')],
 ];
 
 export default function SupportPage() {

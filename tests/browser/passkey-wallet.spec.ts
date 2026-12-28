@@ -73,6 +73,14 @@ test.describe('making and keeping a passkey wallet', () => {
   });
 });
 
+test('the pages say this wallet pays its own network fee', async ({ page }) => {
+  for (const [path, says] of [['/', /Passkey wallets need no extension\. .*pay a small network fee in free tBNB/], ['/how-it-works', /The wallet pays its own network fee, so it needs a little tBNB/]] as const) {
+    await page.goto(path);
+    await expect(page.locator('p').filter({ hasText: says })).toHaveCount(1);
+    await expect(page.getByText(/Pokter tops (?:up|it up)/)).toHaveCount(0);
+  }
+});
+
 test.describe('hiring with a passkey wallet', () => {
   const JOB = parseAbi([
     'function createJob(address provider, address evaluator, uint256 expiredAt, string description, address hook)',

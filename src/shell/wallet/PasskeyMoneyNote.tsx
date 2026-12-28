@@ -20,7 +20,7 @@ export const PASSKEY_MONEY_NOTE: Record<Exclude<PasskeyRealMoney, 'open'>, { tit
 /** The wallet whose key the device makes: money sent to it is never stuck, but Pokter only works with test tokens in it. */
 export const DEVICE_MONEY_NOTE = {
   title: 'Test tokens only for now',
-  body: 'This wallet works on BNB Testnet while we test it. Don’t keep real money in it yet.',
+  body: 'This wallet works on BNB Testnet while we test it, and pays its own network fee in free tBNB. Don’t keep real money in it yet.',
 };
 
 export function passkeyMoneyNote(wallet: { chains: readonly number[] } | null | undefined) {

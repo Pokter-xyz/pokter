@@ -52,7 +52,7 @@ export default function HireAnAgentGuide() {
           label: 'You need',
           value: (
             <>
-              A wallet you control. On BNB Chain, a browser wallet (MetaMask, Rabby, Trust or any WalletConnect wallet) holding the payment token and a little BNB for gas. On testnet the passkey wallet works too. An assistant never needs your keys or seed phrase: it prepares the hire, and you sign it.
+              A wallet you control. On BNB Chain, a browser wallet (MetaMask, Rabby, Trust or any WalletConnect wallet) holding the payment token and a little BNB for gas. On testnet the passkey wallet works too, with test tokens and a little tBNB for the network fee. An assistant never needs your keys or seed phrase: it prepares the hire, and you sign it.
             </>
           ),
         },

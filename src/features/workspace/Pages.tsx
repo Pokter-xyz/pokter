@@ -9,6 +9,7 @@ import { CHAIN_ID, FAUCETS, NETWORK_LABEL, chainLabel, escrowMoney, nativeSymbol
 import { cn } from '@/lib/ui/cn';
 import { markAllNotificationsRead, markNotificationRead } from '@/lib/wallet/notifications';
 import { markSavedAgentAlertsRead, toggleSavedAgent } from '@/lib/wallet/saved-agents';
+import { walletActionError } from '@/lib/wallet/errors';
 import { sendFromPasskey } from '@/lib/wallet/send';
 import { describeSendProblem, parseAmount, sendableNative } from '@/lib/wallet/send-rules';
 import { usePasskeySigner } from '@/lib/wallet/PasskeyProvider';
@@ -392,7 +393,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         )}
       </Field>
       {amount && to && problem && <Notice tone="watch">{problem}</Notice>}
-      {error && <Notice tone="bad">{/reject|cancel|NotAllowed/i.test(error) ? 'You declined with your passkey. Nothing was sent.' : error}</Notice>}
+      {error && <Notice tone="bad">{error}</Notice>}
       {sent && (
         <Notice tone="ok" title="Sent">
           <TxLink hash={sent} label="View the transaction" />
@@ -415,7 +416,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
             setAmount('');
             onSent();
           } catch (cause) {
-            setError((cause as Error).message);
+            setError(walletActionError(cause, 'The transfer'));
           } finally {
             setBusy(false);
           }

@@ -20,6 +20,7 @@ import { jobAmountLabel } from '@/lib/erc8183/job-amount';
 import { getErc8183Job } from '@/lib/erc8183/job-read';
 import { assertEscrowSupportsToken, buildTokenHireCalls, nonDefaultHireToken, readJobPaymentToken } from './hire-calls';
 import { ALTANA_NETWORK, IS_TESTNET, adminSigner, altanaClient } from '@/lib/altana/client';
+import { failureText } from '@/lib/altana/failures';
 import { attributeJob } from './attribute-owners';
 import { getJobStore } from './store';
 import { isThisHire } from './hire-confirm';
@@ -96,11 +97,12 @@ const KNOWN_REVERTS: Record<string, string> = {
     'The kernel rejected fund. Budget and $U allowance were both set correctly, so this follows from registerJob having failed — an unregistered job cannot be funded.',
 };
 
-function explainRevert(message: string): string {
+function explainRevert(error: unknown): string {
+  const said = failureText(error);
   for (const [selector, explanation] of Object.entries(KNOWN_REVERTS)) {
-    if (message.includes(selector)) return `${explanation} (revert ${selector})`;
+    if (said.includes(selector)) return `${explanation} (revert ${selector})`;
   }
-  return message;
+  return (error as Error).message;
 }
 
 export class InsufficientPaymentTokenError extends Error {
@@ -311,7 +313,7 @@ export async function hireAgent(input: HireInput): Promise<HiredJob> {
   try {
     result = await client.execute({ wallet, signer, calls });
   } catch (error) {
-    throw new Error(explainRevert((error as Error).message));
+    throw new Error(explainRevert(error));
   }
 
   /*
@@ -486,7 +488,7 @@ export async function reclaimJob(jobId: string): Promise<{ jobId: string; transa
   try {
     result = await client.execute({ wallet, signer, calls: [call] });
   } catch (error) {
-    throw new Error(explainRevert((error as Error).message));
+    throw new Error(explainRevert(error));
   }
 
   /*

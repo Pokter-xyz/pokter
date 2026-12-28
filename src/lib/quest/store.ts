@@ -214,6 +214,35 @@ class QuestStore {
   }
 
   /**
+   * Up to `limit` ids the index has passed and never stored, lowest first.
+   * Ids have no gaps on chain, so a full count means none; only a short one
+   * is searched.
+   */
+  missingJobs(chainId: number, limit: number): number[] {
+    const cursor = this.cursor(chainId);
+    if (!cursor) return [];
+    const { firstJob, nextJob } = cursor;
+    const within = [chainId, firstJob, nextJob];
+    const { stored } = this.db
+      .prepare('SELECT COUNT(*) AS stored FROM escrow_jobs WHERE chain_id = ? AND job_id >= ? AND job_id < ?')
+      .get(...within) as { stored: number };
+    if (stored === nextJob - firstJob) return [];
+    const gaps = this.db
+      .prepare(
+        `WITH ids AS (SELECT ? - 1 AS job_id
+                      UNION ALL SELECT job_id FROM escrow_jobs WHERE chain_id = ? AND job_id >= ? AND job_id < ?)
+         SELECT job_id AS before, following FROM (SELECT job_id, LEAD(job_id, 1, ?) OVER (ORDER BY job_id) AS following FROM ids)
+          WHERE following > job_id + 1 ORDER BY job_id LIMIT ?`,
+      )
+      .all(firstJob, ...within, nextJob, limit) as Array<{ before: number; following: number }>;
+    const missing: number[] = [];
+    for (const gap of gaps) {
+      for (let id = gap.before + 1; id < gap.following && missing.length < limit; id += 1) missing.push(id);
+    }
+    return missing;
+  }
+
+  /**
    * Jobs that can still change, least recently read first. Of agent wallets
    * or of no provider yet: funded or submitted; open and last read before
    * its deadline; never re-read since its budget and provider were stored;

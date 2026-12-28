@@ -175,3 +175,24 @@ test('a job stored before its budget and provider were set is read again in full
   await refreshEscrowStatuses({ clients: { 56: reader, 97: reader }, now: () => NOW + 7 * 3_600_000 });
   assert.ok(!reads.includes(11) && !reads.includes(7), 'settled, and read in full: not read again');
 });
+
+test('a job the index passed without storing is read and kept, wherever the gap is', async () => {
+  const store = getQuestStore();
+  const row = (jobId: number) => ({
+    chainId: 56, jobId, client: STRANGER, provider: STRANGER, budget: '1', expiredAt: Number(s(SEPTEMBER)), status: 3, description: '', paymentToken: U, submittedAt: 1,
+  });
+  assert.deepEqual(store.missingJobs(56, 100), [], 'no index yet');
+  /* An index of jobs 3 to 9 that stored three of them: gaps at its start, middle and end. */
+  store.advance(56, [row(4), row(5), row(8)], 3, 10);
+  assert.deepEqual(store.missingJobs(56, 100), [3, 6, 7, 9]);
+  assert.deepEqual(store.missingJobs(56, 2), [3, 6]);
+
+  reads.length = 0;
+  assert.deepEqual(await backfillEscrowJobs(56, { client: reader, maxBatches: 1 }), { chainId: 56, indexed: 2, firstJob: 1, complete: true });
+  assert.deepEqual(reads, [2, 1], 'the history first, within the same allowance');
+  assert.equal((await backfillEscrowJobs(56, { client: reader })).indexed, 4);
+  assert.deepEqual(reads.slice(2), [3, 6, 7, 9], 'only what was missing');
+  assert.deepEqual({ ...store.cursor(56), updatedAt: null }, { chainId: 56, firstJob: 1, nextJob: 10, updatedAt: null }, 'the forward index keeps its place');
+  assert.equal(store.byClient('0x00000000000000000000000000000000000000c7').filter((job) => job.chainId === 56).length, 1, 'and it counts');
+  assert.equal((await backfillEscrowJobs(56, { client: reader })).indexed, 0);
+});

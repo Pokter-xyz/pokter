@@ -130,6 +130,10 @@ export async function indexEscrowJobs(
  * index free to keep up with new jobs while the history fills in, which on
  * mainnet is tens of thousands of jobs. Bounded by batches and by a
  * deadline, and a failed batch leaves the cursor where it was.
+ *
+ * Then any job inside the index that was never stored: the first indexes
+ * passed over jobs whose deadline fell before the campaign, and nothing
+ * else would ever read them.
  */
 export async function backfillEscrowJobs(
   chainId: QuestChainId,
@@ -141,11 +145,19 @@ export async function backfillEscrowJobs(
   if (!cursor) return { chainId, indexed: 0, firstJob: null, complete: false };
   let first = BigInt(cursor.firstJob);
   let indexed = 0;
-  for (let batch = 0; batch < maxBatches && first > 1n && now() < deadlineAt; batch += 1) {
+  let batch = 0;
+  for (; batch < maxBatches && first > 1n && now() < deadlineAt; batch += 1) {
     const ids: bigint[] = [];
     for (let id = first - 1n; id >= 1n && ids.length < BATCH; id -= 1n) ids.push(id);
     const rows = await readRows(client, chainId, ids);
     first = ids[ids.length - 1];
+    store.extendBack(chainId, rows, Number(first));
+    indexed += rows.length;
+  }
+  for (; batch < maxBatches && now() < deadlineAt; batch += 1) {
+    const missing = store.missingJobs(chainId, BATCH);
+    if (missing.length === 0) break;
+    const rows = await readRows(client, chainId, missing.map(BigInt));
     store.extendBack(chainId, rows, Number(first));
     indexed += rows.length;
   }

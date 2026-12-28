@@ -8,6 +8,7 @@ import { displaySymbol, knownTokens, offeredTokens } from '@/lib/network/tokens'
 import { useActiveWallet } from '@/lib/wallet/active';
 import { ESCROW_CHAIN, walletConnectConfigured } from '@/lib/wallet/config';
 import { defaultEscrowChain } from '@/lib/network/escrow';
+import { walletActionError } from '@/lib/wallet/errors';
 import { externalBalances, hasInjectedWallet } from '@/lib/wallet/external';
 import { walletClient } from '@/lib/wallet/passkey';
 import { passkeyActionChains } from '@/lib/wallet/passkey-networks';
@@ -185,7 +186,7 @@ export function useWalletState() {
     connectInjected: () => injected && connect({ connector: injected }),
     connectWalletConnect: () => walletConnect && connect({ connector: walletConnect }),
     switching,
-    switchError: switchError?.message ?? null,
+    switchError: switchError ? walletActionError(switchError, 'The network switch') : null,
     /*
      * For a wallet on a network no hire settles on. The default escrow chain
      * (mainnet once it is open), named by the same value the button reads,
@@ -206,6 +207,16 @@ export function useWalletState() {
     switchToChain: (chainId: number) => {
       if (!switchAllowed(chainId)) return;
       switchChain({ chainId: chainId as 56 | 97 });
+    },
+    /*
+     * The networks the wallet in use can be moved between, and the move. A
+     * passkey has no wallet app to ask: choosing changes which of its own
+     * networks is shown.
+     */
+    networks: active.mode === 'passkey' ? passkeyActionChains(passkey.wallet) : selectableChains(),
+    moveToNetwork: (chainId: 56 | 97) => {
+      if (active.mode === 'passkey') choosePasskeyChain(chainId);
+      else if (switchAllowed(chainId)) switchChain({ chainId });
     },
     disconnectExternal: () => disconnect(),
   };

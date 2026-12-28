@@ -7,7 +7,7 @@ import { FAUCETS, chainLabel, nativeSymbolFor } from '@/lib/network/presentation
 import { shortAddress } from '@/lib/ui/format';
 import { approve, refuse, showRequestsOn, type SignRequest, type Waiting } from '@/lib/wallet/device/approvals';
 import { unlock } from '@/lib/wallet/device/ceremony';
-import { knownContracts } from '@/lib/wallet/device/connector';
+import { knownContracts } from '@/lib/wallet/device/network';
 import { describeCalls, describeMessage, describeTypedData, type Described } from '@/lib/wallet/device/describe';
 import { readRecord } from '@/lib/wallet/device/record';
 import { devicePasskeyError } from '@/lib/wallet/passkey-errors';

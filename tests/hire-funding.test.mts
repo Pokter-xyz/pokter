@@ -84,7 +84,7 @@ test('the hire hook plans from the signed quote it funds, and records the token 
   assert.match(hook, /if \(!signedPlan\.ok\) throw new HireFailure\(signedPlan\.message, 'payment', signedPlan\.code\)/);
   assert.match(hook, /budgetRaw: outcome\.budgetRaw,\s*paymentToken: outcome\.paymentToken,\s*tokenConfirmed: outcome\.tokenConfirmed/);
   const wallet = readFileSync('src/lib/wallet/external.ts', 'utf8');
-  assert.match(wallet, /if \(!tokenHire && await supportsAtomicBatch\(account, chainId\)\)/, 'no batch for another token');
+  assert.match(wallet, /if \(\(!tokenHire \|\| provider\(\)\.ownWallet\) && await supportsAtomicBatch\(account, chainId\)\)/, 'another token is batched only by the wallet that has been tested doing it');
   assert.match(wallet, /report\(\{ step, jobId, sentHash: hash \}\);\s*(?:\/\*[^]*?\*\/\s*)?const confirmed = await raceWithChain\(read\.waitForTransactionReceipt\(\{ hash, onReplaced/, 'the hash is reported before waiting');
 });
 

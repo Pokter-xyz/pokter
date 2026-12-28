@@ -223,7 +223,7 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
 const NEW_PASSKEY_NOTE = passkeyMoneyNote({ chains: PASSKEY_SETUP_CHAINS });
 const PASSKEY_NETWORK_ONLY = enabledEscrowChains().some((chainId) => chainId !== WALLET_NETWORK.chainId);
 const BROWSER_WALLET_REACH = PASSKEY_NETWORK_ONLY
-  ? `Needed for hires on ${chainLabel(enabledEscrowChains().find((chainId) => chainId !== WALLET_NETWORK.chainId) ?? 56)}, which use real funds, and for any token other than $U. It is the same address you use everywhere else.`
+  ? `Needed for hires on ${chainLabel(enabledEscrowChains().find((chainId) => chainId !== WALLET_NETWORK.chainId) ?? 56)}, which use real funds${DEVICE_WALLET_ON ? '' : ', and for any token other than $U'}. It is the same address you use everywhere else.`
   : 'It is the same address you use everywhere else.';
 
 function Option({

@@ -1,11 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 
 import { WalletProviders } from '@/lib/wallet/Providers';
 import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 import { ConnectProvider } from './ConnectProvider';
-import { DeviceApproval } from './DeviceApproval';
+
+const DeviceApproval = dynamic(() => import('./DeviceApproval').then((module) => module.DeviceApproval), { ssr: false });
 
 /**
  * Wallet context (wagmi, react-query, passkey) plus the connect sheet.

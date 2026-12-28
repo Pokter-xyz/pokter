@@ -2,7 +2,7 @@ import { numberToHex, type Address, type Hex } from 'viem';
 
 import { transferCall, type SendPlan } from '@/lib/wallet/send';
 
-import { deviceClient, deviceProvider } from './connector';
+import { deviceClient, deviceProvider } from './network';
 import { DeviceWalletError } from './errors';
 
 /** Moves tokens out of the device wallet, through the same approval as everything else it signs. */

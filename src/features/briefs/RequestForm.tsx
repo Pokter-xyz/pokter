@@ -19,6 +19,7 @@ import { useLiveSignMessage } from '@/lib/wallet/use-live-sign-message';
 import { useLiveSwitchChain } from '@/lib/wallet/use-live-switch-chain';
 import { useConnect } from '@/shell/wallet/ConnectProvider';
 import { Button } from '@/ui/Button';
+import { Coin } from '@/ui/Coin';
 import { Notice } from '@/ui/Feedback';
 import { Field, Input, Select, Textarea } from '@/ui/Field';
 import { Icon } from '@/ui/icons';
@@ -564,10 +565,11 @@ function TokenChoice({ tokens, value, onChange }: { tokens: PaymentToken[]; valu
               title={t.address}
               onClick={() => onChange(t.address)}
               className={cn(
-                'h-8 rounded-full border px-3.5 text-[13px] font-medium transition-colors',
+                'inline-flex h-9 items-center gap-2 rounded-full border pl-2 pr-3.5 text-[13px] font-medium transition-colors',
                 on ? 'border-ink bg-ink text-paper' : 'border-rule-strong text-ink-2 hover:border-ink-3 hover:text-ink',
               )}
             >
+              <Coin symbol={displaySymbol(t)} size={20} />
               {tokenName(t)}
             </button>
           );

@@ -89,6 +89,7 @@ const serverEnv: Record<string, string> = {
   ALTANA_NETWORK: 'bnb-testnet',
   NEXT_PUBLIC_ALTANA_NETWORK: '',
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: '',
+  NEXT_PUBLIC_DEVICE_WALLET_CHAINS: '97',
   ALTANA_ADMIN_KEY: '',
   PRIVATE_KEY: '',
   SWEEP_SCHEDULER: '',

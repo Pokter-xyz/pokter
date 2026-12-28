@@ -12,6 +12,8 @@ import { walletActionError } from '@/lib/wallet/errors';
 import { externalBalances, hasInjectedWallet } from '@/lib/wallet/external';
 import { walletClient } from '@/lib/wallet/passkey';
 import { passkeyActionChains } from '@/lib/wallet/passkey-networks';
+import { DEVICE_WALLET_CHAINS, DEVICE_WALLET_ID } from '@/lib/wallet/device/chains';
+import { readRecord } from '@/lib/wallet/device/record';
 import { choosePasskeyChain, usePasskeyViewChain } from '@/lib/wallet/passkey-view';
 import { balanceScope, selectableChains, switchAllowed } from '@/lib/wallet/balance-scope';
 import { usePasskeyWallet } from '@/lib/wallet/PasskeyProvider';
@@ -75,6 +77,9 @@ export function useWalletState() {
   const injectedAvailable = hydrated && Boolean(hasInjectedWallet());
   const injected = injectedAvailable ? (connectors.find((c) => c.id === 'injected') ?? null) : null;
   const walletConnect = connectors.find((c) => c.id === 'walletConnect') ?? null;
+  const deviceConnector = connectors.find((c) => c.id === DEVICE_WALLET_ID) ?? null;
+  /** The passkey wallet whose key this device makes, when it is the one connected. */
+  const device = isConnected && connector?.id === DEVICE_WALLET_ID ? readRecord() : null;
 
   /* A passkey set up on both networks holds separate balances on each; this is the one shown. */
   const passkeyChain = usePasskeyViewChain(passkey.wallet);
@@ -104,7 +109,8 @@ export function useWalletState() {
    */
   const scope = balanceScope({ connectedChainId: chain?.id ?? null, connected: isConnected });
 
-  const externalTokens = scope.readable ? offeredTokens(scope.chainId) : [];
+  /* The device wallet shows every token Pokter knows, as an Altana passkey does: its tokens are sent out from here. */
+  const externalTokens = !scope.readable ? [] : device ? knownTokens(scope.chainId) : offeredTokens(scope.chainId);
 
   const externalBalance = useQuery({
     // Read on the chain the wallet is on, when hires can be funded there, so a
@@ -182,6 +188,9 @@ export function useWalletState() {
      */
     connectInjected: () => injected && connect({ connector: injected }),
     connectWalletConnect: () => walletConnect && connect({ connector: walletConnect }),
+    /** Null unless the connected wallet is the passkey wallet whose key this device makes. */
+    device,
+    connectDevice: () => deviceConnector && connect({ connector: deviceConnector }),
     switching,
     switchError: switchError ? walletActionError(switchError, 'The network switch') : null,
     /*
@@ -210,7 +219,7 @@ export function useWalletState() {
      * passkey has no wallet app to ask: choosing changes which of its own
      * networks is shown.
      */
-    networks: active.mode === 'passkey' ? passkeyActionChains(passkey.wallet) : selectableChains(),
+    networks: active.mode === 'passkey' ? passkeyActionChains(passkey.wallet) : device ? DEVICE_WALLET_CHAINS : selectableChains(),
     moveToNetwork: (chainId: 56 | 97) => {
       if (active.mode === 'passkey') choosePasskeyChain(chainId);
       else if (switchAllowed(chainId)) switchChain({ chainId });

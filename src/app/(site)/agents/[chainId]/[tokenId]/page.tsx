@@ -61,6 +61,7 @@ import { BuilderIdentity } from '@/features/agent/BuilderIdentity';
 import { TradesForYouCard } from '@/features/trading/TradesForYouCard';
 import { structuredProfile } from '@/features/agent/structured';
 import { hireBlocker } from '@/lib/hire/blocker';
+import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 
 export const dynamic = 'force-dynamic';
 
@@ -1280,11 +1281,11 @@ async function AgentProfileView({ id }: { id: { chainId: ChainId; tokenId: strin
                       ? `The ${chainLabel(p.escrow.chainId)} escrow funds hires in ${p.escrowTokens.map((t) => t.symbol).join(', ')}.`
                       : undefined,
                   },
-                  /* Pokter tops up gas only for a passkey wallet, which acts on CHAIN_ID and funds $U alone; every other hire's fee is the buyer's. */
+                  /* Pokter tops up gas only for the older passkey wallet, which acts on CHAIN_ID and funds $U alone; every other hire's fee is the buyer's. */
                   {
                     label: 'Network fee',
                     value: `A few cents of ${p.escrow.chainId === 56 ? 'BNB' : 'tBNB'}, paid by your wallet`,
-                    hint: p.escrow.chainId === CHAIN_ID && (p.quote.symbol ?? '$U') === '$U' ? 'Pokter tops it up for a passkey wallet that runs short.' : undefined,
+                    hint: !DEVICE_WALLET_ON && p.escrow.chainId === CHAIN_ID && (p.quote.symbol ?? '$U') === '$U' ? 'Pokter tops it up for a passkey wallet that runs short.' : undefined,
                   },
                 ]}
               />

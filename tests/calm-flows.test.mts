@@ -86,13 +86,13 @@ test('the job page puts the review date beside the status, and says "Your move" 
 
 test('a passkey wallet is offered only where it can fund the hire, and says which network it works on', () => {
   const sheet = code('shell/wallet/ConnectProvider.tsx');
-  assert.match(sheet, /tag=\{PASSKEY_NETWORK_ONLY \? `\$\{chainLabel\(WALLET_NETWORK\.chainId\)\} only` : undefined\}/);
+  assert.match(sheet, /tag=\{DEVICE_WALLET_ON \? `\$\{DEVICE_WALLET_CHAINS\.map\(chainLabel\)\.join\(' and '\)\} only` : PASSKEY_NETWORK_ONLY \? `\$\{chainLabel\(WALLET_NETWORK\.chainId\)\} only` : undefined\}/);
   assert.match(sheet, /Needed for hires on \$\{chainLabel/);
   assert.doesNotMatch(sheet, /Pokter covers the fee for hires/);
   assert.match(sheet, /\$\{sponsored \? ', and Pokter tops up its network fee when it runs short' : ''\}/);
   const hire = code('features/hire/HireFlow.tsx');
   /* Open where passkeys act and new wallets are set up (passkey-networks.ts), real funds named on mainnet. */
-  assert.match(hire, /const passkeyOpenHere = PASSKEY_ACTION_CHAINS\.includes\(escrowChainId as PasskeyChainId\) && PASSKEY_SETUP_CHAINS\.includes\(escrowChainId as PasskeyChainId\);/);
+  assert.match(hire, /const passkeyOpenHere = DEVICE_WALLET_ON \? DEVICE_WALLET_CHAINS\.includes\(escrowChainId\) : PASSKEY_ACTION_CHAINS\.includes\(escrowChainId as PasskeyChainId\) && PASSKEY_SETUP_CHAINS\.includes\(escrowChainId as PasskeyChainId\);/);
   assert.match(hire, /!passkeyOpenHere\s*\?\s*`This hire is paid\$\{escrowChainId === 56 \? ' with real funds' : ''\} on/);
   /* One way to connect from the hire, and it closes the passkey option. */
   assert.equal((hire.match(/openConnect\(/g) ?? []).length, 1);

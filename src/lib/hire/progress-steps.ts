@@ -20,7 +20,16 @@ export interface SwapStep {
  * before the list is drawn and does not change while it is on screen: a list
  * that grows under the reader is worse than either version of it.
  */
-export function externalSteps(swap: SwapStep | null): ProgressStep[] {
+export function externalSteps(swap: SwapStep | null, { onePasskeyApproval = false }: { /** The whole hire is one approval on this page, so its parts are not listed as steps of their own. */ onePasskeyApproval?: boolean } = {}): ProgressStep[] {
+  const job: ProgressStep[] = onePasskeyApproval
+    ? [{ id: 'creating', label: 'Creating and funding the job', hint: 'Approve with your passkey. One transaction.' }]
+    : [
+        { id: 'creating', label: 'Creating the job', hint: 'Approve in your wallet. This records the job and its terms.' },
+        { id: 'registering', label: 'Registering the job', hint: 'Approve in your wallet.' },
+        { id: 'budgeting', label: 'Setting the budget', hint: 'Approve in your wallet.' },
+        { id: 'approving', label: 'Approving exactly the budget', hint: 'Lets the escrow take this amount and no more.' },
+        { id: 'funding', label: 'Funding escrow', hint: 'The payment moves into escrow, not to the agent.' },
+      ];
   return [
     { id: 'quote', label: 'Getting the agent’s signed quote', hint: 'The price for this exact task, signed by its wallet.' },
     { id: 'connecting', label: 'Checking your wallet', hint: 'Making sure the right account and network are selected.' },
@@ -31,11 +40,7 @@ export function externalSteps(swap: SwapStep | null): ProgressStep[] {
           hint: swap.fromToken ? 'Two approvals: one to allow this amount, one to swap it. What you buy stays in your wallet.' : 'One approval. Anything the swap does not need is sent back.',
         }]
       : []),
-    { id: 'creating', label: 'Creating the job', hint: 'Approve in your wallet. This records the job and its terms.' },
-    { id: 'registering', label: 'Registering the job', hint: 'Approve in your wallet.' },
-    { id: 'budgeting', label: 'Setting the budget', hint: 'Approve in your wallet.' },
-    { id: 'approving', label: 'Approving exactly the budget', hint: 'Lets the escrow take this amount and no more.' },
-    { id: 'funding', label: 'Funding escrow', hint: 'The payment moves into escrow, not to the agent.' },
+    ...job,
     { id: 'confirming', label: 'Waiting for confirmation', hint: 'Usually a few seconds on BNB Chain.' },
   ];
 }

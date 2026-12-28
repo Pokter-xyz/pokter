@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, useSyncExternalStore } from 'react';
 
 import { ESCROW_NETWORKS_LABEL, MAINNET_ESCROW, NETWORK_LABEL } from '@/lib/network/presentation';
+import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 import { notificationSettings, saveNotificationSettings, subscribeToNotifications } from '@/lib/wallet/notifications';
 import { NotificationEmail } from './NotificationEmail';
 import { revokeExternalWalletAllowance } from '@/lib/wallet/external';
@@ -116,15 +117,15 @@ export function AccountPage() {
               <span className="grid size-9 place-items-center rounded-[9px] bg-sunken"><Icon.Wallet size={17} /></span>
               <div>
                 <p className="text-sm font-medium">
-                  {w.connectorName ?? 'Browser wallet'}{' '}
+                  {(!w.device && w.connectorName) || 'Browser wallet'}{' '}
                   <span className="ml-1 rounded-full bg-signal-wash px-2 py-0.5 text-[11px] font-medium text-ink">Recommended</span>{' '}
-                  {w.mode === 'external' && <span className="ml-1 text-[12px] text-ok">· signing</span>}
+                  {w.mode === 'external' && !w.device && <span className="ml-1 text-[12px] text-ok">· signing</span>}
                   {w.wrongChain && <span className="ml-1 text-[12px] text-watch">· on {w.externalChainName}</span>}
                 </p>
-                {w.externalAddress ? <Address address={w.externalAddress} /> : <p className="text-[12.5px] text-ink-3">Not connected</p>}
+                {w.externalAddress && !w.device ? <Address address={w.externalAddress} /> : <p className="text-[12.5px] text-ink-3">Not connected</p>}
               </div>
             </div>
-            {w.externalConnected ? (
+            {w.externalConnected && !w.device ? (
               <div className="flex gap-2">
                 {w.wrongChain && (
                   <Button size="s" onClick={w.switchToDefaultChain} busy={w.switching}>
@@ -141,26 +142,49 @@ export function AccountPage() {
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-rule bg-raised p-4">
-            <div className="flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-[9px] bg-sunken"><Icon.Key size={17} /></span>
-              <div>
-                <p className="text-sm font-medium">Passkey wallet {w.mode === 'passkey' && <span className="ml-1 text-[12px] text-ok">· signing</span>}</p>
-                {w.passkey.wallet ? <Address address={w.passkey.wallet.address} /> : <p className="text-[12.5px] text-ink-3">None on this device</p>}
-                <PasskeyMoneyNote wallet={w.passkey.wallet} className="mt-0.5" />
+          {DEVICE_WALLET_ON && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-rule bg-raised p-4">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-[9px] bg-sunken"><Icon.Key size={17} /></span>
+                <div>
+                  <p className="text-sm font-medium">Passkey wallet {w.device && <span className="ml-1 text-[12px] text-ok">· signing</span>}</p>
+                  {w.device ? <Address address={w.device.address} /> : <p className="text-[12.5px] text-ink-3">Not open in this browser</p>}
+                </div>
               </div>
+              {w.device ? (
+                <Button intent="ghost" size="s" onClick={w.disconnectExternal}>
+                  Sign out
+                </Button>
+              ) : (
+                <Button intent="secondary" size="s" onClick={() => openConnect()}>
+                  Create or open
+                </Button>
+              )}
             </div>
-            {w.passkey.wallet ? (
-              <Button intent="ghost" size="s" onClick={w.passkey.forget}>
-                Forget on this device
-              </Button>
-            ) : (
-              <Button intent="secondary" size="s" onClick={() => openConnect()}>
-                Create or restore
-              </Button>
-            )}
-          </div>
-          <p className="text-[12.5px] text-ink-3">Forgetting a passkey wallet only removes it from this browser. You can restore it with the same passkey once it has made a transaction; before that, it cannot be restored.</p>
+          )}
+          {(!DEVICE_WALLET_ON || w.passkey.wallet) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-rule bg-raised p-4">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-[9px] bg-sunken"><Icon.Key size={17} /></span>
+                <div>
+                  <p className="text-sm font-medium">{DEVICE_WALLET_ON ? 'Older passkey wallet' : 'Passkey wallet'} {w.mode === 'passkey' && <span className="ml-1 text-[12px] text-ok">· signing</span>}</p>
+                  {w.passkey.wallet ? <Address address={w.passkey.wallet.address} /> : <p className="text-[12.5px] text-ink-3">None on this device</p>}
+                  <PasskeyMoneyNote wallet={w.passkey.wallet} className="mt-0.5" />
+                </div>
+              </div>
+              {w.passkey.wallet ? (
+                <Button intent="ghost" size="s" onClick={w.passkey.forget}>
+                  Forget on this device
+                </Button>
+              ) : (
+                <Button intent="secondary" size="s" onClick={() => openConnect()}>
+                  Create or restore
+                </Button>
+              )}
+            </div>
+          )}
+          {DEVICE_WALLET_ON && <p className="text-[12.5px] text-ink-3">Signing out only removes the wallet from this browser. The same passkey opens it again, here or on any device the passkey is on.</p>}
+          {(!DEVICE_WALLET_ON || w.passkey.wallet) && <p className="text-[12.5px] text-ink-3">Forgetting a{DEVICE_WALLET_ON ? 'n older' : ''} passkey wallet only removes it from this browser. You can restore it with the same passkey once it has made a transaction; before that, it cannot be restored.</p>}
         </div>
       </Section>
 

@@ -32,3 +32,9 @@ export function recoverPasskeyError(caught: unknown): string {
   }
   return said(caught) || 'Recovery failed.';
 }
+
+/** Making, opening or using the passkey wallet whose key the device makes (`device/ceremony.ts`). */
+export function devicePasskeyError(caught: unknown): string {
+  if (dismissed(caught) || (caught as { name?: string } | null)?.name === 'NotAllowedError') return 'The passkey prompt was closed, or no passkey was chosen. Nothing was signed.';
+  return said(caught) || 'The passkey did not answer. Try again.';
+}

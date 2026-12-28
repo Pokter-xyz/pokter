@@ -227,7 +227,7 @@ test('an error before the wallet is asked closes the attempt and is shown; only 
   assert.equal(promptMovesMoney('batch'), true);
   assert.equal(promptMovesMoney(null), false);
   const hook = readFileSync('src/lib/hire/useHire.ts', 'utf8');
-  assert.match(hook, /if \(sentNothing && \(caught instanceof AttemptOwnershipLost \|\| caught instanceof DeadlineNotRecorded \|\| isWalletRejection\(caught\) \|\| !promptMovesMoney\(current\?\.prompt\)\)\)/, 'closed and rethrown, so the buyer sees why');
+  assert.match(hook, /if \(sentNothing && \(caught instanceof AttemptOwnershipLost \|\| caught instanceof DeadlineNotRecorded \|\| isWalletRejection\(caught\) \|\| nothingWasSent\(caught\) \|\| !promptMovesMoney\(current\?\.prompt\)\)\)/, 'closed and rethrown, so the buyer sees why');
 });
 
 test('the browser-wallet read client carries the real chain, so the $U shortfall swap quotes on 56 and 97', async () => {

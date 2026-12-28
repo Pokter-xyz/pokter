@@ -90,6 +90,8 @@ export interface ExternalHireInput {
 
 type InjectedProvider = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+  /** Set by Pokter's own passkey wallet (`device/provider.ts`). */
+  ownWallet?: true;
 };
 
 /**
@@ -769,10 +771,12 @@ export async function hireFromExternalWallet(input: ExternalHireInput): Promise<
 
   /*
    * One atomic batch only for $U. For another token the batch is the same
-   * calls, but that path has not been run end to end, so it is sent one
-   * transaction at a time (`network/hire-paths`).
+   * calls, but in other people's wallets that path has not been run end to
+   * end, so it is sent one transaction at a time (`network/hire-paths`).
+   * Pokter's own wallet has been, for every token it can pay in
+   * (tests/fork/device-wallet.fork.mts).
    */
-  if (!tokenHire && await supportsAtomicBatch(account, chainId)) {
+  if ((!tokenHire || provider().ownWallet) && await supportsAtomicBatch(account, chainId)) {
     const calls = [...predicted];
     if (allowance >= budget) calls.splice(3, 1);
     else if (allowance > 0n) calls.splice(3, 0, {

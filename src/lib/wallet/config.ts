@@ -3,6 +3,9 @@ import { bsc, bscTestnet } from 'wagmi/chains';
 import { injected } from 'wagmi/connectors/injected';
 import { walletConnect } from 'wagmi/connectors/walletConnect';
 
+import { DEVICE_WALLET_ON } from './device/chains';
+import { deviceWallet } from './device/connector';
+
 /**
  * Wallet configuration.
  *
@@ -75,6 +78,7 @@ export const wagmiConfig = createConfig({
     injected(),
     // Browser only: its storage layer needs indexedDB, which the server lacks.
     ...(WALLETCONNECT_PROJECT_ID && typeof window !== 'undefined' ? [walletConnect(walletConnectParameters(WALLETCONNECT_PROJECT_ID))] : []),
+    ...(DEVICE_WALLET_ON ? [deviceWallet()] : []),
   ],
   /*
    * Two nodes per chain. The public node sometimes refuses a receipt seconds

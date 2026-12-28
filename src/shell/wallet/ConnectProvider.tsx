@@ -12,6 +12,9 @@ import { Notice } from '@/ui/Feedback';
 import { Icon } from '@/ui/icons';
 import { Sheet } from '@/ui/Sheet';
 import { cn } from '@/lib/ui/cn';
+import { DEVICE_WALLET_CHAINS, DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
+import { useDeviceSupport } from '@/lib/wallet/device/use-support';
+import { DeviceWalletView } from './DeviceWalletView';
 import { passkeyMoneyNote } from './PasskeyMoneyNote';
 import { useWalletState } from './useWalletState';
 import { connectErrorMessage } from '@/lib/wallet/errors';
@@ -96,6 +99,7 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
 
   const passkeyBusy = w.passkey.busy;
   const sponsored = useGasSponsorship();
+  const canHold = useDeviceSupport(open);
 
   return (
     <Sheet
@@ -156,10 +160,10 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
           <Option
             icon={<Icon.Key />}
             title="Passkey wallet"
-            tag={PASSKEY_NETWORK_ONLY ? `${chainLabel(WALLET_NETWORK.chainId)} only` : undefined}
-            detail={`Face ID, Touch ID or your device PIN, with nothing to install. It funds ${IS_TESTNET ? 'test ' : ''}hires in $U${sponsored ? ', and Pokter tops up its network fee when it runs short' : ''}. Its address works only on Pokter.`}
+            tag={DEVICE_WALLET_ON ? `${DEVICE_WALLET_CHAINS.map(chainLabel).join(' and ')} only` : PASSKEY_NETWORK_ONLY ? `${chainLabel(WALLET_NETWORK.chainId)} only` : undefined}
+            detail={DEVICE_WALLET_ON ? 'Face ID, Touch ID or your device PIN, with nothing to install. An ordinary address whose key you can take anywhere.' : `Face ID, Touch ID or your device PIN, with nothing to install. It funds ${IS_TESTNET ? 'test ' : ''}hires in $U${sponsored ? ', and Pokter tops up its network fee when it runs short' : ''}. Its address works only on Pokter.`}
             onClick={() => setView('passkey')}
-            disabled={Boolean(passkeyUnavailable) || (w.ready && !w.passkey.supported)}
+            disabled={Boolean(passkeyUnavailable) || (w.ready && !w.passkey.supported) || (DEVICE_WALLET_ON && !canHold)}
             disabledReason={passkeyUnavailable ?? 'This browser cannot create passkeys.'}
           />
           {w.connectError && (
@@ -175,25 +179,31 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <p className="text-sm leading-relaxed text-ink-2">
-            A passkey wallet is a smart account on {NETWORK_LABEL} secured by a passkey on this device. Pokter never
-            holds the key. If you made one before on any device synced to the same passkey account, restore it instead
-            of creating a new one, or you will have two addresses.
-          </p>
-          {NEW_PASSKEY_NOTE && <Notice tone="watch" title={NEW_PASSKEY_NOTE.title}>{NEW_PASSKEY_NOTE.body}</Notice>}
-          {w.passkey.error && <Notice tone="bad" title="The passkey step did not finish">{w.passkey.error}</Notice>}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button onClick={() => void w.passkey.create()} busy={passkeyBusy === 'creating'} disabled={passkeyBusy !== null} className="sm:flex-1">
-              Create a passkey wallet
-            </Button>
-            <Button intent="secondary" onClick={() => void w.passkey.recover()} busy={passkeyBusy === 'recovering'} disabled={passkeyBusy !== null} className="sm:flex-1">
-              I already have one
-            </Button>
-          </div>
-          {passkeyBusy && (
-            <p className="text-[13px] text-ink-3" role="status">
-              Waiting for your device&rsquo;s passkey prompt…
-            </p>
+          {DEVICE_WALLET_ON ? (
+            <DeviceWalletView w={w} />
+          ) : (
+            <>
+              <p className="text-sm leading-relaxed text-ink-2">
+                A passkey wallet is a smart account on {NETWORK_LABEL} secured by a passkey on this device. Pokter never
+                holds the key. If you made one before on any device synced to the same passkey account, restore it instead
+                of creating a new one, or you will have two addresses.
+              </p>
+              {NEW_PASSKEY_NOTE && <Notice tone="watch" title={NEW_PASSKEY_NOTE.title}>{NEW_PASSKEY_NOTE.body}</Notice>}
+              {w.passkey.error && <Notice tone="bad" title="The passkey step did not finish">{w.passkey.error}</Notice>}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button onClick={() => void w.passkey.create()} busy={passkeyBusy === 'creating'} disabled={passkeyBusy !== null} className="sm:flex-1">
+                  Create a passkey wallet
+                </Button>
+                <Button intent="secondary" onClick={() => void w.passkey.recover()} busy={passkeyBusy === 'recovering'} disabled={passkeyBusy !== null} className="sm:flex-1">
+                  I already have one
+                </Button>
+              </div>
+              {passkeyBusy && (
+                <p className="text-[13px] text-ink-3" role="status">
+                  Waiting for your device&rsquo;s passkey prompt…
+                </p>
+              )}
+            </>
           )}
           <button type="button" onClick={() => setView('choose')} className="inline-flex items-center gap-1 self-start text-[13px] text-ink-3 hover:text-ink">
             <Icon.ChevronLeft size={14} /> Other ways to connect
@@ -213,7 +223,7 @@ function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: {
 const NEW_PASSKEY_NOTE = passkeyMoneyNote({ chains: PASSKEY_SETUP_CHAINS });
 const PASSKEY_NETWORK_ONLY = enabledEscrowChains().some((chainId) => chainId !== WALLET_NETWORK.chainId);
 const BROWSER_WALLET_REACH = PASSKEY_NETWORK_ONLY
-  ? `Needed for hires on ${chainLabel(enabledEscrowChains().find((chainId) => chainId !== WALLET_NETWORK.chainId) ?? 56)}, which use real funds, and for any token other than $U. It is the same address you use everywhere else.`
+  ? `Needed for hires on ${chainLabel(enabledEscrowChains().find((chainId) => chainId !== WALLET_NETWORK.chainId) ?? 56)}, which use real funds${DEVICE_WALLET_ON ? '' : ', and for any token other than $U'}. It is the same address you use everywhere else.`
   : 'It is the same address you use everywhere else.';
 
 function Option({

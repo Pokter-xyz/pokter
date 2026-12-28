@@ -40,6 +40,7 @@ import { DELIVERY_WINDOW_SECONDS, jobLifetimeSeconds } from '@/lib/erc8183/deadl
 import { walletActionError } from '@/lib/wallet/errors';
 import { materialQuoteChange } from './quote-change';
 import { HireFailure, isWalletRejection, type FailureLayer } from '@/lib/hire/failure';
+import { nothingWasSent } from '@/lib/wallet/device/errors';
 import { useActiveWallet } from '@/lib/wallet/active';
 import { useQuery } from '@tanstack/react-query';
 import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
@@ -1326,9 +1327,10 @@ export function useHire({
            * in the wallet, or an error before it was asked, such as a swap
            * quote — cannot have paid. Closed, and the real error is shown
            * rather than hidden behind a reconciliation that finds nothing.
-           * A fund or batch prompt stays pending: it may still be approved.
+           * A fund or batch prompt stays pending: it may still be approved,
+           * unless the wallet itself says nothing went out.
            */
-          if (sentNothing && (caught instanceof AttemptOwnershipLost || caught instanceof DeadlineNotRecorded || isWalletRejection(caught) || !promptMovesMoney(current?.prompt))) {
+          if (sentNothing && (caught instanceof AttemptOwnershipLost || caught instanceof DeadlineNotRecorded || isWalletRejection(caught) || nothingWasSent(caught) || !promptMovesMoney(current?.prompt))) {
             localSession.close();
             remote.close('nothing-sent');
             throw caught;

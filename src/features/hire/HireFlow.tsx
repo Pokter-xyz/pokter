@@ -17,6 +17,7 @@ import { feeLabel, nativeHeldLabel } from '@/lib/wallet/network-fee';
 import { useGasSponsorship } from '@/lib/wallet/sponsor-client';
 import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
 import { PASSKEY_TOKEN_HIRES } from '@/lib/network/hire-paths';
+import { DEVICE_WALLET_CHAINS, DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 import { cn } from '@/lib/ui/cn';
 import { shortAddress } from '@/lib/ui/format';
 import { formatQuotedRaw } from '@/lib/erc8183/pricing';
@@ -219,11 +220,11 @@ export function HireFlow(props: HireFlowProps) {
    * that already exists but lacks this network is refused at funding, by
    * the same rule.
    */
-  const passkeyOpenHere = PASSKEY_ACTION_CHAINS.includes(escrowChainId as PasskeyChainId) && PASSKEY_SETUP_CHAINS.includes(escrowChainId as PasskeyChainId);
+  const passkeyOpenHere = DEVICE_WALLET_ON ? DEVICE_WALLET_CHAINS.includes(escrowChainId) : PASSKEY_ACTION_CHAINS.includes(escrowChainId as PasskeyChainId) && PASSKEY_SETUP_CHAINS.includes(escrowChainId as PasskeyChainId);
   const passkeyBlocked =
     !passkeyOpenHere
-      ? `This hire is paid${escrowChainId === 56 ? ' with real funds' : ''} on ${networkLabel}, and a passkey wallet acts on ${PASSKEY_ACTION_CHAINS.map(chainLabel).join(' and ')} only. Use a browser or phone wallet.`
-      : priceSymbol !== '$U' && !PASSKEY_TOKEN_HIRES
+      ? `This hire is paid${escrowChainId === 56 ? ' with real funds' : ''} on ${networkLabel}, and a passkey wallet acts on ${(DEVICE_WALLET_ON ? DEVICE_WALLET_CHAINS : PASSKEY_ACTION_CHAINS).map(chainLabel).join(' and ')} only. Use a browser or phone wallet.`
+      : priceSymbol !== '$U' && !PASSKEY_TOKEN_HIRES && !DEVICE_WALLET_ON
         ? `A passkey wallet funds $U only, and this hire is in ${priceSymbol}. Use a browser or phone wallet.`
         : null;
   const connect = () => openConnect('to fund this job', passkeyBlocked ? { passkeyUnavailable: passkeyBlocked } : undefined);
@@ -302,7 +303,8 @@ export function HireFlow(props: HireFlowProps) {
   };
 
   const busy = hire.state === 'hiring';
-  const waitingOnWallet = useWaitingOnWallet(busy && hire.active.mode === 'external' ? hire.externalStep : null);
+  /* A passkey wallet asks on this page, so there is no app or extension to go and look in. */
+  const waitingOnWallet = useWaitingOnWallet(busy && hire.active.mode === 'external' && !hire.active.device ? hire.externalStep : null);
   const job = hire.state === 'hired' ? hire.job : null;
   const paid = job && paidReceipt(job, { agent: props.agent, task: hire.outboundTask, swap: hire.payingWith });
 
@@ -501,13 +503,14 @@ export function HireFlow(props: HireFlowProps) {
             <p className="mb-6 mt-2 text-[14px] leading-relaxed text-ink-2">Keep this page open. Each step below is reported by the wallet or the chain, not estimated.</p>
             {hire.active.mode === 'external' ? (
               <Progress
-                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null)}
+                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null, { onePasskeyApproval: hire.active.device })}
                 current={hire.externalStep ?? 'quote'}
               />
             ) : (
               <Progress steps={passkeySteps} current={passkeyCurrent} />
             )}
-            {hire.externalJobId !== null && <p className="mt-3 text-[13px] text-ink-3">Job #{hire.externalJobId.toString()} created on chain.</p>}
+            {/* A batch knows its number before it is approved, so this says which job it is, never that it exists. */}
+            {hire.externalJobId !== null && hire.externalStep !== 'creating' && <p className="mt-3 text-[13px] text-ink-3">This is job #{hire.externalJobId.toString()}.</p>}
             {waitingOnWallet && (
               <Notice tone="watch" title="Waiting for your wallet" className="mt-5">
                 If you have approved this step, Pokter is watching the chain and carries on as soon as the transaction lands. There is no need to refresh or start again. If no request appeared, open your wallet app or browser extension and look for it there.
@@ -932,7 +935,7 @@ export function HireFlow(props: HireFlowProps) {
   /** What the wallet will ask for, in order. */
   function walletSteps(): string | null {
     if (!hire.plan.ok || !walletReady) return null;
-    if (passkey) return 'Your passkey (Face ID, Touch ID or PIN), once. A swap is one more confirmation.';
+    if (passkey || hire.active.device) return 'Your passkey (Face ID, Touch ID or PIN), once. A swap is one more confirmation.';
     const first = !swap ? '' : swap.source === 'native' ? 'The swap first. Then ' : 'Twice for the swap: to let PancakeSwap take that amount and no more, then to swap it. Then ';
     const jobSteps = hire.plan.atomicAllowed ? 'the job’s transactions, as one batch or a few in a row.' : `the job’s transactions one at a time, including an approval of exactly ${hire.plan.amountLabel}.`;
     return `${first}${first ? jobSteps : jobSteps.charAt(0).toUpperCase() + jobSteps.slice(1)} A signature for the quote is not a payment.`;

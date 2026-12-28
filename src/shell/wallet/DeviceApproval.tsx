@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatEther } from 'viem';
 
 import { FAUCETS, chainLabel, nativeSymbolFor } from '@/lib/network/presentation';
 import { shortAddress } from '@/lib/ui/format';
-import { approve, refuse, subscribeToRequests, waitingRequest, type SignRequest, type Waiting } from '@/lib/wallet/device/approvals';
+import { approve, refuse, showRequestsOn, type SignRequest, type Waiting } from '@/lib/wallet/device/approvals';
 import { unlock } from '@/lib/wallet/device/ceremony';
 import { knownContracts } from '@/lib/wallet/device/connector';
 import { describeCalls, describeMessage, describeTypedData, type Described } from '@/lib/wallet/device/describe';
@@ -22,7 +22,8 @@ import { Sheet } from '@/ui/Sheet';
  * signed until Approve is pressed and the passkey answers.
  */
 export function DeviceApproval() {
-  const waiting = useSyncExternalStore(subscribeToRequests, waitingRequest, () => null);
+  const [waiting, setWaiting] = useState<Waiting | null>(null);
+  useEffect(() => showRequestsOn(setWaiting), []);
   return waiting ? <ApprovalSheet key={waiting.id} waiting={waiting} /> : null;
 }
 

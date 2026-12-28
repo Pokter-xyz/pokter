@@ -28,17 +28,22 @@ interface Entry extends Waiting {
 }
 
 
+type Screen = (waiting: Waiting | null) => void;
+
 let entries: Entry[] = [];
 let nextId = 1;
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((listener) => listener());
+/* A page can hold two wallet areas, the header's and its own. The first shows requests; the others stay blank. */
+let screens: Screen[] = [];
+const changed = () => screens.forEach((show, index) => show(index === 0 ? waitingRequest() : null));
 
-/** The sheet subscribes while it is on the page; that is also how a request knows somebody will see it. */
-export function subscribeToRequests(listener: () => void): () => void {
-  listeners.add(listener);
+/** The approval sheet registers while it is on the page, which is also how a request knows somebody will see it. */
+export function showRequestsOn(screen: Screen): () => void {
+  screens = [...screens, screen];
+  changed();
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) for (const entry of entries.splice(0)) entry.reject(new Refused());
+    screens = screens.filter((one) => one !== screen);
+    if (screens.length === 0) for (const entry of entries.splice(0)) entry.reject(new Refused());
+    changed();
   };
 }
 
@@ -47,7 +52,7 @@ export function waitingRequest(): Waiting | null {
 }
 
 export function askToSign<T>(request: SignRequest, sign: (account: PrivateKeyAccount) => Promise<T>): Promise<T> {
-  if (listeners.size === 0) return Promise.reject(new DeviceWalletError('Your passkey wallet cannot ask for approval on this page. Reload it and try again.'));
+  if (screens.length === 0) return Promise.reject(new DeviceWalletError('Your passkey wallet cannot ask for approval on this page. Reload it and try again.'));
   return new Promise<T>((resolve, reject) => {
     entries.push({ id: nextId++, request, sign, resolve: resolve as (value: unknown) => void, reject });
     changed();

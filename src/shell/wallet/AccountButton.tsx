@@ -251,7 +251,7 @@ export function AccountButton({ compact }: { compact?: boolean }) {
               <span className="text-ink-3">
                 <Icon.Logout size={16} />
               </span>
-              {w.mode === 'external' ? 'Disconnect' : 'Sign out of this device'}
+              {w.mode === 'external' && !w.device ? 'Disconnect' : 'Sign out of this device'}
             </button>
           </nav>
         </div>

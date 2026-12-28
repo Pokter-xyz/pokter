@@ -5,7 +5,7 @@ import { keccak256, parseTransaction, recoverMessageAddress, recoverTransactionA
 import { recoverAuthorizationAddress } from 'viem/utils';
 import { privateKeyToAccount } from 'viem/accounts';
 
-import { approve, askToSign, refuse, subscribeToRequests, waitingRequest, type SignRequest } from '../src/lib/wallet/device/approvals';
+import { approve, askToSign, refuse, showRequestsOn, waitingRequest, type SignRequest } from '../src/lib/wallet/device/approvals';
 import { batchStanding, DELEGATED_CODE, DELEGATOR } from '../src/lib/wallet/device/batch';
 import { createDeviceProvider } from '../src/lib/wallet/device/provider';
 
@@ -68,7 +68,7 @@ describe('the passkey wallet as a provider', () => {
   it('sends a whole hire as one transaction to itself, naming the batch contract the first time', async () => {
     const { provider, sent } = wallet();
     const { id } = (await provider.request(batch([call, call]))) as { id: Hex };
-    const tx = parseTransaction(sent[0]) as { type: string; to: string; nonce: number; authorizationList: { address: Hex; chainId: number; nonce: number; r: Hex; s: Hex; yParity: number }[] };
+    const tx = parseTransaction(sent[0]) as unknown as { type: string; to: string; nonce: number; authorizationList: { address: Hex; chainId: number; nonce: number; r: Hex; s: Hex; yParity: number }[] };
     assert.equal(id, keccak256(sent[0]));
     assert.equal(tx.type, 'eip7702');
     assert.equal(tx.to.toLowerCase(), owner.address.toLowerCase());
@@ -144,7 +144,7 @@ describe('approving a request', () => {
   });
 
   it('signs only after the passkey opens, and survives a prompt that was closed', async () => {
-    leave = subscribeToRequests(() => {});
+    leave = showRequestsOn(() => {});
     let signed = 0;
     const result = askToSign(request, async (account) => { signed += 1; return account.address; });
     const { id } = waitingRequest()!;
@@ -157,7 +157,7 @@ describe('approving a request', () => {
   });
 
   it('never signs a request cancelled while the passkey was open', async () => {
-    leave = subscribeToRequests(() => {});
+    leave = showRequestsOn(() => {});
     let signed = 0;
     const result = askToSign(request, async () => { signed += 1; });
     const { id } = waitingRequest()!;
@@ -167,8 +167,22 @@ describe('approving a request', () => {
     assert.equal(signed, 0);
   });
 
+  it('shows on one screen only, and moves to the next when that one goes', async () => {
+    const seen: Record<string, number | null> = {};
+    const closeHeader = showRequestsOn((waiting) => { seen.header = waiting?.id ?? null; });
+    leave = showRequestsOn((waiting) => { seen.page = waiting?.id ?? null; });
+    const refused = assert.rejects(askToSign(request, async () => 'signed'), { code: 4001 });
+    const { id } = waitingRequest()!;
+    assert.deepEqual(seen, { header: id, page: null });
+    closeHeader();
+    assert.equal(seen.page, id);
+    refuse(id);
+    await refused;
+    assert.equal(seen.page, null);
+  });
+
   it('refuses what is waiting when the screen goes away', async () => {
-    const gone = subscribeToRequests(() => {});
+    const gone = showRequestsOn(() => {});
     leave = () => {};
     const refused = assert.rejects(askToSign(request, async () => 'signed'), { code: 4001 });
     gone();

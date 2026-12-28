@@ -3,6 +3,7 @@ import type { PrivateKeyAccount } from 'viem/accounts';
 
 import type { SignRequest } from './approvals';
 import { batchStanding, DELEGATED_CODE, DELEGATION_GAS, DELEGATOR, encodeBatch, type BatchCall } from './batch';
+import { DeviceWalletError } from './errors';
 
 /*
  * The device wallet as an EIP-1193 provider, so hiring, requests, reviews
@@ -16,14 +17,10 @@ export interface DeviceProviderOptions {
   address: () => Address | null;
   ask: <T>(request: SignRequest, sign: (account: PrivateKeyAccount) => Promise<T>) => Promise<T>;
   client: (chainId: number) => PublicClient;
+  /** The token of the job these calls pay for, read from the escrow; null when they pay for none, or it could not be read. */
+  jobToken: (chainId: number, calls: readonly BatchCall[]) => Promise<Address | null>;
   /** The networks it works on, the first being where it starts. */
   chains: readonly number[];
-}
-
-export class ProviderError extends Error {
-  constructor(readonly code: number, message: string) {
-    super(message);
-  }
 }
 
 type Wire = { to?: Address; data?: Hex; value?: Hex };
@@ -40,15 +37,15 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
 
   function owner(claimed?: unknown): Address {
     const address = options.address();
-    if (!address) throw new ProviderError(4100, 'This passkey wallet is not open in this browser. Connect it again.');
-    if (typeof claimed === 'string' && claimed.toLowerCase() !== address.toLowerCase()) throw new ProviderError(4100, 'That request is for a different wallet. Nothing was signed.');
+    if (!address) throw new DeviceWalletError('This passkey wallet is not open in this browser. Connect it again.');
+    if (typeof claimed === 'string' && claimed.toLowerCase() !== address.toLowerCase()) throw new DeviceWalletError('That request is for a different wallet. Nothing was signed.');
     return address;
   }
 
   function readCalls(list: readonly Wire[]): BatchCall[] {
-    if (list.length < 1 || list.length > MAX_CALLS) throw new ProviderError(-32602, `A request holds between 1 and ${MAX_CALLS} calls.`);
+    if (list.length < 1 || list.length > MAX_CALLS) throw new DeviceWalletError(`A request holds between 1 and ${MAX_CALLS} calls.`);
     return list.map(({ to, data, value }) => {
-      if (!to) throw new ProviderError(4200, 'This wallet does not deploy contracts.');
+      if (!to) throw new DeviceWalletError('This wallet does not deploy contracts.', 4200);
       return { to, data: data ?? '0x', value: value ? hexToBigInt(value) : 0n };
     });
   }
@@ -64,16 +61,20 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
     const read = options.client(on);
     const batch = calls.length > 1;
     const standing = batch ? batchStanding(await read.getCode({ address: from })) : 'ready';
-    if (standing === 'other-code') throw new ProviderError(5760, 'This address already runs other wallet code, so its steps are sent one at a time.');
+    if (standing === 'other-code') throw new DeviceWalletError('This address already runs other wallet code, so its steps are sent one at a time.');
     const delegates = standing === 'needs-delegation';
     const tx = batch ? { to: from, data: encodeBatch(calls), value: 0n } : calls[0];
-    const [gas, gasPrice, balanceWei] = await Promise.all([
-      gasAsked ?? read.estimateGas({ account: from, ...tx, ...(delegates ? { stateOverride: [{ address: from, code: DELEGATED_CODE }] } : {}) }).then((estimate) => withHeadroom(estimate + (delegates ? DELEGATION_GAS : 0n))),
+    const estimate = () => read.estimateGas({ account: from, ...tx, ...(delegates ? { stateOverride: [{ address: from, code: DELEGATED_CODE }] } : {}) });
+    const [gas, gasPrice, balanceWei, jobToken] = await Promise.all([
+      gasAsked ?? estimate().then((used) => withHeadroom(used + (delegates ? DELEGATION_GAS : 0n))),
       read.getGasPrice(),
       read.getBalance({ address: from }),
+      options.jobToken(on, calls),
     ]);
-    const request: SignRequest = { kind: 'calls', chainId: on, calls, feeWei: gas * gasPrice, balanceWei, delegates };
+    const request: SignRequest = { kind: 'calls', chainId: on, calls, feeWei: gas * gasPrice, balanceWei, jobToken };
     return options.ask(request, async (account) => {
+      /* A batch names the next job number. If somebody took it while the sheet was up, stop here, before a fee is spent. */
+      if (batch) await estimate().catch(() => { throw new DeviceWalletError('Something changed on chain while this was waiting, so it was not sent. Nothing moved. Try again.'); });
       const nonce = await read.getTransactionCount({ address: from, blockTag: 'pending' });
       const base = { chainId: on, nonce, gas, maxFeePerGas: gasPrice, maxPriorityFeePerGas: gasPrice, ...tx };
       const signed = delegates
@@ -96,7 +97,7 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
   /** EIP-5792. The id is the transaction's hash, so a batch can still be followed after a reload. */
   async function sendCalls(request: { from?: string; chainId?: Hex; calls?: Wire[] }): Promise<{ id: Hex }> {
     owner(request?.from);
-    if (request.chainId && Number(request.chainId) !== chainId) throw new ProviderError(5710, 'This wallet is on another network. Switch it first.');
+    if (request.chainId && Number(request.chainId) !== chainId) throw new DeviceWalletError('This wallet is on another network. Switch it first.');
     return { id: await send(readCalls(request.calls ?? [])) };
   }
 
@@ -107,7 +108,7 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
 
   function switchTo(wanted: unknown): null {
     const target = Number((wanted as { chainId?: Hex } | undefined)?.chainId);
-    if (!options.chains.includes(target)) throw new ProviderError(4902, 'This passkey wallet works on BNB Testnet only for now. Use a browser or phone wallet for BNB Chain.');
+    if (!options.chains.includes(target)) throw new DeviceWalletError('This passkey wallet works on BNB Testnet only for now. Use a browser or phone wallet for BNB Chain.', 4902);
     if (target !== chainId) {
       chainId = target;
       emit('chainChanged', numberToHex(chainId));
@@ -119,7 +120,7 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
     owner(claimed);
     const typed = (typeof given === 'string' ? JSON.parse(given) : given) as Record<string, unknown> & { domain?: { chainId?: number | string } };
     const forChain = typed.domain?.chainId;
-    if (forChain !== undefined && !options.chains.includes(Number(forChain))) throw new ProviderError(4901, 'That signature is for a network this passkey wallet does not work on. Nothing was signed.');
+    if (forChain !== undefined && !options.chains.includes(Number(forChain))) throw new DeviceWalletError('That signature is for a network this passkey wallet does not work on. Nothing was signed.');
     return options.ask({ kind: 'typed-data', chainId, typed }, (account) => {
       /* viem works out the domain's type itself and refuses to be told it. */
       const types = Object.fromEntries(Object.entries((typed.types ?? {}) as Record<string, unknown>).filter(([name]) => name !== 'EIP712Domain'));
@@ -161,11 +162,13 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
         return signTyped(given[0], given[1]);
       default:
         if (READS.has(method)) return options.client(chainId).request({ method, params: given } as never);
-        throw new ProviderError(4200, `This passkey wallet does not support ${method}.`);
+        throw new DeviceWalletError(`This passkey wallet does not support ${method}.`, 4200);
     }
   }
 
   return {
+    /** Tells the hire path this is Pokter's own wallet, which batches a hire in any token (`external.ts`). */
+    ownWallet: true as const,
     request,
     on: (event: string, listener: Listener) => void listeners.set(event, (listeners.get(event) ?? new Set<Listener>()).add(listener)),
     removeListener: (event: string, listener: Listener) => void listeners.get(event)?.delete(listener),

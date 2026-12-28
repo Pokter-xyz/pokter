@@ -45,3 +45,13 @@ export function saveRecord(record: DeviceWalletRecord, to: Store | null = store(
     /* Private window: kept for this page only. */
   }
 }
+
+/** Signs out of this browser. The wallet itself stays with the passkey, which opens it again. */
+export function forgetRecord(from: Store | null = store()): void {
+  unsaved = null;
+  try {
+    from?.removeItem(KEY);
+  } catch {
+    /* Nothing was kept. */
+  }
+}

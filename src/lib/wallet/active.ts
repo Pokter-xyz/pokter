@@ -5,6 +5,7 @@ import { useAccount } from 'wagmi';
 
 import { usePasskeyWallet } from '@/lib/wallet/PasskeyProvider';
 import { isEscrowChain } from '@/lib/network/escrow';
+import { DEVICE_WALLET_CHAINS, DEVICE_WALLET_ID } from '@/lib/wallet/device/chains';
 import { passkeyActsOn } from '@/lib/wallet/passkey-networks';
 
 export type WalletMode = 'passkey' | 'external';
@@ -38,7 +39,10 @@ export interface ActiveWallet {
  */
 export function useActiveWallet(escrowChainId?: number): ActiveWallet {
   const passkey = usePasskeyWallet();
-  const { address, isConnected, chain } = useAccount();
+  const { address, isConnected: connected, chain, connector } = useAccount();
+  /* The device wallet has networks it does not work on, and no app to switch it in: there, it is a passkey wallet that cannot act. */
+  const deviceUnsupported = connected && connector?.id === DEVICE_WALLET_ID && escrowChainId !== undefined && !DEVICE_WALLET_CHAINS.includes(escrowChainId);
+  const isConnected = connected && !deviceUnsupported;
 
   // A hire asks for the chain it funds on. Everywhere else the wallet only
   // identifies the buyer, so any escrow chain hires can be funded on will do:
@@ -47,7 +51,7 @@ export function useActiveWallet(escrowChainId?: number): ActiveWallet {
     isConnected && (escrowChainId === undefined ? !chain || !isEscrowChain(chain.id) : chain?.id !== escrowChainId),
   );
   /* A passkey acts on a network it was set up on and the site has opened (`passkeyActsOn`). */
-  const passkeyUnsupported = Boolean(passkey.wallet) && escrowChainId !== undefined && !passkeyActsOn(passkey.wallet, escrowChainId);
+  const passkeyUnsupported = deviceUnsupported || Boolean(passkey.wallet) && escrowChainId !== undefined && !passkeyActsOn(passkey.wallet, escrowChainId);
 
   if (isConnected && address && !wrongChain) {
     return { mode: 'external', address, wrongChain: false, passkeyUnsupported };

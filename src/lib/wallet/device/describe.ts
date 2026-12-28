@@ -200,8 +200,9 @@ export function describeTypedData(typed: TypedData, walletChainId: number): Desc
       known: paymentTokenAt(chainId, token) !== null,
     };
   }
-  if (/permit/i.test(typed.primaryType ?? '')) {
-    return { title: 'Let another address take your tokens', lines: ['Pokter does not recognise this request. Approve it only if you know why it is asked.'], known: false };
+  /* Only Pokter's own typed data is known to move nothing. Permits, orders and the rest can hand tokens over, so they are never called safe. */
+  if (typed.domain?.name !== 'Pokter') {
+    return { title: `Sign ${typed.primaryType ?? 'data'} for ${typed.domain?.name ?? 'an unnamed app'}`, lines: ['Pokter does not recognise this request, and a signature like it can let somebody take your tokens. Approve it only if you know why it is asked.'], known: false };
   }
   const facts = Object.entries(message)
     .filter(([, value]) => ['string', 'number', 'boolean', 'bigint'].includes(typeof value))
@@ -210,5 +211,5 @@ export function describeTypedData(typed: TypedData, walletChainId: number): Desc
       const said = String(value);
       return `${key}: ${said.length > 120 ? `${said.slice(0, 120)}…` : said}`;
     });
-  return { title: `Sign ${typed.primaryType ?? 'data'} for ${typed.domain?.name ?? 'an unnamed app'}`, lines: ['It moves no money.', ...facts], known: true };
+  return { title: 'Sign a decision on Pokter', lines: facts, known: true };
 }

@@ -1,6 +1,8 @@
+import type { Address } from 'viem';
 import type { PrivateKeyAccount } from 'viem/accounts';
 
 import type { BatchCall } from './batch';
+import { DeviceWalletError, Refused } from './errors';
 
 /*
  * Requests waiting for the person to approve them.
@@ -10,7 +12,7 @@ import type { BatchCall } from './batch';
  * wallet never signs something nobody was shown.
  */
 export type SignRequest =
-  | { kind: 'calls'; chainId: number; calls: BatchCall[]; feeWei: bigint; balanceWei: bigint; /** The first batch from this address also names the delegator. */ delegates: boolean }
+  | { kind: 'calls'; chainId: number; calls: BatchCall[]; feeWei: bigint; balanceWei: bigint; /** The token of the job these pay for, read from the escrow. Null when they pay for none. */ jobToken: Address | null }
   | { kind: 'message'; chainId: number; message: string }
   | { kind: 'typed-data'; chainId: number; typed: Record<string, unknown> };
 
@@ -25,13 +27,6 @@ interface Entry extends Waiting {
   reject: (error: Error) => void;
 }
 
-/** EIP-1193's code for a request the person turned down. */
-export class Refused extends Error {
-  readonly code = 4001;
-  constructor() {
-    super('User rejected the request.');
-  }
-}
 
 let entries: Entry[] = [];
 let nextId = 1;
@@ -52,7 +47,7 @@ export function waitingRequest(): Waiting | null {
 }
 
 export function askToSign<T>(request: SignRequest, sign: (account: PrivateKeyAccount) => Promise<T>): Promise<T> {
-  if (listeners.size === 0) return Promise.reject(new Error('Your passkey wallet cannot ask for approval on this page. Reload it and try again.'));
+  if (listeners.size === 0) return Promise.reject(new DeviceWalletError('Your passkey wallet cannot ask for approval on this page. Reload it and try again.'));
   return new Promise<T>((resolve, reject) => {
     entries.push({ id: nextId++, request, sign, resolve: resolve as (value: unknown) => void, reject });
     changed();

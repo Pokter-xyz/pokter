@@ -303,7 +303,8 @@ export function HireFlow(props: HireFlowProps) {
   };
 
   const busy = hire.state === 'hiring';
-  const waitingOnWallet = useWaitingOnWallet(busy && hire.active.mode === 'external' ? hire.externalStep : null);
+  /* A passkey wallet asks on this page, so there is no app or extension to go and look in. */
+  const waitingOnWallet = useWaitingOnWallet(busy && hire.active.mode === 'external' && !hire.active.device ? hire.externalStep : null);
   const job = hire.state === 'hired' ? hire.job : null;
   const paid = job && paidReceipt(job, { agent: props.agent, task: hire.outboundTask, swap: hire.payingWith });
 
@@ -502,13 +503,14 @@ export function HireFlow(props: HireFlowProps) {
             <p className="mb-6 mt-2 text-[14px] leading-relaxed text-ink-2">Keep this page open. Each step below is reported by the wallet or the chain, not estimated.</p>
             {hire.active.mode === 'external' ? (
               <Progress
-                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null)}
+                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null, { onePasskeyApproval: hire.active.device })}
                 current={hire.externalStep ?? 'quote'}
               />
             ) : (
               <Progress steps={passkeySteps} current={passkeyCurrent} />
             )}
-            {hire.externalJobId !== null && <p className="mt-3 text-[13px] text-ink-3">Job #{hire.externalJobId.toString()} created on chain.</p>}
+            {/* A batch knows its number before it is approved, so this says which job it is, never that it exists. */}
+            {hire.externalJobId !== null && hire.externalStep !== 'creating' && <p className="mt-3 text-[13px] text-ink-3">This is job #{hire.externalJobId.toString()}.</p>}
             {waitingOnWallet && (
               <Notice tone="watch" title="Waiting for your wallet" className="mt-5">
                 If you have approved this step, Pokter is watching the chain and carries on as soon as the transaction lands. There is no need to refresh or start again. If no request appeared, open your wallet app or browser extension and look for it there.
@@ -933,7 +935,7 @@ export function HireFlow(props: HireFlowProps) {
   /** What the wallet will ask for, in order. */
   function walletSteps(): string | null {
     if (!hire.plan.ok || !walletReady) return null;
-    if (passkey) return 'Your passkey (Face ID, Touch ID or PIN), once. A swap is one more confirmation.';
+    if (passkey || hire.active.device) return 'Your passkey (Face ID, Touch ID or PIN), once. A swap is one more confirmation.';
     const first = !swap ? '' : swap.source === 'native' ? 'The swap first. Then ' : 'Twice for the swap: to let PancakeSwap take that amount and no more, then to swap it. Then ';
     const jobSteps = hire.plan.atomicAllowed ? 'the job’s transactions, as one batch or a few in a row.' : `the job’s transactions one at a time, including an approval of exactly ${hire.plan.amountLabel}.`;
     return `${first}${first ? jobSteps : jobSteps.charAt(0).toUpperCase() + jobSteps.slice(1)} A signature for the quote is not a payment.`;

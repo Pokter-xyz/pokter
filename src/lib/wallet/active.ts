@@ -22,6 +22,8 @@ export interface ActiveWallet {
    * (`passkeyActsOn`). A hire there needs a browser wallet.
    */
   passkeyUnsupported: boolean;
+  /** It signs with this device's passkey, on Pokter's own approval sheet. */
+  device?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ export function useActiveWallet(escrowChainId?: number): ActiveWallet {
   const passkeyUnsupported = deviceUnsupported || Boolean(passkey.wallet) && escrowChainId !== undefined && !passkeyActsOn(passkey.wallet, escrowChainId);
 
   if (isConnected && address && !wrongChain) {
-    return { mode: 'external', address, wrongChain: false, passkeyUnsupported };
+    return { mode: 'external', address, wrongChain: false, passkeyUnsupported, device: connector?.id === DEVICE_WALLET_ID };
   }
 
   if (passkey.wallet && !passkeyUnsupported) {

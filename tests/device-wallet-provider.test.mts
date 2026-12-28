@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import { keccak256, parseTransaction, recoverMessageAddress, recoverTransactionAddress, stringToHex, type Hex } from 'viem';
+import { BaseError, keccak256, parseTransaction, recoverMessageAddress, recoverTransactionAddress, stringToHex, type Hex } from 'viem';
 import { recoverAuthorizationAddress } from 'viem/utils';
 import { privateKeyToAccount } from 'viem/accounts';
 
 import { approve, askToSign, refuse, showRequestsOn, waitingRequest, type SignRequest } from '../src/lib/wallet/device/approvals';
 import { batchStanding, DELEGATED_CODE, DELEGATOR } from '../src/lib/wallet/device/batch';
+import { nothingWasSent } from '../src/lib/wallet/device/errors';
 import { createDeviceProvider } from '../src/lib/wallet/device/provider';
 
 const owner = privateKeyToAccount(`0x${'11'.repeat(32)}`);
@@ -55,6 +56,23 @@ const call = { to: TO, data: '0x1234', value: '0x0' };
 const batch = (calls: unknown[]) => ({ method: 'wallet_sendCalls', params: [{ version: '2.0.0', chainId: '0x61', from: owner.address, atomicRequired: true, calls }] });
 
 describe('the passkey wallet as a provider', () => {
+  it('says nothing was sent when it stops before the network has the transaction, and never once the network may', async () => {
+    const pay = { method: 'eth_sendTransaction', params: [{ from: owner.address, ...call }] };
+    const stops = async (over: Record<string, unknown>, method: { method: string; params: unknown[] } = pay) => {
+      const { provider, sent } = wallet(over);
+      const error = await provider.request(method).then(() => assert.fail('it went through'), (reason: unknown) => reason as Error);
+      return { sent: sent.length, safe: nothingWasSent(error), wrapped: nothingWasSent(new Error('the page could not pay', { cause: error })), message: error.message };
+    };
+    const refused = await stops({ estimateGas: async () => { throw new BaseError('Execution reverted with reason: custom error 0xf7a0748c.'); } }, batch([call, call]));
+    assert.deepEqual([refused.sent, refused.safe, refused.wrapped], [0, true, true]);
+    assert.match(refused.message, /The contract would refuse this right now, so nothing was sent and no fee was spent/);
+    const offline = await stops({ getGasPrice: async () => { throw new Error('fetch failed'); } });
+    assert.deepEqual([offline.sent, offline.safe], [0, true]);
+    assert.match(offline.message, /could not reach the network, so nothing was sent/);
+    const lost = await stops({ sendRawTransaction: async () => { throw new Error('timeout'); } });
+    assert.deepEqual([lost.safe, lost.wrapped], [false, false]);
+  });
+
   it('sends one call as one signed transaction, with headroom over the estimate', async () => {
     const { provider, asked, sent } = wallet();
     const hash = await provider.request({ method: 'eth_sendTransaction', params: [{ from: owner.address, ...call }] });

@@ -3,7 +3,7 @@ import type { PrivateKeyAccount } from 'viem/accounts';
 
 import type { SignRequest } from './approvals';
 import { batchStanding, DELEGATED_CODE, DELEGATION_GAS, DELEGATOR, encodeBatch, type BatchCall } from './batch';
-import { DeviceWalletError } from './errors';
+import { DeviceWalletError, whyNotSent } from './errors';
 
 /*
  * The device wallet as an EIP-1193 provider, so hiring, requests, reviews
@@ -53,9 +53,19 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
   /**
    * Priced, shown, signed and sent as one transaction. Several calls go as
    * one batch from the address to itself. The nonce is read after approval,
-   * so time spent reading the sheet cannot make it stale.
+   * so time spent reading the sheet cannot make it stale. Whatever fails
+   * before the network is handed the transaction says that nothing was sent.
    */
   async function send(calls: BatchCall[], gasAsked?: bigint): Promise<Hex> {
+    let handedOver = false;
+    try {
+      return await priceAskAndSend(calls, gasAsked, () => { handedOver = true; });
+    } catch (error) {
+      throw handedOver ? error : whyNotSent(error);
+    }
+  }
+
+  async function priceAskAndSend(calls: BatchCall[], gasAsked: bigint | undefined, handingOver: () => void): Promise<Hex> {
     const from = owner();
     const on = chainId;
     const read = options.client(on);
@@ -81,6 +91,7 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
         /* The address names the delegator in its own transaction, which has already used `nonce` by the time this is read. */
         ? await account.signTransaction({ ...base, type: 'eip7702', authorizationList: [await account.signAuthorization({ contractAddress: DELEGATOR, chainId: on, nonce: nonce + 1 })] })
         : await account.signTransaction({ ...base, type: 'eip1559' });
+      handingOver();
       return broadcast(read, signed);
     });
   }

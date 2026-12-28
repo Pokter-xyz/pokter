@@ -55,8 +55,6 @@ export interface WalletBalances {
    * looking at it. Null means show the switch, not a number.
    */
   chainId: number | null;
-  /** Why no figure is available, when there is none. */
-  unreadable: 'no-wallet' | 'off-escrow-chain' | null;
 }
 
 /**
@@ -144,7 +142,6 @@ export function useWalletState() {
     loading: Boolean(source?.isLoading),
     /** Null when no figure may be shown: the caller offers the switch instead. */
     chainId: balanceChainId,
-    unreadable: active.mode === 'external' && !scope.readable ? scope.reason : null,
   };
 
   return {

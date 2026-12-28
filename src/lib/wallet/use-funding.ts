@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { parseUnits, type Address } from 'viem';
 
+import { ALTANA_CLIENT_OPTIONS } from '@/lib/altana/client-options';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { feeCover } from '@/lib/wallet/network-fee';
 import { WALLET_NETWORK, walletNetworkFor } from '@/lib/wallet/passkey';
@@ -38,7 +39,7 @@ export function useWalletFunding(
   const balance = useQuery({
     queryKey: ['wallet-funding', chainId, address, paymentToken, requiredBudgetU, tokenHire?.requiredRaw.toString() ?? null],
     queryFn: () =>
-      createClient({ chains: [walletNetworkFor(chainId)] }).balances({ wallet: address!, tokens: [paymentToken] }),
+      createClient({ ...ALTANA_CLIENT_OPTIONS, chains: [walletNetworkFor(chainId)] }).balances({ wallet: address!, tokens: [paymentToken] }),
     enabled: Boolean(address),
     refetchInterval: 30_000,
   });

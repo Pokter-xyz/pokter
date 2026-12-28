@@ -10,6 +10,7 @@ import { NotificationEmail } from './NotificationEmail';
 import { revokeExternalWalletAllowance } from '@/lib/wallet/external';
 import { walletActionError } from '@/lib/wallet/errors';
 import { useConnect } from '@/shell/wallet/ConnectProvider';
+import { PasskeyMoneyNote } from '@/shell/wallet/PasskeyMoneyNote';
 import { useWalletState } from '@/shell/wallet/useWalletState';
 import { usePwaInstall } from '@/shell/PwaProvider';
 import { ThemeSegmented } from '@/shell/ThemeControl';
@@ -146,6 +147,7 @@ export function AccountPage() {
               <div>
                 <p className="text-sm font-medium">Passkey wallet {w.mode === 'passkey' && <span className="ml-1 text-[12px] text-ok">· signing</span>}</p>
                 {w.passkey.wallet ? <Address address={w.passkey.wallet.address} /> : <p className="text-[12.5px] text-ink-3">None on this device</p>}
+                <PasskeyMoneyNote wallet={w.passkey.wallet} className="mt-0.5" />
               </div>
             </div>
             {w.passkey.wallet ? (
@@ -158,7 +160,7 @@ export function AccountPage() {
               </Button>
             )}
           </div>
-          <p className="text-[12.5px] text-ink-3">Forgetting a passkey wallet only removes it from this browser. Restore it any time with the same passkey; the address and funds do not change.</p>
+          <p className="text-[12.5px] text-ink-3">Forgetting a passkey wallet only removes it from this browser. You can restore it with the same passkey once it has made a transaction; before that, it cannot be restored.</p>
         </div>
       </Section>
 

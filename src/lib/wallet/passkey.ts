@@ -7,6 +7,7 @@ import {
   BNB_TESTNET,
   type PasskeyCredential,
 } from '@altananetwork/sdk';
+import { ALTANA_CLIENT_OPTIONS } from '@/lib/altana/client-options';
 import { PASSKEY_SETUP_CHAINS, storedPasskeyChains, type PasskeyChainId } from './passkey-networks';
 
 /**
@@ -60,7 +61,7 @@ export function walletNetworkFor(chainId: number) {
  * `passkeyActsOn`.
  */
 export function walletClient() {
-  return createClient({ chains: [BNB_TESTNET, BNB], defaultChainId: WALLET_NETWORK.chainId });
+  return createClient({ ...ALTANA_CLIENT_OPTIONS, chains: [BNB_TESTNET, BNB], defaultChainId: WALLET_NETWORK.chainId });
 }
 
 /**
@@ -69,7 +70,7 @@ export function walletClient() {
  * names exactly `PASSKEY_SETUP_CHAINS`.
  */
 export function setupClient() {
-  return createClient({ chains: PASSKEY_SETUP_CHAINS.map(walletNetworkFor), defaultChainId: PASSKEY_SETUP_CHAINS[0] });
+  return createClient({ ...ALTANA_CLIENT_OPTIONS, chains: PASSKEY_SETUP_CHAINS.map(walletNetworkFor), defaultChainId: PASSKEY_SETUP_CHAINS[0] });
 }
 
 /**

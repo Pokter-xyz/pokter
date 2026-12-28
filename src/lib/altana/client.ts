@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { ALTANA_CLIENT_OPTIONS } from '@/lib/altana/client-options';
 import { assertNetworkAgreement } from '@/lib/network/presentation';
 
 import {
@@ -133,7 +134,7 @@ export function adminSigner(purpose: OperatorPurpose) {
 }
 
 export function altanaClient() {
-  return createClient({ chains: [ALTANA_NETWORK] });
+  return createClient({ ...ALTANA_CLIENT_OPTIONS, chains: [ALTANA_NETWORK] });
 }
 
 /** Explorer link for a transaction on the configured network. */

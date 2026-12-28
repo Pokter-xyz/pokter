@@ -17,6 +17,7 @@ import { Icon } from '@/ui/icons';
 import { rememberedUsage } from '@/features/profile/usage';
 import { useConnect } from './ConnectProvider';
 import { NetworkToggle } from './NetworkToggle';
+import { PasskeyMoneyNote } from './PasskeyMoneyNote';
 import { useWalletState } from './useWalletState';
 
 /* Whether the balances are shown in full, kept per browser: someone who opens them once usually wants them open. */
@@ -137,12 +138,15 @@ export function AccountButton({ compact }: { compact?: boolean }) {
             compact ? 'inset-x-4 sm:inset-x-auto sm:right-0 sm:w-[20rem]' : 'right-0 w-[20rem] max-w-[calc(100vw-2rem)]',
           )}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
-            <div className="flex min-w-0 flex-col">
-              <span className="t-label">{w.mode === 'passkey' ? 'Passkey wallet' : (w.connectorName ?? 'Browser wallet')}</span>
-              <span className="t-readout truncate text-[13px] text-ink-2">{shortAddress(w.address)}</span>
+          <div className="border-b border-rule px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-col">
+                <span className="t-label">{w.mode === 'passkey' ? 'Passkey wallet' : (w.connectorName ?? 'Browser wallet')}</span>
+                <span className="t-readout truncate text-[13px] text-ink-2">{shortAddress(w.address)}</span>
+              </div>
+              <CopyButton value={w.address} label="Copy address" />
             </div>
-            <CopyButton value={w.address} label="Copy address" />
+            {w.mode === 'passkey' && <PasskeyMoneyNote wallet={w.passkey.wallet} className="mt-1.5" />}
           </div>
 
           {/*

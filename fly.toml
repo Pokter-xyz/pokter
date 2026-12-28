@@ -19,6 +19,11 @@ primary_region = 'iad'
     # Remove a pair and redeploy to stop new hires in it; funded jobs keep
     # their token, settlement and recovery.
     NEXT_PUBLIC_HIRE_TOKENS = '56:0x55d398326f99059fF775485246999027B3197955,56:0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d,56:0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d,97:0x337610d27c682E347C9cD60BD4b3b107C9d34dDd'
+    # New passkey wallets are set up on both networks, because a network left
+    # out when a wallet is made can never be added. They still act on testnet
+    # alone: BNB Chain opens to them with NEXT_PUBLIC_PASSKEY_CHAINS, on
+    # purpose and later.
+    NEXT_PUBLIC_PASSKEY_SETUP_CHAINS = '97,56'
 
 [env]
   PORT = '8080'

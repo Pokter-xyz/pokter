@@ -1,7 +1,8 @@
 'use client';
 
-import type { Address, Hex } from 'viem';
+import type { Address } from 'viem';
 
+import { landedHash } from '@/lib/altana/failures';
 import { walletClient } from '@/lib/wallet/passkey';
 import { passkeyActionChains } from '@/lib/wallet/passkey-networks';
 import type { RegistryChainId, RegistrySigner } from './register';
@@ -48,19 +49,17 @@ export function passkeyRegistrySigner(input: {
         calls: [{ to: call.to, data: call.data }],
         chainId: input.chainId,
       });
-      const hash = (outcome as { transactionHash?: Hex }).transactionHash;
-      if (!hash) {
-        /*
-         * The caller reads a receipt to learn the assigned agent id, so a
-         * send that reports no hash cannot be treated as success — doing so
-         * would lose an identity that may well have been minted.
-         */
-        throw new Error(
-          'The wallet did not return a transaction hash for the registration. ' +
-            'Check the wallet before trying again, so a second identity is not minted.',
-        );
-      }
-      return hash;
+      /*
+       * The caller reads a receipt to learn the assigned agent id, so a
+       * send that reports no hash cannot be treated as success — doing so
+       * would lose an identity that may well have been minted.
+       */
+      return landedHash(
+        outcome,
+        'The registration',
+        'The wallet did not return a transaction hash for the registration. ' +
+          'Check the wallet before trying again, so a second identity is not minted.',
+      );
     },
   };
 }

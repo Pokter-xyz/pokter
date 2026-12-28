@@ -1,3 +1,5 @@
+import { altanaFailureMessage } from '@/lib/altana/failures';
+
 /** Turn wallet/RPC failures into useful, bounded user-facing recovery text. */
 /**
  * The part of a viem error that says which call failed.
@@ -53,6 +55,9 @@ const FAILED_STEP: Record<string, string> = {
 };
 
 export function walletActionError(error: unknown, action: string): string {
+  const passkeyFailure = altanaFailureMessage(error, action);
+  if (passkeyFailure) return passkeyFailure;
+
   const candidate = error as { shortMessage?: unknown; message?: unknown };
   const raw =
     (typeof candidate?.shortMessage === 'string' && candidate.shortMessage) ||

@@ -39,12 +39,21 @@ ARG NEXT_PUBLIC_X402_ENABLED
 # Tokens other than $U turned on for hiring, as chainId:address pairs. Unset
 # is $U only; see docs/release/hire-tokens.md.
 ARG NEXT_PUBLIC_HIRE_TOKENS
+# Passkey wallets: the networks a new one is set up on, the networks they may
+# act on, and whether they fund hires in a token other than $U. Unset is
+# testnet alone, and $U alone. See src/lib/wallet/passkey-networks.ts.
+ARG NEXT_PUBLIC_PASSKEY_SETUP_CHAINS
+ARG NEXT_PUBLIC_PASSKEY_CHAINS
+ARG NEXT_PUBLIC_PASSKEY_TOKEN_HIRES
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_PASSKEY_RP_ID=$NEXT_PUBLIC_PASSKEY_RP_ID
 ENV NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=$NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
 ENV NEXT_PUBLIC_ESCROW_CHAINS=$NEXT_PUBLIC_ESCROW_CHAINS
 ENV NEXT_PUBLIC_X402_ENABLED=$NEXT_PUBLIC_X402_ENABLED
 ENV NEXT_PUBLIC_HIRE_TOKENS=$NEXT_PUBLIC_HIRE_TOKENS
+ENV NEXT_PUBLIC_PASSKEY_SETUP_CHAINS=$NEXT_PUBLIC_PASSKEY_SETUP_CHAINS
+ENV NEXT_PUBLIC_PASSKEY_CHAINS=$NEXT_PUBLIC_PASSKEY_CHAINS
+ENV NEXT_PUBLIC_PASSKEY_TOKEN_HIRES=$NEXT_PUBLIC_PASSKEY_TOKEN_HIRES
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 RUN ./node_modules/.bin/esbuild src/lib/telegram/configure.mts --bundle --platform=node --format=esm --outfile=telegram-marketplace-configure.mjs

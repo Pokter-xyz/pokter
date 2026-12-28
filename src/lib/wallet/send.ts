@@ -2,6 +2,7 @@
 
 import { encodeFunctionData, erc20Abi, type Address, type Hex } from 'viem';
 
+import { landedHash } from '@/lib/altana/failures';
 import { paymentTokenAt } from '@/lib/network/tokens';
 import { walletClient } from '@/lib/wallet/passkey';
 import type { SendableToken } from '@/lib/wallet/send-rules';
@@ -58,11 +59,5 @@ export async function sendFromPasskey(input: {
     calls: [call],
     chainId: input.chainId,
   });
-  const hash = (outcome as { transactionHash?: Hex }).transactionHash;
-  if (!hash) {
-    throw new Error(
-      'The wallet reported no transaction hash. Check the wallet before sending again.',
-    );
-  }
-  return hash;
+  return landedHash(outcome, 'The transfer', 'The wallet reported no transaction hash. Check the wallet before sending again.');
 }

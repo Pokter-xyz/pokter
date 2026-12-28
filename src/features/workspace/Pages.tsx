@@ -9,10 +9,12 @@ import { CHAIN_ID, FAUCETS, NETWORK_LABEL, chainLabel, escrowMoney, nativeSymbol
 import { cn } from '@/lib/ui/cn';
 import { markAllNotificationsRead, markNotificationRead } from '@/lib/wallet/notifications';
 import { markSavedAgentAlertsRead, toggleSavedAgent } from '@/lib/wallet/saved-agents';
+import { walletActionError } from '@/lib/wallet/errors';
 import { sendFromPasskey } from '@/lib/wallet/send';
 import { describeSendProblem, parseAmount, sendableNative } from '@/lib/wallet/send-rules';
 import { usePasskeySigner } from '@/lib/wallet/PasskeyProvider';
 import { useActiveWallet } from '@/lib/wallet/active';
+import { passkeyMoneyNote } from '@/shell/wallet/PasskeyMoneyNote';
 import { useWalletState } from '@/shell/wallet/useWalletState';
 import { AgentAvatar } from '@/ui/Agent';
 import { Button, LinkButton } from '@/ui/Button';
@@ -392,7 +394,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
         )}
       </Field>
       {amount && to && problem && <Notice tone="watch">{problem}</Notice>}
-      {error && <Notice tone="bad">{/reject|cancel|NotAllowed/i.test(error) ? 'You declined with your passkey. Nothing was sent.' : error}</Notice>}
+      {error && <Notice tone="bad">{error}</Notice>}
       {sent && (
         <Notice tone="ok" title="Sent">
           <TxLink hash={sent} label="View the transaction" />
@@ -415,7 +417,7 @@ function SendForm({ onSent }: { onSent: () => void }) {
             setAmount('');
             onSent();
           } catch (cause) {
-            setError((cause as Error).message);
+            setError(walletActionError(cause, 'The transfer'));
           } finally {
             setBusy(false);
           }
@@ -460,6 +462,7 @@ export function WalletPage() {
   const shownOn = w.balances.chainId ?? (w.mode === 'passkey' ? CHAIN_ID : null);
   const testFunds = shownOn === 97;
   const native = nativeSymbolFor(shownOn);
+  const moneyNote = w.mode === 'passkey' ? passkeyMoneyNote(w.passkey.wallet) : null;
   return (
     <>
       <PageHeader title="Wallet and payments" description={`What this wallet holds on ${w.balances.chainId === null ? NETWORK_LABEL : chainLabel(w.balances.chainId)}, the network it is on now, and where your job payments went on each network.`} />
@@ -469,7 +472,11 @@ export function WalletPage() {
           <Segmented label="Network" value={String(w.balances.chainId)} onChange={(value) => w.choosePasskeyChain(Number(value) as 56 | 97)} options={w.passkeyChains.map((id) => ({ value: String(id), label: shortNetworkLabel(id) }))} />
         </div>
       )}
-      {testFunds && <Notice tone="neutral" className="mb-6">{escrowMoney(97).note}</Notice>}
+      {moneyNote ? (
+        <Notice tone="watch" className="mb-6" title={moneyNote.title}>{moneyNote.body}</Notice>
+      ) : (
+        testFunds && <Notice tone="neutral" className="mb-6">{escrowMoney(97).note}</Notice>
+      )}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-2 rounded-[14px] border border-rule bg-raised p-5 sm:col-span-1">

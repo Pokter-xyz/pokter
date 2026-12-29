@@ -184,8 +184,10 @@ function listed(f: BackstoryFacts): Finding {
   return { ...base, level: 'note', finding: 'It is on neither PancakeSwap’s token list nor Trust Wallet’s. New and small tokens often are not.' };
 }
 
+const IDENTITY = 'The right token';
+
 function identity(f: BackstoryFacts): Finding {
-  const base = { topic: 'The right token', source: DEX, provenance: REPORTED };
+  const base = { topic: IDENTITY, source: DEX, provenance: REPORTED };
   if (!f.namesakes || !f.pools || !f.symbol) return { ...base, level: 'unknown', finding: 'Whether other tokens use the same symbol could not be checked.' };
   if (!f.namesakes.length) return { ...base, level: 'ok', finding: `No other BNB Chain token called ${f.symbol} turned up in a search of traded pairs.` };
   const own = realLiquidity(f.pools).usd;
@@ -207,6 +209,8 @@ export function backstoryAnswer(f: BackstoryFacts, findings: readonly Finding[])
   const against = at('caution');
   const unknown = at('unknown');
   return [
+    // The one finding that makes the rest beside the point.
+    ...(against.some((x) => x.topic === IDENTITY) ? [`Careful: this may be a copy of a better-known token called ${f.symbol}.`] : []),
     `${label}: ${at('ok').length} of ${findings.length} things checked speak for it, ${against.length} against.`,
     against.length ? `Look first at: ${against.map((x) => x.topic.toLowerCase()).join(', ')}.` : 'Nothing checked stands out against it.',
     ...(unknown.length ? [`Not answered: ${unknown.map((x) => x.topic.toLowerCase()).join(', ')}.`] : []),

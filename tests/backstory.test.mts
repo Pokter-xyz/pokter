@@ -78,6 +78,8 @@ test('a token is called a possible copy only beside a namesake with a real marke
   const small = { ...established, pools: [pool({ liquidityUsd: 12_000 })] };
   const beside = (facts: BackstoryFacts, liquidityUsd: number) => about({ ...facts, namesakes: [{ address: OTHER, liquidityUsd }] }, 'The right token');
   assert.equal(beside(small, 13_000_000).level, 'caution');
+  const copy = { ...small, namesakes: [{ address: OTHER, liquidityUsd: 13_000_000 }] };
+  assert.match(backstoryAnswer(copy, backstoryFindings(copy)), /^Careful: this may be a copy of a better-known token called Cake\./);
   assert.match(beside(small, 13_000_000).finding, new RegExp(`The one at ${OTHER} has far more liquidity .* may be a copy`));
   // An old token whose pools emptied is not a copy of a tiny newcomer.
   assert.equal(beside({ ...established, pools: [] }, 6_342).level, 'note');
@@ -192,12 +194,11 @@ test('holders are the source’s names with the chain’s balances, as shares of
   assert.deepEqual(read.asOf, { block: '97', time: '2026-12-29T12:00:00.000Z' });
 });
 
-test('nothing is delivered for a wallet, or when the holders or pools could not be read', async () => {
+test('a wallet is refused; holders or pools that could not be read throw, so the job is asked again', async () => {
   const wallet = await readBackstory(WHALE, chain(), { fetcher: web(SOURCES), now: NOW });
   assert.equal(wallet.ok, false);
   for (const down of ['gopluslabs.io', 'token-pairs/v1/bsc']) {
-    const read = await readBackstory(TOKEN, chain(), { fetcher: web({ ...SOURCES, [down]: 403 }), now: NOW });
-    assert.ok(!read.ok && /did not answer/.test(read.error), down);
+    await assert.rejects(readBackstory(TOKEN, chain(), { fetcher: web({ ...SOURCES, [down]: 403 }), now: NOW }), /did not answer/, down);
   }
   // Any other source failing leaves its own part unknown.
   const partial = await readBackstory(TOKEN, chain(), { fetcher: web({ ...SOURCES, 'sourcify.dev': 403, 'trustwallet/assets': 403 }), now: NOW });

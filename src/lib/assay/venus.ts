@@ -1,6 +1,8 @@
 import { createPublicClient, encodeFunctionData, http, parseAbi, parseAbiItem, type Address } from 'viem';
 import { bsc } from 'viem/chains';
 
+import { answerOr } from '@/lib/chain/read-failure';
+
 /**
  * Pokter's own reading of a Venus Core Pool position on BNB Smart Chain.
  *
@@ -122,7 +124,7 @@ export async function readVenusPosition(client: Client, account: Address, { atBl
         client.readContract({ address: vToken, abi: VTOKEN_ABI, functionName: 'getAccountSnapshot', args: [account], blockNumber: block }),
         client.readContract({ address: oracle, abi: ORACLE_ABI, functionName: 'getUnderlyingPrice', args: [vToken], blockNumber: block }),
         client.call({ to: VENUS_COMPTROLLER, data: encodeFunctionData({ abi: MARKETS_SELECTOR, functionName: 'markets', args: [vToken] }), blockNumber: block }),
-        client.readContract({ address: vToken, abi: VTOKEN_ABI, functionName: 'symbol', blockNumber: block }).catch(() => vToken.slice(0, 10)),
+        answerOr(client.readContract({ address: vToken, abi: VTOKEN_ABI, functionName: 'symbol', blockNumber: block }), vToken.slice(0, 10)),
       ]);
       const [, vBalance, borrow, exchangeRate] = snapshot;
       const words = (markets.data ?? '0x').slice(2).match(/.{64}/g) ?? [];

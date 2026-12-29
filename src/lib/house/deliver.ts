@@ -76,7 +76,7 @@ async function deliverHouseJobOnce(definition: HouseAgentDefinition, chainId: Ho
   if (recovery === 'not-funded') {
     return { status: 'refused', jobId, reason: `The job is ${job.statusName.toLowerCase()}; only a funded job can be delivered.` };
   }
-  if (recovery === 'pending') return { status: 'refused', jobId, reason: 'The previous submission transaction is still pending or the index is behind; retry after chain confirmation.' };
+  if (recovery === 'pending') throw new Error('The delivery was sent and is waiting for BNB Chain to confirm it.');
   const windowProblem = submitWindowProblem({
     expiredAt: Number(job.expiredAt),
     now: Math.floor(Date.now() / 1000),

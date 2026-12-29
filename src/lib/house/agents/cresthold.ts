@@ -1,6 +1,7 @@
 import { parseAbi, type Address } from 'viem';
 
 import { settledBlockNumber, VENUS_COMPTROLLER, venusClient } from '@/lib/assay/venus';
+import { answerOr, contractAnswered } from '@/lib/chain/read-failure';
 
 import type { HouseAgentDefinition } from '../types';
 import { crestholdAnswer, ratesFromPerBlock, readCrestholdBrief, STABLES, swapTooCostly, type Stable, type VenueFigures } from './cresthold-math';
@@ -49,7 +50,7 @@ async function stableMarkets(client: Client, block: bigint): Promise<Market[]> {
   const read = <T>(address: Address, abi: readonly unknown[], functionName: string, args: unknown[] = []) =>
     client.readContract({ address, abi: abi as never, functionName: functionName as never, args: args as never, blockNumber: block }) as Promise<T>;
   const [markets, oracle] = await Promise.all([read<Address[]>(VENUS_COMPTROLLER, COMPTROLLER, 'getAllMarkets'), read<Address>(VENUS_COMPTROLLER, COMPTROLLER, 'oracle')]);
-  const symbols = await Promise.all(markets.map((m) => read<string>(m, VTOKEN, 'symbol').catch(() => '')));
+  const symbols = await Promise.all(markets.map((m) => answerOr(read<string>(m, VTOKEN, 'symbol'), '')));
   const picked = markets.map((vToken, i) => ({ vToken, asset: symbols[i].replace(/^v/, '').toUpperCase() })).filter((m) => (STABLES as readonly string[]).includes(m.asset));
   return Promise.all(
     picked.map(async ({ vToken, asset }) => {
@@ -82,7 +83,8 @@ async function rateAfterDeposit(client: Client, market: Market, amountWei: bigin
   try {
     const rate = await client.readContract({ address: market.model, abi: IRM, functionName: 'getSupplyRate', args: [market.cash + amountWei, market.borrows, market.reserves, market.reserveFactor], blockNumber: block });
     return { ratePerBlock: rate, method: 'Venus rate model with this deposit added' };
-  } catch {
+  } catch (error) {
+    if (!contractAnswered(error)) throw error;
     const pool = market.cash + market.borrows - market.reserves;
     const diluted = pool > 0n ? (market.ratePerBlock * pool) / (pool + amountWei) : market.ratePerBlock;
     return { ratePerBlock: diluted, method: 'approximate: today’s rate diluted by the deposit (an upper bound, since borrow rates also fall)' };
@@ -95,8 +97,9 @@ async function swapQuote(client: Client, from: Market, to: Market, amountWei: bi
     try {
       const { result } = await client.simulateContract({ address: QUOTER, abi: QUOTE, functionName: 'quoteExactInputSingle', args: [{ tokenIn: from.underlying, tokenOut: to.underlying, amountIn: amountWei, fee, sqrtPriceLimitX96: 0n }], blockNumber: block });
       if (!best || result[0] > best.out) best = { out: result[0], fee, gas: result[3] };
-    } catch {
-      /* No pool at this fee tier. */
+    } catch (error) {
+      // The quoter reverts when there is no pool at this fee tier.
+      if (!contractAnswered(error)) throw error;
     }
   }
   return best;

@@ -3,6 +3,7 @@ import 'server-only';
 import { quoteTokenFor } from '@/lib/network/currency-preference';
 import { getAddress } from 'viem';
 
+import { logAndPublic } from '@/lib/api/public-error';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { quoteChainFor } from '@/lib/evidence/refs';
 
@@ -94,7 +95,7 @@ export async function handleHouseRpc(definition: HouseAgentDefinition, body: Rec
       });
       return message(id, quote);
     } catch (error) {
-      return rpcError(id, -32603, `Cannot sign a quote right now: ${(error as Error).message}`, 503);
+      return rpcError(id, -32603, `Cannot sign a quote right now: ${logAndPublic('house/a2a', error)}`, 503);
     }
   }
 
@@ -126,7 +127,7 @@ export async function handleHouseRpc(definition: HouseAgentDefinition, body: Rec
         ...(graded ? { correctness_check: graded } : {}),
       });
     } catch (error) {
-      return rpcError(id, -32603, `Delivery did not complete: ${(error as Error).message}`, 503);
+      return rpcError(id, -32603, `Delivery did not complete: ${logAndPublic('house/a2a', error)}`, 503);
     }
   }
 

@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { decodeFunctionData, encodeFunctionResult, parseAbi, type Hex } from 'viem';
+import { decodeFunctionData, encodeFunctionResult, HttpRequestError, parseAbi, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
+import type { HouseResult } from '../../src/lib/house/types';
 import paid from '../fixtures/paid-agent-jobs.json' with { type: 'json' };
 
 /*
@@ -16,7 +17,9 @@ import paid from '../fixtures/paid-agent-jobs.json' with { type: 'json' };
  * delivery is `server-only`.
  */
 
-process.env.JOB_DB_PATH = join(mkdtempSync(join(tmpdir(), 'pokter-house-delivery-')), 'jobs.db');
+const stores = mkdtempSync(join(tmpdir(), 'pokter-house-delivery-'));
+process.env.JOB_DB_PATH = join(stores, 'jobs.db');
+process.env.DELIVERABLE_DB_PATH = join(stores, 'deliverables.db');
 const KEY: Hex = '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
 process.env.HOUSE_AGENT_TEST_AGENT_KEY = KEY;
 process.env.ALTANA_ADMIN_KEY = KEY;
@@ -26,10 +29,13 @@ const loader = Module as unknown as { _resolveFilename: (request: string, ...res
 const resolve = loader._resolveFilename;
 loader._resolveFilename = (request, ...rest) => (request === '@altananetwork/sdk' ? join(process.cwd(), 'node_modules/@altananetwork/sdk/dist/index.js') : resolve(request, ...rest));
 
+const { encodeErc8183Manifest } = await import('@altananetwork/sdk');
 const { GET_JOB_ABI } = await import('../../src/lib/erc8183/get-job');
 const { encodePokterJobEnvelope } = await import('../../src/lib/erc8183/job-envelope');
 const { deliverEvidenceJob } = await import('../../src/lib/evidence/deliver');
 const { deliverHouseJob } = await import('../../src/lib/house/deliver');
+const { handleHouseRpc } = await import('../../src/lib/house/rpc');
+const { deliverableKey, writeDeliverable } = await import('../../src/lib/erc8183/deliverables');
 
 const wallet = privateKeyToAccount(KEY).address;
 const testnet = paid.find((job) => job.chainId === 97)!;
@@ -38,11 +44,12 @@ const paymentToken = testnet.paymentToken as Hex;
 const abi = [...GET_JOB_ABI, ...parseAbi(['function jobPaymentToken(uint256) view returns (address)', 'function disputeWindow() view returns (uint64)', 'function getAgentWallet(uint256) view returns (address)'])];
 
 let ran = 0;
+let work: () => HouseResult = () => ({ ok: false, error: 'The work was started' });
 const agent = {
   slug: 'test-agent', name: 'Test Agent', version: '1.0.0', category: 'yield' as const, description: 'A test agent.', priceU: 0.05,
   skill: { id: 'test_skill', name: 'Test', description: 'Tests.', examples: ['Where should 1000 USDT earn the most?'], tags: [] },
   deliverables: 'An answer.', qualityStandards: 'Sourced.', check: () => null,
-  run: async () => { ran += 1; return { ok: false as const, error: 'The work was started' }; },
+  run: async (): Promise<HouseResult> => { ran += 1; return work(); },
 };
 
 const TASK = 'Where should 1000 USDT earn the most?';
@@ -87,6 +94,37 @@ test('a job that pays the price goes on to the work', async () => {
   assert.equal(ran, 1);
   assert.match(String((outcome as { reason: string }).reason), /The work was started/);
   assert.deepEqual([...new Set(asked)], ['eth_call']);
+});
+
+/** What the agent says when told a job is funded: an answer is final, an error has the job asked again. */
+const told = async (jobId = 7) => {
+  const { status, body } = await handleHouseRpc(agent, { jsonrpc: '2.0', id: 1, method: 'message/send', params: { message: { parts: [{ kind: 'data', data: { skill: 'notify_funded', job_id: jobId, chain_id: 97 } }] } } }, '97');
+  return { status, said: JSON.stringify(body) };
+};
+
+test('a paid job whose source is down is asked again, and the reason names no node or key', async () => {
+  const before = work;
+  const url = 'https://node.example/v3/a-private-key';
+  work = () => { throw new HttpRequestError({ url, details: 'timed out', body: {} }); };
+  const down = await told();
+  assert.equal(down.status, 503);
+  assert.match(down.said, /Delivery did not complete: HTTP request failed\./);
+  assert.doesNotMatch(down.said, /node\.example|private-key|rejected/);
+  work = before;
+  const refused = await told();
+  assert.equal(refused.status, 200);
+  assert.match(refused.said, /"status":"rejected"/);
+});
+
+test('a delivery already sent and not yet confirmed is asked again, not refused, and is not sent twice', async () => {
+  const manifest = { version: 1 as const, job_id: 8, chain_id: 97, contracts: { commerce: wallet, router, policy: wallet }, response: { content: '{}', content_type: 'application/json' }, metadata: { producer: agent.name } };
+  writeDeliverable({ jobId: deliverableKey(97, '8'), manifestText: encodeErc8183Manifest(manifest), submitTxHash: `0x${'1'.repeat(64)}`, createdAt: new Date().toISOString() });
+  const [worked, calls] = [ran, asked.length];
+  const waiting = await told(8);
+  assert.equal(waiting.status, 503);
+  assert.match(waiting.said, /waiting for BNB Chain to confirm it/);
+  assert.equal(ran, worked);
+  assert.ok(asked.slice(calls).every((method) => method === 'eth_call'));
 });
 
 /* Underpaid throughout: the price is the last thing asked, so that refusal means the brief was read and the job taken as this agent's. */

@@ -1,6 +1,7 @@
 import { parseAbi, type Address } from 'viem';
 
 import { settledBlockNumber, venusClient } from '@/lib/assay/venus';
+import { answerOr, contractAnswered } from '@/lib/chain/read-failure';
 
 import type { HouseAgentDefinition } from '../types';
 import { gridPlan, readGridBrief, realisedDailyVol, type Base } from './gridloom-math';
@@ -53,14 +54,18 @@ async function hourlyFeed(client: Client, base: Base): Promise<{ samples: Array<
   const scale = 10 ** decimals;
   const phase = latest[0] >> 64n;
   const round = latest[0] & ((1n << 64n) - 1n);
-  const probe = round > 300n ? await client.readContract({ address: feed, abi: FEED_ABI, functionName: 'getRoundData', args: [(phase << 64n) | (round - 300n)] }).catch(() => null) : null;
+  const probe = round > 300n ? await answerOr(client.readContract({ address: feed, abi: FEED_ABI, functionName: 'getRoundData', args: [(phase << 64n) | (round - 300n)] }), null) : null;
   const secondsPerRound = probe && latest[3] > probe[3] ? Number(latest[3] - probe[3]) / 300 : 60;
   const stride = BigInt(Math.max(1, Math.round(3600 / secondsPerRound)));
   const ids: bigint[] = [];
   for (let i = 0n; i < BigInt(HOURS) && round - i * stride > 0n; i++) ids.push((phase << 64n) | (round - i * stride));
   const results = await client.multicall({ contracts: ids.map((id) => ({ address: feed, abi: FEED_ABI, functionName: 'getRoundData', args: [id] })), allowFailure: true });
   const samples = results.flatMap((r) => {
-    if (r.status !== 'success') return [];
+    if (r.status !== 'success') {
+      // A round the feed does not have is skipped. Rounds nobody could read would leave a week measured from a few hours.
+      if (contractAnswered(r.error)) return [];
+      throw r.error;
+    }
     const [, answer, , updatedAt] = r.result as readonly [bigint, bigint, bigint, bigint, bigint];
     return updatedAt > 0n && answer > 0n ? [{ t: Number(updatedAt), price: Number(answer) / scale }] : [];
   });

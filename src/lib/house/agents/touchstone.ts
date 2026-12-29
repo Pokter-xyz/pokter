@@ -1,6 +1,7 @@
 import { decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, parseEther, toFunctionSelector, toHex, type Address, type Hex } from 'viem';
 
 import { settledBlockNumber, venusClient } from '@/lib/assay/venus';
+import { answerOr, contractAnswered } from '@/lib/chain/read-failure';
 
 import type { HouseAgentDefinition } from '../types';
 import { isDelegatedWallet, readTouchstoneBrief, touchstoneVerdict, type Stage, type TokenFacts } from './touchstone-math';
@@ -50,7 +51,8 @@ async function tradeProbe(client: Client, token: Address): Promise<TokenFacts['p
       buyTax: buyExpected > 0n && stage !== 2 ? Math.max(0, 1 - Number(buyReceived) / Number(buyExpected)) : null,
       sellTax: sellExpected > 0n && stage === 0 ? Math.max(0, 1 - Number(sellReceived) / Number(sellExpected)) : null,
     };
-  } catch {
+  } catch (error) {
+    if (!contractAnswered(error)) throw error;
     return null;
   }
 }
@@ -102,7 +104,7 @@ export const touchstone: HouseAgentDefinition = {
       const facts: TokenFacts = { isContract: false, symbol: null, probe: null, owner: { address: null, renounced: false }, powers: [], upgradable: false, liquidityUsd: null, lpBurnedShare: null, ownerShare: null, burnedShare: null };
       return { ok: true, content: { token, ...touchstoneVerdict(facts), as_of: asOf } };
     }
-    const read = <T>(fn: string, args: unknown[] = []) => client.readContract({ address: token, abi: ERC20, functionName: fn as never, args: args as never, blockNumber: block }).catch(() => null) as Promise<T | null>;
+    const read = <T>(fn: string, args: unknown[] = []) => answerOr(client.readContract({ address: token, abi: ERC20, functionName: fn as never, args: args as never, blockNumber: block }) as Promise<T>, null);
     const [name, symbol, decimals, supply, ownerA, ownerB, implSlot, pair, probe, bnb] = await Promise.all([
       read<string>('name'), read<string>('symbol'), read<number>('decimals'), read<bigint>('totalSupply'), read<Address>('owner'), read<Address>('getOwner'),
       client.getStorageAt({ address: token, slot: IMPLEMENTATION_SLOT, blockNumber: block }),

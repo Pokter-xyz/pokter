@@ -38,11 +38,9 @@ export const viceWatch: HouseAgentDefinition = {
   async run(brief, context) {
     const parsed = readViceQuestion(brief, context.now);
     if (!parsed.question) return { ok: false, error: parsed.error ?? 'Unsupported question', need: parsed.need ?? undefined };
-    let snapshot;
-    try { snapshot = await readViceSources({ now: context.now }); }
-    catch (error) { return { ok: false, error: (error as Error).message, need: 'Try again when Rockstar’s official game page can be checked' }; }
+    const snapshot = await readViceSources({ now: context.now });
     if (snapshot.sourceState === 'cached' && ['latest', 'changes', 'preload', 'storage'].includes(parsed.question.intent)) {
-      return { ok: false, error: 'The official source could not be refreshed for a current update', need: 'Try again later; a cached page is not proof of current news' };
+      throw new Error('The official source could not be refreshed, and a cached page is not proof of current news.');
     }
     return { ok: true, content: viceWatchReport(parsed.question, snapshot) };
   },

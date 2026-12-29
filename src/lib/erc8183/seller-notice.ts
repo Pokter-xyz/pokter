@@ -4,7 +4,7 @@ import { readA2AReply } from '@/lib/a2a/reply';
 import { readAgentCard } from '@/lib/agents/agent-card';
 import { sendOperatorAlert } from '@/lib/alerts/operator';
 import { getJobStore, type SellerNotice, type SellerNoticeStatus } from '@/lib/erc8183/store';
-import { noticeReplyData, readNoticeReply } from '@/lib/erc8183/notice-reply';
+import { noticeFailure, noticeReplyData, readNoticeReply } from '@/lib/erc8183/notice-reply';
 import { readJson, withPublicEndpoint } from '@/lib/proof/prober';
 import { getAgent } from '@/lib/scan/client';
 import type { ChainId } from '@/lib/scan/types';
@@ -44,7 +44,7 @@ async function askSeller(input: {
   }
 
   const rpcId = crypto.randomUUID();
-  const payload = await withPublicEndpoint(jsonRpcEndpoint(card) as string, async (service) => {
+  const { ok, status, payload } = await withPublicEndpoint(jsonRpcEndpoint(card) as string, async (service) => {
     const response = await service.fetch({
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -67,9 +67,11 @@ async function askSeller(input: {
        */
       signal: AbortSignal.timeout(SELLER_ANSWER_TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`The seller answered HTTP ${response.status}.`);
-    return readJson(response, { expectId: rpcId });
+    const body = readJson(response, { expectId: rpcId });
+    // An error status with an unreadable body is still an answer.
+    return { ok: response.ok, status: response.status, payload: await (response.ok ? body : body.catch(() => null)) };
   });
+  if (!ok) return { status: 'unreachable', reason: noticeFailure(status, payload), deliverableUrl: null };
   const read = readNoticeReply(agentReply(payload));
   if (read) return read;
   /* An A2A task the seller has taken on and not finished: its own word for accepted. */
@@ -134,10 +136,10 @@ export async function noticeSeller(input: {
   if (answer.status !== 'accepted' && before?.status !== answer.status) {
     const who = input.agentName ?? `${input.agentChainId}/${input.tokenId}`;
     await sendOperatorAlert({
-      subject: answer.status === 'rejected' ? `${who} refused job #${input.jobId}` : `Could not tell ${who} about job #${input.jobId}`,
+      subject: answer.status === 'rejected' ? `${who} refused job #${input.jobId}` : `${who} has not confirmed job #${input.jobId}`,
       body: [
         `Job #${input.jobId} on chain ${input.escrowChainId} is funded.`,
-        answer.status === 'rejected' ? `The seller refused it: ${answer.reason ?? 'no reason given'}.` : `Pokter could not get an answer: ${answer.reason ?? 'unknown'}.`,
+        answer.status === 'rejected' ? `The seller refused it: ${answer.reason ?? 'no reason given'}.` : `No confirmation yet: ${answer.reason ?? 'unknown'}`,
         'The buyer sees this on the job page. The escrow can be reclaimed after the deadline.',
       ].join('\n'),
     }).catch(() => undefined);

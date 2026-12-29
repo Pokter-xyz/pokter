@@ -60,6 +60,7 @@ test.describe('making and keeping a passkey wallet', () => {
     await page.goto('/account');
     await choosePasskeyWallet(page, 'I already have one');
     await expect(page.getByText('That is your older test wallet')).toBeVisible();
+    await expect(page.getByText('If you have not made one yet, press Create a passkey wallet.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open the older wallet' })).toBeVisible();
     expect(await keptRecord(page)).toBeNull();
   });
@@ -73,11 +74,10 @@ test.describe('making and keeping a passkey wallet', () => {
   });
 });
 
-test('the pages say this wallet pays its own network fee', async ({ page }) => {
-  for (const [path, says] of [['/', /Passkey wallets need no extension\. .*pay a small network fee in free tBNB/], ['/how-it-works', /The wallet pays its own network fee, so it needs a little tBNB/]] as const) {
+test('the pages say which network fee Pokter covers', async ({ page }) => {
+  for (const [path, says] of [['/', /Passkey wallets need no extension\. .*Pokter tops up the network fee of a \$U hire if they run short/], ['/how-it-works', /The network fee is paid in tBNB, free from a faucet\. If the wallet is short of it for a hire paid in \$U, Pokter tops it up\./]] as const) {
     await page.goto(path);
     await expect(page.locator('p').filter({ hasText: says })).toHaveCount(1);
-    await expect(page.getByText(/Pokter tops (?:up|it up)/)).toHaveCount(0);
   }
 });
 
@@ -146,6 +146,54 @@ test.describe('hiring with a passkey wallet', () => {
     await approval(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('Nothing was sent and no funds moved.')).toBeVisible();
     expect(sent).toEqual([]);
+  });
+
+  /** A wallet with 100 $U and no tBNB at the pay button, and a top-up service that answers as told. */
+  async function withNoCoin(page: import('@playwright/test').Page, answer: { status: number; json: object }, lands = 0n) {
+    await addPasskeyDevice(page);
+    const sent: Hex[] = [];
+    const asked: string[] = [];
+    let native = 0n;
+    await page.route('**/api/wallet/sponsor-gas', (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { available: true } });
+      asked.push((route.request().postDataJSON() as { address: string }).address);
+      native = lands;
+      return route.fulfill(answer);
+    });
+    let buyer = '';
+    const gate = await reachFundingGate(page, {
+      connect: async () => {
+        await page.goto('/account');
+        await choosePasskeyWallet(page, 'Create a passkey wallet');
+        buyer = await passkeyAddress(page);
+      },
+      chain: { native: () => native, accepts: { gasEstimate: 900_000n, take: (serialized) => void sent.push(serialized) } },
+    });
+    return { ...gate, sent, asked, buyer };
+  }
+
+  test('Pokter covers the fee of a wallet with no tBNB, then asks for the one approval', async ({ page }) => {
+    const gate = await withNoCoin(page, { status: 200, json: { status: 'funded' } }, parseUnits('0.004', 18));
+    await expect(gate.receipt.getByText('covered by Pokter')).toBeVisible();
+    await expect(page.getByText(/Too low for the network fee/)).toHaveCount(0);
+    expect(gate.asked).toEqual([]);
+
+    await gate.pay.click();
+    await expect(approval(page)).toContainText('Pay 0.1 $U into the escrow');
+    await expect(approval(page)).not.toContainText('Not enough tBNB');
+    expect(gate.asked).toEqual([gate.buyer]);
+    await expect(page.getByText('Covering the network fee')).toBeVisible();
+
+    await approval(page).getByRole('button', { name: 'Approve' }).click();
+    await expect.poll(() => gate.sent.length).toBe(1);
+  });
+
+  test('when Pokter will not cover it, the hire stops with the reason and nothing is sent', async ({ page }) => {
+    const gate = await withNoCoin(page, { status: 429, json: { status: 'refused', reason: 'Gas sponsorship limit reached for today.' } });
+    await gate.pay.click();
+    await expect(page.getByText('Gas sponsorship limit reached for today. This wallet holds no tBNB, and a hire needs at least 0.0009 tBNB for the network fee.')).toBeVisible();
+    await expect(approval(page)).toHaveCount(0);
+    expect(gate.sent).toEqual([]);
   });
 
   test('without the network’s coin, the approval is closed and says where to get some', async ({ page }) => {

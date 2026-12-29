@@ -10,6 +10,7 @@
  *
  *   npx tsx --conditions=react-server scripts/house-example-wallets-check.mts centreline 0x…
  */
+import { publicErrorMessage } from '../src/lib/api/public-error';
 import { brinkwatch } from '../src/lib/house/agents/brinkwatch';
 import { centreline } from '../src/lib/house/agents/centreline';
 
@@ -33,7 +34,7 @@ const results = await Promise.all(
     const published = agent.skill.examples[0];
     const brief = replacement ? published.replace(WALLET, replacement) : published;
     const wallet = brief.match(WALLET)?.[0] ?? 'no wallet named';
-    const outcome = await agent.run(brief, { chainId: 56, now: new Date() });
+    const outcome = await agent.run(brief, { chainId: 56, now: new Date() }).catch((error: unknown) => ({ ok: false as const, error: publicErrorMessage(error) }));
     // A chain that could not be read says nothing about the wallet, but it is not a pass either.
     if (!outcome.ok) return { ok: false, line: `FAIL ${agent.slug} ${wallet}  not read: ${outcome.error}` };
     const answer = outcome.content as Answer;

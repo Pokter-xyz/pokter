@@ -47,8 +47,7 @@ export const brinkwatch: HouseAgentDefinition = {
     const { account, target } = readBrief(brief);
     if (!account) return { ok: false, error: 'The brief names no wallet address', need: 'Include the wallet to check' };
     const client = venusClient();
-    const reading = await readVenusPosition(client, getAddress(account) as Address).catch((error: Error) => error);
-    if (reading instanceof Error) return { ok: false, error: `Venus could not be read: ${reading.message.slice(0, 160)}`, need: 'Try again shortly' };
+    const reading = await readVenusPosition(client, getAddress(account) as Address);
     const block = await client.getBlock({ blockNumber: reading.block });
     return {
       ok: true,

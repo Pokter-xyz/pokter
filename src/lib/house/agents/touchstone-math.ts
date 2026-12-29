@@ -54,7 +54,8 @@ export function touchstoneVerdict(facts: TokenFacts): { verdict: Verdict; reason
 
   const probe = facts.probe;
   if (facts.wrappedNative) ok('This is WBNB: BNB wrapped one-for-one by its own contract, so it is not bought through a pool and has no trade tax.');
-  else if (!probe || probe.stage === 1) caution('No PancakeSwap v2 pair with WBNB, so a buy and sell could not be simulated. Taxes and sellability are unverified.');
+  else if (!probe) caution('A buy and sell could not be simulated: the token’s own code stopped it. Taxes and sellability are unverified.');
+  else if (probe.stage === 1) caution('No PancakeSwap v2 pair with WBNB, so a buy and sell could not be simulated. Taxes and sellability are unverified.');
   else if (probe.stage === 2) caution('Buying on PancakeSwap v2 reverts: trading may be disabled, limited to some wallets, or the token trades elsewhere. Not tested further.');
   else if (probe.stage === 3) avoid('A simulated buy went through but delivered no tokens.');
   else if (probe.stage === 4) avoid('After buying, the router could not be approved to sell: tokens may be locked in the buyer’s wallet.');

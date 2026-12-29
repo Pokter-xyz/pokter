@@ -1,6 +1,7 @@
 import { getAddress, parseAbi, type Address } from 'viem';
 
 import { settledBlockNumber, venusClient } from '@/lib/assay/venus';
+import { answerOr } from '@/lib/chain/read-failure';
 
 import type { HouseAgentDefinition } from '../types';
 import { positionReport, readCentrelineBrief, reportScope, type PositionInput } from './centreline-math';
@@ -81,8 +82,8 @@ async function token(client: Client, address: Address) {
   const known = tokenInfo.get(address);
   if (known) return known;
   const [symbol, decimals] = await Promise.all([
-    client.readContract({ address, abi: ERC20, functionName: 'symbol' }).catch(() => address.slice(0, 8)),
-    client.readContract({ address, abi: ERC20, functionName: 'decimals' }).catch(() => 18),
+    answerOr(client.readContract({ address, abi: ERC20, functionName: 'symbol' }), address.slice(0, 8)),
+    answerOr(client.readContract({ address, abi: ERC20, functionName: 'decimals' }), 18),
   ]);
   const info = { symbol: String(symbol), decimals: Number(decimals) };
   tokenInfo.set(address, info);

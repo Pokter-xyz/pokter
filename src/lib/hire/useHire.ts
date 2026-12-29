@@ -11,7 +11,7 @@ import { formatEther, formatUnits, parseUnits } from 'viem';
 import { getErc8183DeliverableUrl, hireErc8183Agent } from '@altananetwork/sdk';
 import { assertNotUndone } from '@/lib/altana/failures';
 import { getErc8183Job } from '@/lib/erc8183/job-read-browser';
-import { ensureGas, SponsorshipRefused } from '@/lib/wallet/sponsor-client';
+import { ensureGas, SponsorshipRefused, topUpDeviceWallet, useGasSponsorship } from '@/lib/wallet/sponsor-client';
 
 import { FAUCETS, nativeSymbolFor } from '@/lib/network/presentation';
 import { browserRpcUrls } from '@/lib/wallet/browser-rpc';
@@ -43,6 +43,7 @@ import { HireFailure, isWalletRejection, type FailureLayer } from '@/lib/hire/fa
 import { nothingWasSent } from '@/lib/wallet/device/errors';
 import { useActiveWallet } from '@/lib/wallet/active';
 import { useQuery } from '@tanstack/react-query';
+import { pokterCoversFee } from '@/lib/wallet/fee-by-pokter';
 import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
 import { useWalletFunding } from '@/lib/wallet/use-funding';
 import { chosenPayOption, planPayWith, type PayOption, type PaySourceId } from '@/lib/hire/pay-with';
@@ -673,6 +674,10 @@ export function useHire({
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [heldAfterFailure, setHeldAfterFailure] = useState<string | null>(null);
   const [externalStep, setExternalStep] = useState<HireStep | null>(null);
+  /** This attempt began with Pokter topping up the fee, which the balance no longer shows once it lands. */
+  const [feeTopUp, setFeeTopUp] = useState(false);
+  /** Why Pokter did not cover the fee when this page last asked. */
+  const [feeRefusal, setFeeRefusal] = useState<string | null>(null);
   const [externalJobId, setExternalJobId] = useState<bigint | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [revoked, setRevoked] = useState(false);
@@ -701,6 +706,16 @@ export function useHire({
     hireToken && preQuote ? { address: hireToken.address, requiredRaw: BigInt(preQuote.quote.intent.amountRaw) } : null,
     active.mode !== 'external',
   );
+  const sponsored = useGasSponsorship() && escrowChainId === WALLET_NETWORK.chainId;
+  const feeByPokter =
+    !funding.paymentLow &&
+    pokterCoversFee({
+      wallet: active.mode === 'passkey' ? 'older' : active.device ? 'device' : 'other',
+      sponsored,
+      paysInU: !hireToken,
+      gasLow: funding.gasLow,
+      native: funding.native,
+    });
 
   /*
    * What a short wallet can pay with instead, and the most each would cost,
@@ -1239,6 +1254,8 @@ export function useHire({
     setErrorCode(null);
     setHeldAfterFailure(null);
     setExternalStep(null);
+    setFeeTopUp(Boolean(active.device) && feeByPokter);
+    setFeeRefusal(null);
     setRevoked(false);
     /* What was said of an earlier attempt is not about this one. */
     setReconcileNote(null);
@@ -1502,6 +1519,13 @@ export function useHire({
         });
         if (!fundingPlan.ok) throw new HireFailure(fundingPlan.message, 'payment', fundingPlan.code);
         const address = active.address;
+        /* Before the attempt opens: this sends nothing from the buyer's wallet. */
+        if (active.device && feeByPokter && funding.feeMinimum) {
+          setStage('sponsoring');
+          setFeeRefusal(await topUpDeviceWallet(address, escrowChainId, funding.feeMinimum));
+          setStage('hiring');
+          void funding.query.refetch();
+        }
         const externalJob = await fundOwned(address, {
           provider: providerAddress as string,
           agent: { chainId: agent.chainId, tokenId: agent.tokenId, name: agent.name },
@@ -2357,6 +2381,10 @@ export function useHire({
     heldAfterFailure,
     externalStep,
     externalJobId,
+    sponsored,
+    feeByPokter,
+    feeTopUp,
+    feeRefusal,
     revoking,
     revoked,
     refreshing,

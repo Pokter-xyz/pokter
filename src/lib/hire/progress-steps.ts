@@ -20,7 +20,15 @@ export interface SwapStep {
  * before the list is drawn and does not change while it is on screen: a list
  * that grows under the reader is worse than either version of it.
  */
-export function externalSteps(swap: SwapStep | null, { onePasskeyApproval = false }: { /** The whole hire is one approval on this page, so its parts are not listed as steps of their own. */ onePasskeyApproval?: boolean } = {}): ProgressStep[] {
+export function externalSteps(
+  swap: SwapStep | null,
+  { onePasskeyApproval = false, feeTopUp = false }: {
+    /** The whole hire is one approval on this page, so its parts are not listed as steps of their own. */
+    onePasskeyApproval?: boolean;
+    /** Pokter sends the wallet its network fee before asking for that approval. */
+    feeTopUp?: boolean;
+  } = {},
+): ProgressStep[] {
   const job: ProgressStep[] = onePasskeyApproval
     ? [{ id: 'creating', label: 'Creating and funding the job', hint: 'Approve with your passkey. One transaction.' }]
     : [
@@ -32,6 +40,7 @@ export function externalSteps(swap: SwapStep | null, { onePasskeyApproval = fals
       ];
   return [
     { id: 'quote', label: 'Getting the agent’s signed quote', hint: 'The price for this exact task, signed by its wallet.' },
+    ...(feeTopUp ? [{ id: 'sponsoring', label: 'Covering the network fee', hint: 'Pokter is sending this wallet the fee. Nothing to approve.' }] : []),
     { id: 'connecting', label: 'Checking your wallet', hint: 'Making sure the right account and network are selected.' },
     ...(swap
       ? [{

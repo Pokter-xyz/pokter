@@ -14,7 +14,6 @@ import { defaultHireToken, displaySymbol, formatAmount, hireTokenAt, requestToke
 import { FAUCETS, chainLabel, explorerBaseFor, shortNetworkLabel } from '@/lib/network/presentation';
 import { jobHref } from '@/lib/jobs/href';
 import { feeLabel, nativeHeldLabel } from '@/lib/wallet/network-fee';
-import { useGasSponsorship } from '@/lib/wallet/sponsor-client';
 import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
 import { PASSKEY_TOKEN_HIRES } from '@/lib/network/hire-paths';
 import { DEVICE_WALLET_CHAINS, DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
@@ -160,7 +159,6 @@ export function HireFlow(props: HireFlowProps) {
   const faucets = testnet ? FAUCETS : null;
   const { openConnect } = useConnect();
   const { switchChain, isPending: switchingChain } = useLiveSwitchChain();
-  const sponsored = useGasSponsorship();
 
   // ── The price ─────────────────────────────────────────
   /*
@@ -438,7 +436,7 @@ export function HireFlow(props: HireFlowProps) {
 
   // ── The receipt ───────────────────────────────────────
   const swapLine = (option: PayOption): ReceiptLine => ({ label: `Swap ${option.symbol} for ${priceSymbol}`, value: `at most ${costLabel(option.maxIn, option)} ${option.symbol}`, figure: true, note: option.source === 'native' && !paid ? 'What the swap does not need is sent back.' : null });
-  const feeByPokter = passkey && testnet && sponsored && !hire.funding.paymentLow && priceSymbol === '$U';
+  const feeByPokter = hire.feeByPokter && !hire.feeRefusal && testnet && priceSymbol === '$U';
   const networkFee = feeByPokter ? 'Covered by Pokter if this wallet is short of it' : passkey && testnet ? `About 0.002 ${nativeSymbol}` : `A few cents of ${nativeSymbol}, paid by your wallet`;
   const priceNote = priced && hire.reviewQuote
       ? proposalHere && !hire.hireToken
@@ -503,8 +501,8 @@ export function HireFlow(props: HireFlowProps) {
             <p className="mb-6 mt-2 text-[14px] leading-relaxed text-ink-2">Keep this page open. Each step below is reported by the wallet or the chain, not estimated.</p>
             {hire.active.mode === 'external' ? (
               <Progress
-                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null, { onePasskeyApproval: hire.active.device })}
-                current={hire.externalStep ?? 'quote'}
+                steps={externalSteps(hire.payingWith && hire.payToken ? { from: hire.payingWith.name, to: displaySymbol(hire.payToken), fromToken: hire.payingWith.source !== 'native' } : null, { onePasskeyApproval: hire.active.device, feeTopUp: hire.feeTopUp })}
+                current={hire.stage === 'sponsoring' ? 'sponsoring' : (hire.externalStep ?? 'quote')}
               />
             ) : (
               <Progress steps={passkeySteps} current={passkeyCurrent} />
@@ -922,10 +920,12 @@ export function HireFlow(props: HireFlowProps) {
   /** The network fee is paid in BNB whatever pays for the job, so a wallet too low for it is told here, where it chooses what to pay with. */
   function feeNote() {
     if (!priced || !walletReady || !hire.funding.gasLow || feeByPokter) return null;
-    if (passkey && sponsored) return <p className="text-watch">Low on {nativeSymbol} for the network fee. Pokter covers it once the wallet holds the price in $U.</p>;
+    if ((passkey || hire.active.device) && hire.sponsored && priceSymbol === '$U' && hire.funding.paymentLow) {
+      return <p className="text-watch">Low on {nativeSymbol} for the network fee. Pokter covers it once the wallet holds the price in $U.</p>;
+    }
     return (
       <p className="text-watch">
-        Too low for the network fee{hire.funding.native !== undefined ? `: this wallet has ${nativeHeldLabel(hire.funding.native)} ${nativeSymbol}` : ''}.
+        {hire.feeRefusal && `${hire.feeRefusal} `}Too low for the network fee{hire.funding.native !== undefined ? `: this wallet has ${nativeHeldLabel(hire.funding.native)} ${nativeSymbol}` : ''}.
         {hire.funding.feeMinimum ? ` Keep about ${feeLabel(hire.funding.feeMinimum)} ${nativeSymbol}.` : ''}
         {faucets && <> The <a href={faucets.native} className="link" target="_blank" rel="noreferrer noopener">{nativeSymbol} faucet</a> is free.</>}
       </p>

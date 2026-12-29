@@ -1,5 +1,7 @@
 import { parseAbi, type Address, type PublicClient } from 'viem';
 
+import { contractAnswered } from '@/lib/chain/read-failure';
+
 import { isDelegatedWallet } from './agents/touchstone-math';
 
 const ERC20 = parseAbi(['function decimals() view returns (uint8)', 'function symbol() view returns (string)']);
@@ -10,38 +12,6 @@ export type TokenContractRead =
   | { token: false; reason: string };
 
 export type TokenContractReader = Pick<PublicClient, 'getCode' | 'readContract'>;
-
-const CONTRACT_ANSWERS = new Set([
-  'ContractFunctionRevertedError',
-  'ContractFunctionZeroDataError',
-  'AbiDecodingZeroDataError',
-  'AbiDecodingDataSizeTooSmallError',
-  'PositionOutOfBoundsError',
-]);
-
-/**
- * Whether the contract answered the call itself, rather than the call
- * never completing.
- *
- * A revert, an empty return from an address whose code has no such
- * function, or a return that does not decode as the declared type are all
- * the contract's own answer: it is not an ERC-20, or not a standard one.
- * Anything else (a timeout, a node refusing, an error shape nobody
- * anticipated) says nothing about the address, so the caller is told the
- * chain could not be read and may try again later, rather than told the
- * token is not one. The same split `registryOwnerRead` makes.
- *
- * By name along the cause chain rather than `instanceof`: viem's errors
- * set their names, and a class check fails whenever two copies of viem are
- * loaded (its ESM and CommonJS builds side by side), which would turn every
- * revert into "the chain could not be read".
- */
-function contractAnswered(error: unknown): boolean {
-  for (let e: unknown = error, depth = 0; e instanceof Error && depth < 10; e = e.cause, depth++) {
-    if (CONTRACT_ANSWERS.has(e.name)) return true;
-  }
-  return false;
-}
 
 /**
  * Whether an address on BNB Chain is an ERC-20 token: it has contract code

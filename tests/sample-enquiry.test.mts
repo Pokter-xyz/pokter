@@ -15,9 +15,10 @@ test('every category sample is a brief its category accepts', () => {
   for (const agent of HOUSE_AGENTS) {
     const brief = sampleBrief(agent.category);
     assert.ok(brief, `${agent.slug}: a sample for ${agent.category}`);
-    if (agent.slug === 'vice-watch') {
-      // This specialist accepts a generic price enquiry but correctly declines
-      // the BNB Chain research sample, which is outside its published scope.
+    if (agent.category === 'research') {
+      // Research is asked of agents with any subject, so its sample is a
+      // general one. Pokter's own two each cover a single subject and
+      // correctly decline it.
       assert.notEqual(agent.check(brief), null);
       assert.equal(agent.check(agent.skill.examples[0]), null);
       continue;

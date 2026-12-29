@@ -42,7 +42,7 @@ test('every house agent is classified from its description alone, as the registr
 
 test('every house agent has its own mark, named for it', async () => {
   const { existsSync, readFileSync } = await import('node:fs');
-  for (const slug of ['brinkwatch', 'cresthold', 'centreline', 'gridloom', 'touchstone']) {
+  for (const slug of ['brinkwatch', 'cresthold', 'centreline', 'gridloom', 'touchstone', 'backstory']) {
     const path = new URL(`../public/agents/${slug}.svg`, import.meta.url);
     assert.ok(existsSync(path), `${slug} has a mark`);
     const svg = readFileSync(path, 'utf8');

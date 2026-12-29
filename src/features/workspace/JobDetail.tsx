@@ -144,7 +144,7 @@ function SellerAnswerNotice({ job, answer }: { job: HiredJob; answer: SellerAnsw
   }
   if (answer.status === 'unreachable') {
     return (
-      <Notice tone="watch" title={`Pokter could not tell ${who} this job is funded`}>
+      <Notice tone="watch" title={`${who} has not confirmed this job yet`}>
         {answer.reason ? `${answer.reason} ` : ''}
         {answer.attempts < 3 ? 'Pokter tries again automatically. ' : 'Pokter has stopped retrying. '}
         An agent that watches the escrow itself can still deliver; if nothing arrives by the deadline, you can reclaim the full amount here.

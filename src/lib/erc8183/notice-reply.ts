@@ -51,6 +51,18 @@ export function readNoticeReply(reply: Record<string, unknown> | null): { status
 }
 
 /**
+ * Why a seller that answered with an error status has not confirmed the
+ * job, in its own words when it gave any. Not a refusal: a seller whose
+ * data is down for a moment answers this way, and is asked again.
+ */
+export function noticeFailure(status: number, payload: unknown): string {
+  const error = payload && typeof payload === 'object' ? (payload as { error?: unknown }).error : null;
+  const said = error && typeof error === 'object' ? (error as { message?: unknown }).message : null;
+  const words = typeof said === 'string' ? said.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+  return words ? `It answered: “${words.replace(/\.$/, '')}”.` : `It answered with an error (HTTP ${status}).`;
+}
+
+/**
  * The seller's answer out of the JSON-RPC payload.
  *
  * Usually the answer is an A2A message or task, with the data in its parts.

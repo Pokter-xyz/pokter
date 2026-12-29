@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { noticeReplyData, readNoticeReply } from '../src/lib/erc8183/notice-reply';
+import { noticeReplyData, readNoticeReply, noticeFailure } from '../src/lib/erc8183/notice-reply';
 
 test('the reference answer is read as given', () => {
   assert.deepEqual(readNoticeReply({ status: 'accepted', job_id: 1 }), { status: 'accepted', reason: null, deliverableUrl: null });
@@ -66,4 +66,10 @@ test('only words of refusal are a refusal, and an answer that says neither stays
   assert.equal(readNoticeReply({ job_id: 1, note: 'thanks' }), null);
   assert.equal(readNoticeReply({ status: 'unknown' }), null);
   assert.equal(readNoticeReply({ received: 'yes' }), null, 'a boolean, not any truthy word');
+});
+
+test('an error answer is told in the seller’s words, or by its status when it gives none', () => {
+  assert.equal(noticeFailure(503, { jsonrpc: '2.0', id: 1, error: { code: -32603, message: 'Delivery did not complete:\n The request timed out.' } }), 'It answered: “Delivery did not complete: The request timed out”.');
+  for (const body of [null, 'busy', { error: 'busy' }, { error: { message: 42 } }, { error: { message: ' ' } }]) assert.equal(noticeFailure(503, body), 'It answered with an error (HTTP 503).');
+  assert.ok(noticeFailure(500, { error: { message: 'x'.repeat(5_000) } }).length < 300);
 });

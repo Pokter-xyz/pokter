@@ -44,7 +44,12 @@ export interface HouseAgentDefinition {
    * Returns null when it can, or the reason and what is missing.
    */
   check(brief: string): { error: string; need: string } | null;
-  /** The work. Reads live chain data; never signs or moves funds. */
+  /**
+   * The work. Reads live chain data; never signs or moves funds.
+   *
+   * `ok: false` refuses the job for good. Throw when a source is only down
+   * for now: the job is then asked again.
+   */
   run(brief: string, context: { chainId: HouseChainId; now: Date }): Promise<HouseResult>;
 }
 

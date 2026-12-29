@@ -25,8 +25,8 @@ const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null
  *
  * The sources say which addresses matter; the chain says what they hold.
  * Without the holder list or the pools there is no report worth paying for,
- * so nothing is delivered; any other source that fails leaves its part
- * unknown.
+ * so it throws and the job is asked again later; any other source that
+ * fails leaves its part unknown.
  */
 export async function readBackstory(token: Address, client: BackstoryClient, { fetcher = fetch, now = new Date() }: { fetcher?: Fetcher; now?: Date } = {}): Promise<BackstoryRead> {
   const contract = await readTokenContract(client as PublicClient, token);
@@ -48,7 +48,7 @@ export async function readBackstory(token: Address, client: BackstoryClient, { f
     orNull(onTrustWalletList(token, fetcher)),
   ]);
   // Who holds it and where it trades are what the report is for.
-  if (!held || !trade) return { ok: false, error: `The public source for ${held ? 'its pools' : 'its holders'} did not answer`, need: 'Try again in a few minutes' };
+  if (!held || !trade) throw new Error(`The public source for ${held ? 'its pools' : 'its holders'} did not answer.`);
 
   const balance = (at: Address) => read<bigint>('balanceOf', [at]);
   const isContract = async (at: Address): Promise<boolean | null> => {

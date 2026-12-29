@@ -42,4 +42,6 @@ test('the swap step is listed only for a hire that starts with one, and names bo
   assert.equal(stable[2].label, 'Swapping Binance-Peg USDT for $U');
   assert.match(stable[2].hint, /^Two approvals/);
   assert.match(externalSteps({ from: 'BNB', to: 'USDT', fromToken: false })[2].hint, /^One approval/);
+  /* A fee Pokter covers comes before the wallet is asked for anything. */
+  assert.deepEqual(externalSteps(null, { onePasskeyApproval: true, feeTopUp: true }).map((s) => s.id), ['quote', 'sponsoring', 'connecting', 'creating', 'confirming']);
 });

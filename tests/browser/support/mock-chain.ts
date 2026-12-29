@@ -73,8 +73,8 @@ export interface MockChainState {
   jobs?: Record<string, MockJob>;
   /** Wei per gas, as `eth_gasPrice` answers. Unset: refused. */
   gasPrice?: bigint;
-  /** What `eth_getBalance` answers for any account, in wei. Unset: refused. */
-  native?: bigint;
+  /** What `eth_getBalance` answers for any account, in wei. A function is asked each time. Unset: refused. */
+  native?: bigint | (() => bigint);
   /** ERC-20s by address (any case). A token not listed is not modelled. */
   tokens?: Record<string, MockToken>;
   /** The escrow's `jobCounter()`. Unset: refused. */
@@ -230,7 +230,7 @@ export async function mockChain(page: Page, chain: MockChainState) {
         return null;
       case 'eth_getBalance':
         if (chain.native === undefined) break;
-        return toHex(chain.native);
+        return toHex(typeof chain.native === 'function' ? chain.native() : chain.native);
       case 'eth_gasPrice':
         if (chain.gasPrice === undefined) break;
         return toHex(chain.gasPrice);

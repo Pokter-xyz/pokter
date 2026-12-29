@@ -14,7 +14,9 @@ import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
  * native token; neither relay accepts $U as a fee token (checked against
  * wallet_getCapabilities on 97 and 56 on 4 October 2026). So a passkey wallet
  * holding only $U could not fund an escrow without first visiting a BNB
- * faucet, which was the one step in the hire that was not a signature.
+ * faucet, which was the one step in the hire that was not a signature. The
+ * passkey wallet whose key the device makes pays the network directly, and
+ * met the same step.
  *
  * Pokter now tops the wallet up itself, just before it signs, from its own
  * operator wallet. (The SDK's `fundNative` faucet was tried first: on 4

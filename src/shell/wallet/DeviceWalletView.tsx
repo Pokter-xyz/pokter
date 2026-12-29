@@ -45,7 +45,8 @@ export function DeviceWalletView({ w }: { w: WalletState }) {
             </Button>
           }
         >
-          It still works, and it opens separately. Choose a different passkey, or make a new wallet.
+          Its passkey is named “Pokter”. A new wallet’s is named “Pokter wallet” with the day you made it, so choose that
+          one. If you have not made one yet, press Create a passkey wallet.
         </Notice>
       ) : failure ? (
         <Notice tone="bad" title={failure instanceof NoDeviceKey ? 'This device cannot hold the wallet' : 'The passkey step did not finish'}>{devicePasskeyError(failure)}</Notice>

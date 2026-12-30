@@ -37,10 +37,11 @@ export function createSignerClient(page: SignerPage) {
   let step: SigningStep | null = null;
   let last: Promise<unknown> = Promise.resolve();
   let unfinished = 0;
-  const screens = new Set<(step: SigningStep | null) => void>();
+  /* A page can hold two wallet areas, the header's and its own. The first says where to look; the others stay blank. */
+  let screens: ((step: SigningStep | null) => void)[] = [];
   const show = (next: SigningStep | null) => {
     step = next;
-    screens.forEach((screen) => screen(step));
+    screens.forEach((screen, index) => screen(index === 0 ? step : null));
   };
 
   function run(ask: Ask): Promise<unknown> {
@@ -96,9 +97,12 @@ export function createSignerClient(page: SignerPage) {
     },
     /** Where the person is with the signing page, for the sheet that says so. */
     watch(screen: (step: SigningStep | null) => void): () => void {
-      screens.add(screen);
-      screen(step);
-      return () => void screens.delete(screen);
+      screens = [...screens, screen];
+      show(step);
+      return () => {
+        screens = screens.filter((one) => one !== screen);
+        show(step);
+      };
     },
   };
 }

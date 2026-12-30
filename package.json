@@ -22,7 +22,7 @@
     "smoke": "tsx scripts/smoke-routes.mts",
     "verify": "npm run lint && NODE_OPTIONS=--max-old-space-size=6144 tsc --noEmit && npm test && npm run audit:protocol && npm run audit:rate-limit && npm run audit:notifications",
     "verify:build": "npm run verify && next build --webpack",
-    "test:browser": "playwright test -c tests/browser && POKTER_TEST_NOW=2026-11-05T12:00:00.001Z playwright test -c tests/browser && POKTER_TEST_SERVER=production playwright test -c tests/browser",
+    "test:browser": "playwright test -c tests/browser && POKTER_TEST_NOW=2026-11-05T12:00:00.001Z playwright test -c tests/browser && POKTER_TEST_SIGNER=1 playwright test -c tests/browser && POKTER_TEST_SERVER=production playwright test -c tests/browser",
     "test:browser:record": "POKTER_TEST_NETWORK=record npm run test:browser",
     "build:signer": "tsx signer/build.mts"
   },

@@ -38,7 +38,7 @@ export interface HireOptions {
   /** Over the default wallet: the buyer, on testnet. */
   wallet?: Partial<MockWallet>;
   /** Connects another wallet before the checkout opens, in place of the default one, which is then not installed. It may leave none connected. */
-  connect?: (page: Page) => Promise<void>;
+  connect?: (page: Page, chainOn: (page: Page) => Promise<void>) => Promise<void>;
   /** Over the default chain: a buyer holding 100 $U and 1 tBNB, gas at 0.1 gwei, a 15-minute dispute window. */
   chain?: Partial<MockChainState>;
   /** Tick "I understand, and want to hire anyway" when the page shows Pokter's warnings about the agent. Default true. */
@@ -104,7 +104,7 @@ export async function reachPrice(page: Page, options: HireOptions = {}): Promise
     ...options.chain,
   });
 
-  await options.connect?.(page);
+  await options.connect?.(page, async (other) => void (await chain.answerOn(other)));
   await page.goto(`/hire/${TEST_AGENT.chainId}/${TEST_AGENT.tokenId}`);
   await expect(page.getByRole('heading', { name: `Hire ${TEST_AGENT.name}` })).toBeVisible();
   await page.getByRole('textbox', { name: 'What do you need?' }).fill(brief);

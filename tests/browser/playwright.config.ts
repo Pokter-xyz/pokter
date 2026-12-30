@@ -33,7 +33,10 @@ import { TEST_AGENT } from './support/test-agent.mjs';
  * build, for the tests tagged @production. Some behaviour exists only there:
  * a development server never prefetches links, so what a click shows before
  * the server answers can only be seen against a build. `npm run test:browser`
- * runs all three.
+ * runs them all.
+ *
+ * A fourth, POKTER_TEST_SIGNER=1, runs the site with the signing page on and
+ * serves that page beside it, for the tests tagged @signing.
  *
  * The server never reaches the network. Every request it makes to another
  * host is answered from tests/browser/fixtures/network, and anything without
@@ -50,8 +53,11 @@ const PORT = Number(process.env.POKTER_TEST_PORT ?? 4391);
 const movedTo = process.env.POKTER_TEST_NOW ?? '';
 const serverNow = movedTo || DEFAULT_SERVER_NOW;
 const production = process.env.POKTER_TEST_SERVER === 'production';
+/* The signing page has an address of its own here too: a passkey made for sign.localhost is refused to localhost. */
+const signing = process.env.POKTER_TEST_SIGNER === '1';
+const SIGNER_PORT = PORT + 1;
 const recording = process.env.POKTER_TEST_NETWORK === 'record';
-const only = production ? /@production/ : movedTo ? /@after-deadline/ : undefined;
+const only = production ? /@production/ : signing ? /@signing/ : movedTo ? /@after-deadline/ : undefined;
 // One anchor for every server process, so they all agree on the moved time.
 const anchor = clockAnchor();
 /*
@@ -90,6 +96,7 @@ const serverEnv: Record<string, string> = {
   NEXT_PUBLIC_ALTANA_NETWORK: '',
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: '',
   NEXT_PUBLIC_DEVICE_WALLET_CHAINS: '97',
+  NEXT_PUBLIC_SIGNER_ORIGIN: signing ? `http://sign.localhost:${SIGNER_PORT}` : '',
   ALTANA_ADMIN_KEY: '',
   PRIVATE_KEY: '',
   SWEEP_SCHEDULER: '',
@@ -116,16 +123,16 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list']],
   grep: only,
-  grepInvert: only ? undefined : /@after-deadline|@production/,
+  grepInvert: only ? undefined : /@after-deadline|@production|@signing/,
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // Requests a test answers itself (page.route) are answered before any lookup; everything else outside this machine fails.
-    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost'] },
+    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE sign.localhost'] },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
+  webServer: [{
     command: production ? `npx next build --webpack && npx next start --hostname localhost --port ${PORT}` : `npx next dev --hostname localhost --port ${PORT}`,
     cwd: '../..',
     // Not /api/health: a build without a persistent volume reports itself degraded (503), and is still fine to test.
@@ -135,5 +142,11 @@ export default defineConfig({
     stdout: 'ignore',
     stderr: 'pipe',
     env: serverEnv,
-  },
+  }, ...(signing ? [{
+    command: 'npx tsx signer/build.mts && node signer/serve.mjs',
+    cwd: '../..',
+    url: `http://localhost:${SIGNER_PORT}/`,
+    reuseExistingServer: false,
+    env: { PORT: String(SIGNER_PORT), HOST: 'localhost', SIGNER_SITES: `http://localhost:${PORT}`, SIGNER_CHAINS: '97' },
+  }] : [])],
 });

@@ -29,6 +29,10 @@ primary_region = 'iad'
     # Without this line the site offers the older kind again, and a wallet of
     # this kind opens only in another wallet app, with its saved key.
     NEXT_PUBLIC_DEVICE_WALLET_CHAINS = '97'
+    # Where those wallets are made and sign: a page of its own, so no script on
+    # this site can use their passkeys. The address can never change. Without
+    # this line they are made here again. See signer/README.md.
+    NEXT_PUBLIC_SIGNER_ORIGIN = 'https://sign.pokter.xyz'
 
 [env]
   PORT = '8080'

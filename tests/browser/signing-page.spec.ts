@@ -4,7 +4,7 @@ import { privateKeyToAddress } from 'viem/accounts';
 
 import { reachFundingGate } from './support/funding-gate';
 import type { MockChainState } from './support/mock-chain';
-import { addPasskeyDevice, choosePasskeyWallet, keptRecord, passkeyAddress } from './support/passkey';
+import { addPasskeyDevice, answerNewOwner, choosePasskeyWallet, keptRecord, passkeyAddress } from './support/passkey';
 
 /*
  * The passkey wallet with its signing page at an address of its own: the
@@ -29,7 +29,7 @@ async function signingWindow(page: Page, press: () => Promise<void>, { keep = tr
 }
 
 async function makeWallet(page: Page, options?: { keep?: boolean }): Promise<Page> {
-  await page.route('**/api/builders/agents*', (route) => route.fulfill({ json: { agents: [], unavailable: [] } }));
+  await answerNewOwner(page);
   await page.goto('/account');
   const signing = await signingWindow(page, () => choosePasskeyWallet(page, 'Create a passkey wallet'), options);
   await signing.getByRole('button', { name: 'Create' }).click();
@@ -116,6 +116,7 @@ test.describe('the signing page @signing', () => {
   });
 
   test('a browser that blocks the window is asked for one more tap', async ({ page }) => {
+    await answerNewOwner(page);
     await page.addInitScript(() => {
       const open = window.open.bind(window);
       let blocked = false;

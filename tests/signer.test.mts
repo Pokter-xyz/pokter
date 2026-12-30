@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { erc8183Addresses } from '@altananetwork/sdk';
 
 import { CONTRACTS } from '../signer/contracts';
-import { buildSigner } from '../signer/build.mts';
+import { buildSigner } from '../signer/build.mjs';
 import { POLICY_OVERRIDES } from '../src/lib/erc8183/policy-override';
 import { nothingWasSent, NothingSent, Refused } from '../src/lib/wallet/device/errors';
 import { createSignerClient, type SigningStep } from '../src/lib/wallet/device/signer/client';

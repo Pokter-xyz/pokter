@@ -1,0 +1,19 @@
+# The signing page, as an app of its own: a fault in the site's server cannot
+# change what this one serves. Build it first (npm run build:signer), then
+# deploy from this folder.
+app = 'pokter-sign'
+primary_region = 'iad'
+
+[env]
+  PORT = '8080'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '256mb'

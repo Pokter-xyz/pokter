@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; --paper: #f3f1eb; --raised: #fbfaf6; --sunken: #eae7df; --ink: #16171a; --ink-2: #48494d; --ink-3: #66665f; --rule: #dcd8cd; --rule-strong: #bfbaad; --signal: #f0b90b; --watch: #8d5c00; --watch-wash: #f1e4c4; --bad: #ad3427; --bad-wash: #f2dbd5; }
+@media (prefers-color-scheme: dark) { :root { --paper: #141517; --raised: #1b1c1f; --sunken: #0f1012; --ink: #edebe4; --ink-2: #b9b7af; --ink-3: #95938b; --rule: #2b2c30; --rule-strong: #3d3e43; --watch: #e3aa3e; --watch-wash: #2e2614; --bad: #ee7d6d; --bad-wash: #331c19; } }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.page { min-height: 100%; max-width: 440px; margin: 0 auto; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 28px; }
+header { display: flex; align-items: center; gap: 9px; font-weight: 640; font-size: 16px; letter-spacing: -0.02em; }
+main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; }
+.card { display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 24px; line-height: 1.2; letter-spacing: -0.025em; font-weight: 640; text-wrap: balance; overflow-wrap: anywhere; }
+p { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.note.watch { background: var(--watch-wash); color: var(--watch); }
+.note.bad { background: var(--bad-wash); color: var(--bad); }
+dl { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; }
+dl div { display: flex; justify-content: space-between; gap: 16px; }
+dt { color: var(--ink-3); }
+dd { text-align: right; font-variant-numeric: tabular-nums; }
+code { display: block; padding: 14px; border-radius: 12px; background: var(--sunken); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+.foot { display: flex; gap: 10px; }
+button { flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid var(--rule-strong); background: var(--raised); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+button.main { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }

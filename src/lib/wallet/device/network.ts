@@ -13,6 +13,7 @@ import { DEVICE_WALLET_CHAINS } from './chains';
 import type { KnownContracts } from './describe';
 import { createDeviceProvider, type DeviceProvider } from './provider';
 import { readRecord } from './record';
+import { spendingLimits } from './spending';
 
 /* What the wallet reads and asks through. Loaded when it is first used, not with the list of wallets. */
 
@@ -49,6 +50,6 @@ async function jobToken(chainId: number, calls: readonly BatchCall[]): Promise<A
 let provider: DeviceProvider | null = null;
 
 export function deviceProvider(): DeviceProvider {
-  provider ??= createDeviceProvider({ address: () => readRecord()?.address ?? null, ask: askToSign, client: deviceClient, chains: DEVICE_WALLET_CHAINS, jobToken });
+  provider ??= createDeviceProvider({ address: () => readRecord()?.address ?? null, ask: askToSign, client: deviceClient, chains: DEVICE_WALLET_CHAINS, jobToken, contracts: knownContracts, limits: spendingLimits(() => localStorage) });
   return provider;
 }

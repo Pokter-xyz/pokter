@@ -55,7 +55,7 @@ export interface BackstoryFacts {
   lists: { pancakeswap: boolean | null; trustwallet: boolean | null };
   /** Links the project gave a directory about itself. */
   links: string[];
-  /** Other BNB Chain tokens using the same symbol; null when the search failed. */
+  /** Other BNB Chain tokens using the same symbol, with what their active pools hold; null when the search failed. */
   namesakes: Array<{ address: string; liquidityUsd: number }> | null;
 }
 
@@ -69,6 +69,14 @@ const DEEP_LIQUIDITY_USD = 250_000;
 /** A namesake this much deeper, and with a real market of its own, makes this token look like the copy. */
 const COPY_RATIO = 5;
 const REAL_MARKET_USD = 100_000;
+/**
+ * A pool that trades no more than this share of what it holds in a day. Its
+ * money is often parked at prices nobody trades at, so it would not be
+ * there for a sale. Slow but working pools trade several times this.
+ */
+const QUIET_SHARE = 0.001;
+/** Quiet money worth a sentence, as a share of all of it. */
+const QUIET_WORTH_SAYING = 0.05;
 
 export const BACKSTORY_NOT_CHECKED: readonly string[] = [
   'News, court cases, audits and who the people behind it are. An old, widely held token can still belong to a project that failed.',
@@ -158,21 +166,30 @@ function holders(f: BackstoryFacts): Finding {
   return { ...base, level, finding: parts.join(' '), provenance: 'addresses and holder count reported by the source, every balance read on BNB Chain' };
 }
 
-/** What its pools against BNB and major coins hold. A pool against an unknown token can claim any value. */
-export function realLiquidity(pools: readonly Pool[]): { usd: number; volume: number; pools: number } {
+export const isQuiet = (pool: Pick<Pool, 'liquidityUsd' | 'volume24hUsd'>): boolean => pool.volume24hUsd <= pool.liquidityUsd * QUIET_SHARE;
+
+/** What its pools against BNB and major coins hold, those that hardly trade apart. A pool against an unknown token can claim any value. */
+export function realLiquidity(pools: readonly Pool[]): { usd: number; volume: number; pools: number; quiet: { usd: number; pools: number } } {
   const major = pools.filter((p) => p.majorPair);
-  return { usd: major.reduce((s, p) => s + p.liquidityUsd, 0), volume: major.reduce((s, p) => s + p.volume24hUsd, 0), pools: major.length };
+  const [quiet, active] = [major.filter(isQuiet), major.filter((p) => !isQuiet(p))];
+  const held = (some: readonly Pool[]) => some.reduce((s, p) => s + p.liquidityUsd, 0);
+  return { usd: held(active), volume: major.reduce((s, p) => s + p.volume24hUsd, 0), pools: active.length, quiet: { usd: held(quiet), pools: quiet.length } };
 }
 
 function trading(f: BackstoryFacts): Finding {
   const base = { topic: 'Where it trades', source: DEX, provenance: REPORTED };
   if (!f.pools) return { ...base, level: 'unknown', finding: 'Its trading pools could not be read.' };
-  const { usd: liquidity, volume, pools } = realLiquidity(f.pools);
+  const { usd: liquidity, volume, pools, quiet } = realLiquidity(f.pools);
+  if (!pools && quiet.pools) return { ...base, level: 'caution', finding: `Its ${count(quiet.pools, 'pool')} against BNB and major coins ${quiet.pools === 1 ? 'holds' : 'hold'} ${usd(quiet.usd)} but hardly ${quiet.pools === 1 ? 'trades' : 'trade'}: ${usd(volume)} in the last day. There may be no working market for it.` };
   if (!pools) return { ...base, level: 'caution', finding: f.pools.length ? `Its ${count(f.pools.length, 'pool')} ${f.pools.length === 1 ? 'pairs' : 'pair'} it only with little-known tokens, so there is no reliable market for it.` : 'DEX Screener lists no trading pool for it on BNB Chain.' };
   const level: Level = liquidity < THIN_LIQUIDITY_USD ? 'caution' : liquidity >= DEEP_LIQUIDITY_USD ? 'ok' : 'note';
+  const thin = level === 'caution' ? ' That is thin: a modest sale would move the price a lot.' : '';
+  const parked = quiet.usd >= (liquidity + quiet.usd) * QUIET_WORTH_SAYING && quiet.pools
+    ? ` Another ${usd(quiet.usd)} sits in ${count(quiet.pools, 'pool')} that hardly ${quiet.pools === 1 ? 'trades' : 'trade'} (under 0.1% of what ${quiet.pools === 1 ? 'it holds' : 'they hold'} in a day), so do not count on it for a sale.`
+    : '';
   return {
     ...base, level,
-    finding: `${f.poolsCapped ? 'At least ' : ''}${usd(liquidity)} of liquidity across ${count(pools, 'pool')} against BNB and major coins, with ${usd(volume)} traded in the last day.${level === 'caution' ? ' That is thin: a modest sale would move the price a lot.' : ''}`,
+    finding: `${f.poolsCapped ? 'At least ' : ''}${usd(liquidity)} of liquidity across ${count(pools, 'active pool')} against BNB and major coins, with ${usd(volume)} traded in the last day.${thin}${parked}`,
   };
 }
 
@@ -190,13 +207,13 @@ function identity(f: BackstoryFacts): Finding {
   const base = { topic: IDENTITY, source: DEX, provenance: REPORTED };
   if (!f.namesakes || !f.pools || !f.symbol) return { ...base, level: 'unknown', finding: 'Whether other tokens use the same symbol could not be checked.' };
   if (!f.namesakes.length) return { ...base, level: 'ok', finding: `No other BNB Chain token called ${f.symbol} turned up in a search of traded pairs.` };
-  const own = realLiquidity(f.pools).usd;
+  const { usd: own, quiet } = realLiquidity(f.pools);
   const top = f.namesakes.reduce((a, b) => (b.liquidityUsd > a.liquidityUsd ? b : a));
   const others = `${count(f.namesakes.length, 'other BNB Chain token')} called ${f.symbol} turned up`;
-  if (top.liquidityUsd >= REAL_MARKET_USD && top.liquidityUsd > own * COPY_RATIO) return { ...base, level: 'caution', finding: `${others}. The one at ${top.address} has far more liquidity (${usd(top.liquidityUsd)}), so this may be a copy. Make sure it is the token you mean.` };
+  if (top.liquidityUsd >= REAL_MARKET_USD && top.liquidityUsd > (own + quiet.usd) * COPY_RATIO) return { ...base, level: 'caution', finding: `${others}. The one at ${top.address} has far more liquidity (${usd(top.liquidityUsd)}), so this may be a copy. Make sure it is the token you mean.` };
   return own >= top.liquidityUsd
-    ? { ...base, level: 'ok', finding: `${others}, and this one has the most liquidity. Check the address each time you buy.` }
-    : { ...base, level: 'note', finding: `${others}. Check the address: ${top.address} has more liquidity than this one.` };
+    ? { ...base, level: 'ok', finding: `${others}, and this one has the most liquidity in active pools. Check the address each time you buy.` }
+    : { ...base, level: 'note', finding: `${others}. Check the address: ${top.address} has more liquidity in active pools than this one.` };
 }
 
 /** Every finding, in the order a reader asks them. */

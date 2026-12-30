@@ -4,7 +4,7 @@ import { venusClient } from '@/lib/assay/venus';
 
 import type { HouseAgentDefinition } from '../types';
 import { readBackstory } from './backstory-read';
-import { BACKSTORY_NOT_CHECKED, backstoryAnswer, backstoryFindings, readBackstoryBrief, realLiquidity } from './backstory-report';
+import { BACKSTORY_NOT_CHECKED, backstoryAnswer, backstoryFindings, isQuiet, readBackstoryBrief, realLiquidity } from './backstory-report';
 
 const pct = (share: number | null) => (share === null ? null : Math.round(share * 10_000) / 100);
 
@@ -47,7 +47,7 @@ export const backstory: HouseAgentDefinition = {
         answer: backstoryAnswer(facts, findings),
         findings,
         largest_holders: (facts.holders ?? []).map((h) => ({ address: h.address, kind: h.kind, share_pct: pct(h.share), of: h.kind === 'burned' ? 'all tokens' : 'supply in circulation' })),
-        pools: (facts.pools ?? []).slice(0, 5).map((p) => ({ venue: p.version ? `${p.dex} ${p.version}` : p.dex, paired_with: p.pairedWith, liquidity_usd: Math.round(p.liquidityUsd), volume_24h_usd: Math.round(p.volume24hUsd), opened: p.openedAt?.slice(0, 10) ?? null, address: p.address })),
+        pools: (facts.pools ?? []).slice(0, 5).map((p) => ({ venue: p.version ? `${p.dex} ${p.version}` : p.dex, paired_with: p.pairedWith, liquidity_usd: Math.round(p.liquidityUsd), volume_24h_usd: Math.round(p.volume24hUsd), trading: isQuiet(p) ? 'quiet' : 'active', opened: p.openedAt?.slice(0, 10) ?? null, address: p.address })),
         figures: {
           created: facts.createdAt,
           creator: facts.creator?.address ?? null,
@@ -55,6 +55,7 @@ export const backstory: HouseAgentDefinition = {
           burned_pct: pct(facts.burnedShare),
           holder_count: facts.holderCount,
           liquidity_usd: real && Math.round(real.usd),
+          quiet_liquidity_usd: real && Math.round(real.quiet.usd),
         },
         ...(facts.links.length ? { links_given_by_the_project: facts.links } : {}),
         as_of: asOf,

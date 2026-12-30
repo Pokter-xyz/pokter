@@ -2,7 +2,7 @@ import { getAddress, isAddress, type Address } from 'viem';
 
 import { nodeRealUrl } from '@/lib/chain/rpc';
 
-import type { Pool } from './backstory-report';
+import { isQuiet, type Pool } from './backstory-report';
 
 /**
  * The public sources Backstory asks, at fixed addresses: nothing a buyer,
@@ -164,17 +164,18 @@ export async function readPools(token: Address, fetcher: Fetcher = fetch): Promi
   return { pools, capped: pairs.length >= PAIR_LIMIT, links: [...new Set(pairs.flatMap((pair) => links(pair, token)))].slice(0, 5) };
 }
 
-/** DEX Screener's search: other BNB Chain tokens using the same symbol, with what they trade against major coins. */
+/** DEX Screener's search: other BNB Chain tokens using the same symbol, with what their active pools against major coins hold. */
 export async function readNamesakes(token: Address, symbol: string, fetcher: Fetcher = fetch): Promise<Array<{ address: string; liquidityUsd: number }>> {
   const body = obj(await readJson(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(symbol)}`, fetcher));
   if (!Array.isArray(body.pairs)) throw new Error('The search did not answer.');
   const found = new Map<string, number>();
   for (const pair of list(body.pairs)) {
     if (pair.chainId !== 'bsc') continue;
+    const held = { liquidityUsd: amount(obj(pair.liquidity).usd), volume24hUsd: amount(obj(pair.volume).h24) };
     for (const [side, other] of [[obj(pair.baseToken), obj(pair.quoteToken)], [obj(pair.quoteToken), obj(pair.baseToken)]]) {
       const at = address(side.address);
       if (!at || at === token || String(side.symbol).toLowerCase() !== symbol.toLowerCase()) continue;
-      found.set(at, (found.get(at) ?? 0) + (isMajor(String(other.address)) ? amount(obj(pair.liquidity).usd) : 0));
+      found.set(at, (found.get(at) ?? 0) + (isMajor(String(other.address)) && !isQuiet(held) ? held.liquidityUsd : 0));
     }
   }
   return [...found].map(([at, liquidityUsd]) => ({ address: at, liquidityUsd }));

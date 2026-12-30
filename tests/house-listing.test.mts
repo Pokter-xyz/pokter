@@ -16,6 +16,11 @@ test('agents Pokter runs are recognised by owner or payout wallet, in any case',
   assert.equal(isHouseAgent({ owner_address: '0x253F7Ad5D52099C4a2293418a661e9974DfB5e84' }), false);
 });
 
+test('every house agent’s wallet is published, so none is taken for an outside agent', async () => {
+  const { HOUSE_AGENTS } = await import('../src/lib/house/registry');
+  for (const { slug } of HOUSE_AGENTS) assert.equal(isHouseAgent({ owner_address: HOUSE_AGENT_WALLETS[slug] }), true, slug);
+});
+
 test('a house agent is never featured; the same agent run by anyone else can be', () => {
   assert.equal(isFeaturableAgent({ ...named, owner_address: HOUSE_AGENT_WALLETS.brinkwatch }), false);
   assert.equal(isFeaturableAgent({ ...named, owner_address: '0x253F7Ad5D52099C4a2293418a661e9974DfB5e84' }), true);

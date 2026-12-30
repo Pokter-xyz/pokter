@@ -111,6 +111,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const KEY = 'pokter.device-spending.v1';
 
 export interface SpendingLimits {
+  /** The limit on a network and what is left of it now. Null where there is none. */
+  standing(wallet: Address, chainId: number): { of: Spend; left: Spend } | null;
   /** Throws when a payment is over the limit, or cannot be measured on a network that has one. */
   check(wallet: Address, chainId: number, spend: Spend | null): void;
   /** Checks again and writes the payment down. Called before the signature is made, so a signature is never uncounted. */
@@ -127,19 +129,29 @@ export function spendingLimits(store: () => Store, limits = DAILY_LIMITS, now: (
     }
   }
 
-  function check(wallet: Address, chainId: number, spend: Spend | null): void {
-    const limit = limits[chainId];
-    if (!limit) return;
-    if (!spend) throw new DeviceWalletError('Your passkey wallet could not tell how much that would spend, so it did not sign it. Nothing moved.');
+  function standing(wallet: Address, chainId: number) {
+    const of = limits[chainId];
+    if (!of) return null;
     const before = lastDay().filter((entry) => entry.chainId === chainId && same(entry.wallet, wallet));
+    const left = (coin: keyof Spend) => {
+      const rest = of[coin] - before.reduce((sum, entry) => sum + BigInt(entry[coin]), 0n);
+      return rest > 0n ? rest : 0n;
+    };
+    return { of, left: { dollars: left('dollars'), native: left('native') } };
+  }
+
+  function check(wallet: Address, chainId: number, spend: Spend | null): void {
+    const now = standing(wallet, chainId);
+    if (!now) return;
+    if (!spend) throw new DeviceWalletError('Your passkey wallet could not tell how much that would spend, so it did not sign it. Nothing moved.');
     for (const [coin, words] of [['dollars', (raw: bigint) => `$${formatUnits(raw, 18)}`], ['native', (raw: bigint) => `${formatUnits(raw, 18)} ${nativeSymbolFor(chainId)}`]] as const) {
-      const left = limit[coin] - before.reduce((sum, entry) => sum + BigInt(entry[coin]), 0n);
-      if (spend[coin] <= left) continue;
-      throw new DeviceWalletError(`That is over this wallet’s limit of ${words(limit[coin])} in 24 hours. It can spend ${words(left > 0n ? left : 0n)} more right now. Nothing moved.`);
+      if (spend[coin] <= now.left[coin]) continue;
+      throw new DeviceWalletError(`That is over this wallet’s limit of ${words(now.of[coin])} in 24 hours. It can spend ${words(now.left[coin])} more right now. Nothing moved.`);
     }
   }
 
   return {
+    standing,
     check,
     count(wallet, chainId, spend) {
       check(wallet, chainId, spend);

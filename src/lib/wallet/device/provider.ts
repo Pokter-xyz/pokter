@@ -25,6 +25,8 @@ export interface DeviceProviderOptions {
   chains: readonly number[];
   contracts: (chainId: number) => KnownContracts;
   limits: SpendingLimits;
+  /** Told the transaction's hash just before the network is handed it, which is the last moment it can be said nothing was sent. */
+  onSending?: (hash: Hex) => void;
 }
 
 type Wire = { to?: Address; data?: Hex; value?: Hex };
@@ -100,6 +102,7 @@ export function createDeviceProvider(options: DeviceProviderOptions) {
         ? await account.signTransaction({ ...base, type: 'eip7702', authorizationList: [await account.signAuthorization({ contractAddress: DELEGATOR, chainId: on, nonce: nonce + 1 })] })
         : await account.signTransaction({ ...base, type: 'eip1559' });
       handingOver();
+      options.onSending?.(keccak256(signed));
       return broadcast(read, signed);
     });
   }

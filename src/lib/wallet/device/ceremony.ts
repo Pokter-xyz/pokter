@@ -1,8 +1,8 @@
 'use client';
 
-import type { PrivateKeyAccount } from 'viem/accounts';
+import { privateKeyToAddress, type PrivateKeyAccount } from 'viem/accounts';
 
-import { passkeyRpId } from '@/lib/wallet/passkey';
+import { passkeyRpId } from '@/lib/wallet/passkey-rp';
 
 import { accountFromAnswer, keyFromAnswer, prfQuestion } from './derive';
 import { readFlags, isDeviceWalletUser, newUserHandle, toBase64Url, fromBase64Url } from './credential';
@@ -95,10 +95,10 @@ export async function openDeviceWallet(): Promise<DeviceWalletRecord> {
 
 /** One prompt, then the account for one signature. Refused when the passkey opens any other wallet than the one on screen. */
 export async function unlock(record: DeviceWalletRecord): Promise<PrivateKeyAccount> {
-  const { answer, synced } = await askPasskey(record.credentialId);
+  const { answer, credentialId, synced } = await askPasskey(record.credentialId);
   const account = await accountFromAnswer(answer);
   if (account.address !== record.address) throw new Error('That passkey opens a different wallet. Nothing was signed.');
-  if (synced !== null && synced !== record.synced) saveRecord({ ...record, synced });
+  if (credentialId !== record.credentialId || (synced !== null && synced !== record.synced)) saveRecord({ ...record, credentialId, synced: synced ?? record.synced });
   return account;
 }
 
@@ -106,7 +106,9 @@ export async function unlock(record: DeviceWalletRecord): Promise<PrivateKeyAcco
 export async function revealKey(record: DeviceWalletRecord): Promise<`0x${string}`> {
   const { answer } = await askPasskey(record.credentialId);
   try {
-    return await keyFromAnswer(answer);
+    const key = await keyFromAnswer(answer);
+    if (privateKeyToAddress(key) !== record.address) throw new Error('That passkey opens a different wallet, so its key is not shown.');
+    return key;
   } finally {
     answer.fill(0);
   }

@@ -28,7 +28,7 @@ export function DeviceApproval() {
 }
 
 function describe(request: SignRequest): Described {
-  if (request.kind === 'calls') return describeCalls(request.calls, request.chainId, knownContracts(request.chainId), request.jobToken);
+  if (request.kind === 'calls') return describeCalls(request.calls, request.chainId, knownContracts(request.chainId), request.jobToken, readRecord()?.address);
   return request.kind === 'message' ? describeMessage(request.message) : describeTypedData(request.typed, request.chainId);
 }
 

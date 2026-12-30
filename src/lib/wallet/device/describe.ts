@@ -2,6 +2,7 @@ import { decodeFunctionData, erc20Abi, formatUnits, hexToString, isHex, parseAbi
 
 import { nativeSymbolFor } from '@/lib/network/presentation';
 import { displaySymbol, paymentTokenAt } from '@/lib/network/tokens';
+import { readSwap } from '@/lib/pancakeswap/swap';
 
 import type { BatchCall } from './batch';
 
@@ -74,12 +75,12 @@ function decode(abi: Parameters<typeof decodeFunctionData>[0]['abi'], data: Hex)
   }
 }
 
-function describeCall(call: BatchCall, chainId: number, at: KnownContracts, jobToken: string | null): Step {
+function describeCall(call: BatchCall, chainId: number, at: KnownContracts, jobToken: string | null, wallet: string | null): Step {
   const native = nativeSymbolFor(chainId);
   const value = call.value > 0n ? `${formatUnits(call.value, 18)} ${native}` : null;
   if (call.data === '0x') return { title: `Send ${value ?? `0 ${native}`} to ${short(call.to)}`, lines: [], known: true };
 
-  const step = knownCall(call, chainId, at, jobToken);
+  const step = knownCall(call, chainId, at, jobToken, wallet);
   if (!step) {
     return { title: `Call the contract ${short(call.to)}`, lines: ['Pokter does not recognise this request. Approve it only if you know why it is asked.', ...(value ? [`It takes ${value} with it.`] : [])], known: false };
   }
@@ -88,7 +89,7 @@ function describeCall(call: BatchCall, chainId: number, at: KnownContracts, jobT
   return step;
 }
 
-function knownCall(call: BatchCall, chainId: number, at: KnownContracts, jobToken: string | null): Step | null {
+function knownCall(call: BatchCall, chainId: number, at: KnownContracts, jobToken: string | null, wallet: string | null): Step | null {
   const ok = (title: string, ...lines: string[]): Step => ({ title, lines, known: true });
   if (same(call.to, at.commerce)) {
     const read = decode(JOB_ABI, call.data);
@@ -130,6 +131,12 @@ function knownCall(call: BatchCall, chainId: number, at: KnownContracts, jobToke
     return read ? ok(`Publish a review of agent #${read.args[0]}`, 'It is public and stays on chain.') : null;
   }
   if (same(call.to, at.swap)) {
+    const swap = readSwap(call.data);
+    if (!swap) return null;
+    if (!swap.buys) return ok('Take back what the swap did not use');
+    if (!wallet || !same(swap.buys.recipient, wallet)) {
+      return { title: `Swap on PancakeSwap and send the coins to ${short(swap.buys.recipient)}`, lines: ['The coins bought do not come to this wallet.'], known: false };
+    }
     return call.value > 0n
       ? ok('Swap on PancakeSwap', `It costs at most ${formatUnits(call.value, 18)} ${nativeSymbolFor(chainId)}; what is not used comes back.`)
       : ok('Swap on PancakeSwap', 'It uses no more than the amount you allowed.');
@@ -156,10 +163,13 @@ function tokenOf(calls: readonly BatchCall[], at: KnownContracts, chainId: numbe
   return null;
 }
 
-/** One request to sign, one call or several together. A payment into the escrow leads, whatever steps come before it. */
-export function describeCalls(calls: readonly BatchCall[], chainId: number, at: KnownContracts, jobToken: string | null = null): Described {
+/**
+ * One request to sign, one call or several together. A payment into the escrow leads, whatever steps come before it.
+ * `wallet` is who signs: a swap is only Pokter's own when the coins come back to it.
+ */
+export function describeCalls(calls: readonly BatchCall[], chainId: number, at: KnownContracts, jobToken: string | null = null, wallet: string | null = null): Described {
   const token = tokenOf(calls, at, chainId) ?? jobToken;
-  const steps = calls.map((call) => describeCall(call, chainId, at, token));
+  const steps = calls.map((call) => describeCall(call, chainId, at, token, wallet));
   const known = steps.every((step) => step.known);
   if (steps.length === 1) return { title: steps[0].title, lines: steps[0].lines, known };
   const pays = steps.find((step) => step.title.startsWith('Pay '));

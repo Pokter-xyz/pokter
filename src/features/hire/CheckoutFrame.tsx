@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/ui/cn';
 import { Mark } from '@/shell/Logo';
+import { ThemeToggle } from '@/shell/ThemeControl';
 import { Icon } from '@/ui/icons';
 
 /**
@@ -37,9 +38,12 @@ export function CheckoutFrame({ agent, embedded = false, children, receipt, belo
               <Mark size={20} />
               <span className="text-[15px] font-semibold">Hire</span>
             </span>
-            <Link href={`/agents/${agent.chainId}/${agent.tokenId}`} className="inline-flex items-center gap-1.5 text-[13.5px] text-ink-3 hover:text-ink">
-              <Icon.Close size={15} /> Exit
-            </Link>
+            <span className="flex items-center gap-3">
+              <ThemeToggle />
+              <Link href={`/agents/${agent.chainId}/${agent.tokenId}`} className="inline-flex items-center gap-1.5 text-[13.5px] text-ink-3 hover:text-ink">
+                <Icon.Close size={15} /> Exit
+              </Link>
+            </span>
           </header>
         </>
       )}

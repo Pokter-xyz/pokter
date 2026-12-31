@@ -63,11 +63,13 @@ test('lists the wallet in this browser by name, and carries it from no to yes', 
 test('helps somebody with no wallet, and can always be left', async ({ page }) => {
   await page.goto('/account');
   await openSignIn(page);
-  await page.getByRole('button', { name: 'I don’t have a wallet' }).click();
+  await page.getByRole('button', { name: 'I don’t have a wallet' }).press('Enter');
   const help = page.getByRole('dialog', { name: 'Get a wallet' });
   await expect(help.getByRole('link', { name: /^MetaMask/ })).toHaveAttribute('href', 'https://metamask.com/download');
   await expect(help.getByRole('link', { name: /^Trust Wallet/ })).toHaveAttribute('href', 'https://trustwallet.com/download');
-  await help.getByRole('button', { name: 'Other ways to sign in' }).click();
+  await page.keyboard.press('Tab');
+  await expect(help.getByRole('button', { name: 'Other ways to sign in' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(sheet(page).getByRole('link', { name: 'Terms' })).toHaveAttribute('target', '_blank');
   await sheet(page).getByRole('button', { name: 'Close' }).click();
   await expect(sheet(page)).toBeHidden();

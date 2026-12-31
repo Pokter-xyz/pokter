@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useConfig } from 'wagmi';
 
 import { cn } from '@/lib/ui/cn';
@@ -20,11 +20,10 @@ import { WalletStatus } from './WalletStatus';
 
 type View = 'choose' | 'passkey' | 'new';
 
-const HEADING_ID = 'sign-in-heading';
-
 /** Signing in: a split window on wider screens, one column on phones. */
 export function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReopen }: { open: boolean; reason: string | null; passkeyUnavailable: string | null; onClose: () => void; onReopen: () => void }) {
   const w = useWalletState();
+  const headingId = useId();
   const [view, setView] = useState<View>('choose');
   const [step, setStep] = useState<SigningStep | null>(null);
   const lastUsed = useLastUsed(open);
@@ -62,6 +61,13 @@ export function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReop
   const asking = !wrongNetwork && w.asked !== null && (w.connecting || w.connectError !== null);
   const back = wrongNetwork || step ? null : asking ? w.resetConnect : view !== 'choose' ? () => setView('choose') : null;
 
+  /* The button that was pressed leaves with its screen, and would take the keyboard's place in the window with it. */
+  const column = useRef<HTMLDivElement>(null);
+  const screen = wrongNetwork ? 'network' : asking ? 'asking' : step ? 'step' : view;
+  useEffect(() => {
+    if (open && document.activeElement === document.body) column.current?.focus();
+  }, [open, screen]);
+
   const close = () => {
     step?.cancel();
     w.resetConnect();
@@ -80,21 +86,24 @@ export function ConnectSheet({ open, reason, passkeyUnavailable, onClose, onReop
     <Sheet
       open={open}
       bare
-      labelledBy={HEADING_ID}
+      labelledBy={headingId}
       className="md:max-w-[880px]"
       onClose={close}
     >
-      <div className="grid md:h-[min(640px,92dvh-2px)] md:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)]">
-        <ConnectAside about={view === 'passkey' ? 'passkey' : 'choose'} />
-        <div className="flex min-w-0 flex-col overflow-y-auto overscroll-contain px-5 pb-5 pt-4 sm:px-8 sm:pb-7 sm:pt-5">
-          <div className="-mx-2 flex h-9 shrink-0 items-center justify-between">
-            {back ? <Corner label={view === 'choose' ? 'Back' : 'Other ways to sign in'} onClick={back} icon={<Icon.ChevronLeft size={18} />} /> : <Mark size={24} className="ml-2 md:invisible" />}
-            <Corner label="Close" onClick={close} icon={<Icon.Close size={18} />} />
+      {/* A page holds two wallet areas, so two of these. Only the one that is open is drawn. */}
+      {open && (
+        <div className="grid md:h-[min(640px,92dvh-2px)] md:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)]">
+          <ConnectAside about={view === 'passkey' ? 'passkey' : 'choose'} />
+          <div ref={column} tabIndex={-1} className="flex min-w-0 flex-col overflow-y-auto outline-none overscroll-contain px-5 pb-5 pt-4 sm:px-8 sm:pb-7 sm:pt-5">
+            <div className="-mx-2 flex h-9 shrink-0 items-center justify-between">
+              {back ? <Corner label={view === 'choose' ? 'Back' : 'Other ways to sign in'} onClick={back} icon={<Icon.ChevronLeft size={18} />} /> : <Mark size={24} className="ml-2 md:invisible" />}
+              <Corner label="Close" onClick={close} icon={<Icon.Close size={18} />} />
+            </div>
+            <Heading id={headingId} quiet={asking || step !== null} {...heading(wrongNetwork ? 'network' : view, reason)} />
+            {body()}
           </div>
-          <Heading quiet={asking || step !== null} {...heading(wrongNetwork ? 'network' : view, reason)} />
-          {body()}
         </div>
-      </div>
+      )}
     </Sheet>
   );
 }
@@ -107,10 +116,10 @@ function heading(view: View | 'network', reason: string | null): { title: string
 }
 
 /** `quiet`: one thing is on screen and says its own name, so this is left for screen readers. */
-function Heading({ title, says, quiet }: { title: string; says?: string; quiet: boolean }) {
+function Heading({ id, title, says, quiet }: { id: string; title: string; says?: string; quiet: boolean }) {
   return (
     <div className={cn('flex flex-col gap-1.5 pb-5 pt-4 md:pt-6', quiet && 'sr-only')}>
-      <h2 id={HEADING_ID} className="t-h2">
+      <h2 id={id} className="t-h2">
         {title}
       </h2>
       {says && <p className="text-sm leading-relaxed text-ink-2">{says}</p>}

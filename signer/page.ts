@@ -163,6 +163,8 @@ function hear({ origin, source, data }: MessageEvent) {
   else void sign(ask);
 }
 
+document.getElementById('host')!.textContent = location.host;
+
 if (asker) {
   show(card(title('One moment'), p('Getting what Pokter asks for…')));
   window.addEventListener('message', hear);

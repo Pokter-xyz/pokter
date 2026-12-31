@@ -58,7 +58,7 @@ export async function probeRelay(target: { chainId: number; tokenId: string; cat
  */
 export async function probeUnknownRelays(
   agents: ReadonlyArray<{ chainId: number; tokenId: string; category: Category | 'unclassified' }>,
-  status: (chainId: number, tokenId: string) => Promise<{ status: 'ok' | 'refused' | 'unknown' }>,
+  status: (chainId: number, tokenId: string) => Promise<{ status: 'ok' | 'refused' | 'unknown' | 'down' }>,
   max = 4,
 ): Promise<{ tested: number; outcomes: Record<string, number> }> {
   const due: typeof agents[number][] = [];

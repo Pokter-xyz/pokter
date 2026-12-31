@@ -229,8 +229,8 @@ export interface AgentProfile {
   /** Each observation on its own, with its scope and age (see `readinessRows`). */
   readiness: ReadinessRow[];
   hireable: boolean;
-  /** Why testnet is not offered through Pokter's relay, when it is not: not confirmed yet, or refused. Null when it is offered or does not apply. */
-  testnetRelay: { status: 'unknown' | 'refused'; note: string } | null;
+  /** Why testnet is not offered through Pokter's relay, when it is not: not confirmed yet, refused, or Pokter's own delivery is down. Null when it is offered or does not apply. */
+  testnetRelay: { status: 'unknown' | 'refused' | 'down'; note: string } | null;
   /** What its own wallet was seen doing on chain, the same reading as the catalogue's tag. Null when nothing has been read. */
   onChain: { kind: OnChainKind; text: string } | null;
   trialAvailable: boolean;

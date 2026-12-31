@@ -8,7 +8,8 @@ import {
 } from '@altananetwork/sdk';
 import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex } from 'viem';
 
-import { adminSigner, ALTANA_NETWORK, altanaClient } from '@/lib/altana/client';
+import { adminSigner, ALTANA_NETWORK, altanaClient, operatorAddress } from '@/lib/altana/client';
+import { lastAnswer } from '@/lib/net/last-answer';
 import { decodePokterJobEnvelope } from './job-envelope';
 import { askAgentByIdentity } from './courier';
 import { verifyReferenceDelivery } from './reference-delivery';
@@ -29,7 +30,6 @@ import { builtWithPokter } from '@/lib/brand/built-with';
 import { contractSignatureCheck } from './contract-signature';
 
 const inFlight = new Map<string, Promise<DemoDeliveryResult>>();
-let sellerAddressPromise: Promise<Address> | undefined;
 
 export interface DemoDeliveryResult {
   status: 'accepted';
@@ -40,16 +40,17 @@ export interface DemoDeliveryResult {
 
 export async function demoSellerAddress(): Promise<Address> {
   assertTestnetOnly();
-  sellerAddressPromise ??= altanaClient()
-    .createWallet({ signer: adminSigner('demo-seller') })
-    .then((wallet) => wallet.address)
-    .catch((error) => {
-      sellerAddressPromise = undefined;
-      throw error;
-    });
-  return sellerAddressPromise;
+  return operatorAddress('demo-seller');
 }
 
+/**
+ * Whether the delivery agent can submit work now. Its deliveries go through
+ * Altana's relay, so a testnet job funded while that is down waits on it.
+ */
+export const deliveryRelayAnswers = lastAnswer({
+  label: 'delivery-relay',
+  ask: () => altanaClient().createWallet({ signer: adminSigner('demo-seller') }),
+});
 
 /** The verifying contract a reference-format quote names, if any: the account a scoped smart-account signer answers to. */
 function signedVerifyingContract(description: string): unknown {

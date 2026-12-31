@@ -54,7 +54,8 @@ export function createSignerClient(page: SignerPage) {
 
   const heard = (from: unknown) => (from as SigningWindow | null)?.postMessage(wrap(HEARD), { targetOrigin: page.origin });
 
-  function run(ask: Ask): Promise<unknown> {
+  function run(ask: Ask, own?: (step: SigningStep | null) => void): Promise<unknown> {
+    const tell = own ?? show;
     return new Promise((resolve, reject) => {
       let signing: SigningWindow | null = null;
       let sentHash: Hex | null = null;
@@ -66,7 +67,7 @@ export function createSignerClient(page: SignerPage) {
       const end = (settle: () => void) => {
         clearInterval(looking);
         silence();
-        show(null);
+        tell(null);
         settle();
       };
       const answered = (settle: () => void) => {
@@ -77,12 +78,13 @@ export function createSignerClient(page: SignerPage) {
         if (signing && !signing.closed) return signing.focus();
         signing = page.open(`${page.origin}/`);
         closedAt = 0;
-        show({ stage: signing ? 'open' : 'press', ask, show: opened, cancel });
+        tell({ stage: signing ? 'open' : 'press', ask, show: opened, cancel });
       };
       const cancel = () => {
         cancelled = true;
         if (!signing) return answered(() => reject(new Refused()));
         signing.close();
+        tell(null);
       };
 
       const silence = page.listen(({ origin, source, data }) => {
@@ -113,9 +115,9 @@ export function createSignerClient(page: SignerPage) {
   }
 
   return {
-    /** One at a time: a second ask waits for the first to end. */
-    ask(ask: Ask): Promise<unknown> {
-      const turn = unfinished ? last.then(() => run(ask)) : run(ask);
+    /** One at a time: a second ask waits for the first to end. `own` is told where the person is, in place of the shared screen. */
+    ask(ask: Ask, own?: (step: SigningStep | null) => void): Promise<unknown> {
+      const turn = unfinished ? last.then(() => run(ask, own)) : run(ask, own);
       unfinished += 1;
       last = turn.catch(() => undefined).then(() => void (unfinished -= 1));
       return turn;
@@ -165,7 +167,16 @@ const awaiting = {
   },
 };
 
-const FEATURES = 'popup,width=440,height=720';
+const WIDE = { width: 880, height: 600 };
+
+/** Over the middle of this page, and wide enough for the signing page's two halves. Phones open a tab whatever this says. */
+function features(): string {
+  const width = Math.min(WIDE.width, window.screen.availWidth);
+  const height = Math.min(WIDE.height, window.screen.availHeight);
+  const left = Math.round(window.screenX + (window.outerWidth - width) / 2);
+  const top = Math.round(window.screenY + (window.outerHeight - height) / 2);
+  return `popup,width=${width},height=${height},left=${left},top=${top}`;
+}
 
 let client: ReturnType<typeof createSignerClient> | null = null;
 
@@ -173,7 +184,7 @@ export function signerClient() {
   if (!SIGNER_ORIGIN) throw new Error('This site has no signing page.');
   client ??= createSignerClient({
     origin: SIGNER_ORIGIN,
-    open: (url) => window.open(url, 'pokter-sign', FEATURES),
+    open: (url) => window.open(url, 'pokter-sign', features()),
     listen: (heard) => {
       window.addEventListener('message', heard);
       return () => window.removeEventListener('message', heard);

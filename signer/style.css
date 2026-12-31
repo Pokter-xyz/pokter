@@ -4,12 +4,12 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { background: var(--paper); color: var(--ink); font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-.page { min-height: 100%; max-width: 440px; margin: 0 auto; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 28px; }
 header { display: flex; align-items: center; gap: 9px; font-weight: 640; font-size: 16px; letter-spacing: -0.02em; }
 main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; }
 .card { display: flex; flex-direction: column; gap: 14px; }
 h1 { font-size: 24px; line-height: 1.2; letter-spacing: -0.025em; font-weight: 640; text-wrap: balance; overflow-wrap: anywhere; }
 p { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card p + p:not(.note) { margin-top: -6px; }
 .note { border-radius: 12px; padding: 12px 14px; font-size: 14px; }
 .note.watch { background: var(--watch-wash); color: var(--watch); }
 .note.bad { background: var(--bad-wash); color: var(--bad); }
@@ -24,3 +24,21 @@ button.main { background: var(--ink); border-color: var(--ink); color: var(--pap
 button:hover { border-color: var(--ink); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.work { min-height: 100vh; min-height: 100dvh; max-width: 440px; margin: 0 auto; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 28px; }
+aside { display: none; }
+@media (min-width: 720px) {
+  .page { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); min-height: 100vh; }
+  .work { width: 100%; max-width: 520px; padding: 32px 36px; }
+  .work header { display: none; }
+  main { gap: 32px; }
+  aside { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 32px; background: #1b1c1f; color: #edebe4; }
+  aside p, aside li { color: #b9b7af; }
+  aside .behind { position: absolute; right: -96px; top: -64px; width: 390px; height: 390px; color: #232428; }
+  aside > :not(.behind) { position: relative; }
+  aside .brand { display: flex; align-items: center; gap: 10px; color: #edebe4; font-size: 17px; font-weight: 640; letter-spacing: -0.03em; }
+  aside .says { max-width: 11em; color: #edebe4; font-size: 32px; line-height: 1.08; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+  aside ul { list-style: none; padding: 0; margin-top: 24px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 1.4; }
+  aside li { display: flex; gap: 12px; }
+  aside li svg { flex: none; width: 17px; height: 17px; margin-top: 1px; fill: none; stroke: #f0b90b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  aside b { color: #edebe4; font-weight: 600; }
+}

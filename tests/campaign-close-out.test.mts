@@ -48,7 +48,7 @@ test('adoption counts stand alone once the campaign targets no longer apply', ()
 });
 
 test('sentences that are not about the campaign no longer mention it', () => {
-  for (const file of ['app/(site)/how-it-works/page.tsx', 'shell/wallet/ConnectProvider.tsx']) {
+  for (const file of ['app/(site)/how-it-works/page.tsx', 'shell/wallet/connect/WalletChoices.tsx']) {
     assert.doesNotMatch(code(file), /Set and Earn/, file);
   }
   // Studio's wallet advice, where a builder hires their own agent: its comment keeps the history.

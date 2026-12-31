@@ -23,6 +23,7 @@ export function Sheet({
   className,
   labelledBy,
   floating = false,
+  bare = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -39,6 +40,8 @@ export function Sheet({
   labelledBy?: string;
   /** A drawer held off the screen's edges, with rounded corners, rather than flush to them. */
   floating?: boolean;
+  /** The content draws its own header and margins. */
+  bare?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -116,7 +119,7 @@ export function Sheet({
             screen, and the whole panel scrolled away. Scrolling stops at its
             ends instead of carrying on to the page behind.
           */}
-          <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+          <div className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain', !bare && 'px-5 py-5')}>{children}</div>
           {footer && <footer className="pb-safe border-t border-rule px-5 pt-3">{footer}</footer>}
         </div>
       </div>

@@ -1,4 +1,8 @@
 import { altanaFailureMessage } from '@/lib/altana/failures';
+import { isMissingPageFile } from '@/lib/ui/page-file';
+
+/** A part of the page that did not load when it was needed. Says nothing of what was sent before it. */
+const PAGE_FILE_MISSING = 'part of this page did not load, which happens when Pokter is updated while the page is open. Reload the page, then try again.';
 
 /** Turn wallet/RPC failures into useful, bounded user-facing recovery text. */
 /**
@@ -57,6 +61,8 @@ const FAILED_STEP: Record<string, string> = {
 export function walletActionError(error: unknown, action: string): string {
   const passkeyFailure = altanaFailureMessage(error, action);
   if (passkeyFailure) return passkeyFailure;
+
+  if (isMissingPageFile(error)) return `${action} stopped: ${PAGE_FILE_MISSING}`;
 
   const candidate = error as { shortMessage?: unknown; message?: unknown };
   const raw =
@@ -236,6 +242,7 @@ export function walletActionError(error: unknown, action: string): string {
  * the wallet can.
  */
 export function connectErrorMessage(raw: string): string {
+  if (isMissingPageFile({ message: raw })) return `Your wallet was not asked: ${PAGE_FILE_MISSING}`;
   if (/already pending|-32002|resource not available|request already/i.test(raw)) {
     return 'Your wallet already has a connection request waiting. Open the wallet (the extension icon in your browser toolbar) and approve or reject it, then connect again.';
   }

@@ -34,9 +34,9 @@ export async function addPasskeyDevice(page: Page, { secrets = true, synced = tr
   };
 }
 
-/** Opens the connect sheet at the passkey wallet and presses one of its two buttons. */
+/** Opens the sign-in window at the passkey wallet and presses one of its two buttons. */
 export async function choosePasskeyWallet(page: Page, button: 'Create a passkey wallet' | 'I already have one') {
-  await page.getByRole('button', { name: /^Connect/ }).first().click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
   await page.getByRole('button', { name: /^Passkey wallet/ }).click();
   await page.getByRole('button', { name: button }).click();
 }

@@ -78,6 +78,9 @@ export const Icon = {
   Wallet: (p: IconProps) => (
     <svg {...base(p)}><path d="M3.5 6.25A1.75 1.75 0 0 1 5.25 4.5h9.25v2.75" /><rect x="3.5" y="6.5" width="13" height="9.25" rx="1.75" /><path d="M13 11.1h.1" strokeWidth="2.2" /></svg>
   ),
+  Phone: (p: IconProps) => (
+    <svg {...base(p)}><rect x="5.75" y="2.75" width="8.5" height="14.5" rx="2" /><path d="M9 14.75h2" /></svg>
+  ),
   Key: (p: IconProps) => (
     <svg {...base(p)}><circle cx="7" cy="12.75" r="3.25" /><path d="m9.4 10.4 6.35-6.35M13.5 6.3l1.75 1.75" /></svg>
   ),

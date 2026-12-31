@@ -37,6 +37,14 @@ export interface TokenBalance {
   amount: number | null;
 }
 
+/** A wallet installed in this browser. */
+export interface BrowserWallet {
+  id: string;
+  name: string;
+  /** The picture it announces, as a data address. */
+  icon?: string;
+}
+
 export interface WalletBalances {
   /** The escrow default ($U), as a decimal number. Kept for callers that only show $U. */
   payment: number | null;
@@ -70,12 +78,22 @@ export function useWalletState() {
   const passkey = usePasskeyWallet();
   const active = useActiveWallet();
   const { address: externalAddress, isConnected, chain, connector } = useAccount();
-  const { connect, connectors, isPending: connecting, error: connectError, reset: resetConnect } = useConnect();
+  const { connect, connectors, isPending: connecting, error: connectError, reset: resetConnect, variables: connectWith } = useConnect();
   const { disconnect } = useDisconnect();
   const { switchChain, isPending: switching, error: switchError } = useLiveSwitchChain();
 
   const injectedAvailable = hydrated && Boolean(hasInjectedWallet());
   const injected = injectedAvailable ? (connectors.find((c) => c.id === 'injected') ?? null) : null;
+  /*
+   * Wallets that announce themselves (EIP-6963), by their own name and
+   * picture. wagmi can list one twice when the page hydrates. The nameless
+   * `window.ethereum` stands in only when none announces itself.
+   */
+  const announced = hydrated ? connectors.filter((c, index) => c.type === 'injected' && c.id !== 'injected' && connectors.findIndex((other) => other.id === c.id) === index) : [];
+  const browserWallets: BrowserWallet[] = announced.length
+    ? announced.map((c) => ({ id: c.id, name: c.name, icon: c.icon?.trim() }))
+    : injected ? [{ id: injected.id, name: 'Browser wallet' }] : [];
+  const askedOf = connectWith?.connector && 'id' in connectWith.connector ? connectWith.connector : null;
   const walletConnect = connectors.find((c) => c.id === 'walletConnect') ?? null;
   const deviceConnector = connectors.find((c) => c.id === DEVICE_WALLET_ID) ?? null;
   /** The passkey wallet whose key this device makes, when it is the one connected. */
@@ -165,7 +183,10 @@ export function useWalletState() {
     balances,
     refreshBalances: () => void source?.refetch(),
     passkey,
-    injectedAvailable,
+    /** The wallets in this browser, ready to connect. */
+    browserWallets,
+    /** The browser wallet last pressed, while it is asked and after it refused. */
+    asked: askedOf?.type === 'injected' ? { id: askedOf.id, name: askedOf.id === 'injected' ? 'your wallet' : askedOf.name, icon: askedOf.icon?.trim() } : null,
     walletConnectAvailable: hydrated && walletConnectConfigured && Boolean(walletConnect),
     connecting,
     connectError: connectError?.message ?? null,
@@ -186,7 +207,10 @@ export function useWalletState() {
      * switch, and every action that needs a particular chain (funding a
      * hire, posting or reviewing on the board, x402) switches to it itself.
      */
-    connectInjected: () => injected && connect({ connector: injected }),
+    connectWallet: (id: string) => {
+      const connector = connectors.find((c) => c.id === id);
+      if (connector) connect({ connector });
+    },
     connectWalletConnect: () => walletConnect && connect({ connector: walletConnect }),
     /** Null unless the connected wallet is the passkey wallet whose key this device makes. */
     device,

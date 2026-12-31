@@ -68,7 +68,7 @@ test.describe('the signing page @signing', () => {
     await signing.getByRole('button', { name: 'Back to Pokter' }).click();
     await expect.poll(() => signing.isClosed()).toBe(true);
     await page.goto('/account');
-    await page.getByRole('button', { name: /^Connect/ }).first().click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
     await page.getByRole('button', { name: /^Passkey wallet/ }).click();
     await expect(page.getByText('Pokter did not hear back from the signing page')).toBeVisible();
   });

@@ -67,7 +67,7 @@ export function AccountButton({ compact }: { compact?: boolean }) {
         onClick={() => openConnect()}
         className={cn(buttonClass(w.wrongChain ? 'secondary' : 'secondary', 's'), compact && HEADER_HEIGHT, w.wrongChain && 'border-watch text-watch')}
       >
-        {w.wrongChain ? 'Wrong network' : compact ? 'Connect' : 'Connect wallet'}
+        {w.wrongChain ? 'Wrong network' : 'Sign in'}
       </button>
     );
   }

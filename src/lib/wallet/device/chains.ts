@@ -8,7 +8,9 @@
  * `NEXT_PUBLIC_DEVICE_WALLET_CHAINS` turns it on, as "97". Unset is off.
  * BNB Chain is refused here whatever the setting says: the key exists in the
  * page while it signs, so real money waits for an outside review and a page
- * of its own to sign on.
+ * of its own to sign on. That page needs its own passkey address (RP ID) as
+ * well as its own origin: any page under pokter.xyz may ask for a passkey
+ * made for pokter.xyz, and is given the same secret.
  */
 
 const OPENABLE: readonly number[] = [97];

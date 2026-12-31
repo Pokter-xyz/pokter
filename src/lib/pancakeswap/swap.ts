@@ -1,4 +1,5 @@
 import {
+  decodeFunctionData,
   encodeFunctionData,
   getAddress,
   type Address,
@@ -400,3 +401,23 @@ export function buildSwapTransaction(
   };
 }
 
+/** What a router call buys, and for whom. `buys` is null when it only returns unspent BNB to its caller. */
+export interface SwapRead {
+  buys: { recipient: Address; tokenOut: Address; amountOut: bigint } | null;
+}
+
+/** Reads a router call back, or null when it is not one `buildSwapCalls` or `buildSwapTransaction` could have made. */
+export function readSwap(data: Hex): SwapRead | null {
+  try {
+    const { functionName, args } = decodeFunctionData({ abi: routerAbi, data });
+    if (functionName === 'refundETH') return { buys: null };
+    if (functionName === 'exactOutputSingle') {
+      const { recipient, tokenOut, amountOut } = args[0];
+      return { buys: { recipient, tokenOut, amountOut } };
+    }
+    const parts = args[0].map(readSwap);
+    return parts.length === 2 && parts[0]?.buys && parts[1] && !parts[1].buys ? parts[0] : null;
+  } catch {
+    return null;
+  }
+}

@@ -5,7 +5,8 @@ import { isAddress, type Address } from 'viem';
  * its public address. Neither can sign anything.
  */
 export interface DeviceWalletRecord {
-  credentialId: string;
+  /** Null when the wallet belongs to the signing page, which keeps this itself (`signer/client.ts`). */
+  credentialId: string | null;
   address: Address;
   /** Whether the passkey was backed up to other devices when last used. Null when the browser did not say. */
   synced: boolean | null;
@@ -28,7 +29,7 @@ let unsaved: DeviceWalletRecord | null = null;
 export function readRecord(from: Store | null = store()): DeviceWalletRecord | null {
   try {
     const parsed = JSON.parse(from?.getItem(KEY) ?? 'null') as Partial<DeviceWalletRecord> | null;
-    if (parsed && typeof parsed.credentialId === 'string' && parsed.credentialId && typeof parsed.address === 'string' && isAddress(parsed.address)) {
+    if (parsed && (parsed.credentialId === null || (typeof parsed.credentialId === 'string' && parsed.credentialId)) && typeof parsed.address === 'string' && isAddress(parsed.address)) {
       return { credentialId: parsed.credentialId, address: parsed.address, synced: typeof parsed.synced === 'boolean' ? parsed.synced : null };
     }
   } catch {

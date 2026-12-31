@@ -65,7 +65,7 @@ export async function ensureGas(
  * wallet holding nothing cannot, so that throws.
  */
 export async function topUpDeviceWallet(address: Address, chainId: number, needed: bigint): Promise<string | null> {
-  const { deviceClient } = await import('@/lib/wallet/device/network');
+  const { deviceClient } = await import('@/lib/wallet/device/reads');
   const read = () => deviceClient(chainId).getBalance({ address });
   try {
     await ensureGas(address, needed < PASSKEY_MINIMUM ? needed : PASSKEY_MINIMUM, undefined, read);

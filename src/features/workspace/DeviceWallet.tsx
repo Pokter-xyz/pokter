@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { DEVICE_MONEY_NOTE } from '@/shell/wallet/PasskeyMoneyNote';
 import { revealKey } from '@/lib/wallet/device/ceremony';
 import type { DeviceWalletRecord } from '@/lib/wallet/device/record';
+import { signerClient } from '@/lib/wallet/device/signer/client';
 import { devicePasskeyError } from '@/lib/wallet/passkey-errors';
 import { Button } from '@/ui/Button';
 import { CodeBlock } from '@/ui/Data';
@@ -22,7 +23,7 @@ export function DeviceWalletNote({ record }: { record: DeviceWalletRecord }) {
   );
 }
 
-/** The private key, shown to its owner after a fresh passkey prompt and gone when the sheet closes. */
+/** The private key, shown to its owner after a fresh passkey prompt and gone when the sheet closes. A wallet of the signing page has it shown there. */
 export function SaveKeyButton({ record }: { record: DeviceWalletRecord }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function SaveKeyButton({ record }: { record: DeviceWalletRecord }) {
 
   return (
     <>
-      <Button intent="secondary" size="s" onClick={() => setOpen(true)} icon={<Icon.Key size={14} />}>
+      <Button intent="secondary" size="s" onClick={() => (record.credentialId === null ? void signerClient().ask({ kind: 'key', wallet: record.address }).catch(() => undefined) : setOpen(true))} icon={<Icon.Key size={14} />}>
         Save the key
       </Button>
       <Sheet open={open} onClose={close} title="Save the key">

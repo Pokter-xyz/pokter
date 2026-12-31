@@ -26,6 +26,7 @@ templates/*/.vercel
 
 # production
 /build
+/signer/dist
 
 # misc
 .DS_Store

@@ -241,7 +241,7 @@ export async function mockChain(page: Page, chain: MockChainState) {
     }
     throw new NotModelled();
   };
-  await page.route(NODES, async (route) => {
+  const answerOn = (one: Page) => one.route(NODES, async (route) => {
     const host = new URL(route.request().url()).host;
     const body = route.request().postDataJSON() as { id: number; method: string; params?: unknown[] } | Array<{ id: number; method: string; params?: unknown[] }>;
     const one = (r: { id: number; method: string; params?: unknown[] }) => {
@@ -257,5 +257,11 @@ export async function mockChain(page: Page, chain: MockChainState) {
     };
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(Array.isArray(body) ? body.map(one) : one(body)) });
   });
-  return { asked: () => asked.slice(), requests: () => requests.slice() };
+  await answerOn(page);
+  return {
+    asked: () => asked.slice(),
+    requests: () => requests.slice(),
+    /** The same chain for another window, so what one sends the other sees mined. */
+    answerOn,
+  };
 }

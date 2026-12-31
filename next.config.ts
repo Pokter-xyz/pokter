@@ -79,7 +79,8 @@ const nextConfig: NextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(), microphone=(), geolocation=(), payment=()',
           },
-          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          /* Popups keep their link to this page: the signing page (`/signer`) opens in one and answers through it. A page that opens Pokter still gets no hold on it. */
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
           { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
           /*
            * Two years, with subdomains, and preload-eligible. A product that

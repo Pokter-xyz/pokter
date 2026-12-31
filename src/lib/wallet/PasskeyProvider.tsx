@@ -10,10 +10,10 @@ import {
 } from 'react';
 
 import { createPasskeyError, hasNoKeyOnChain, recoverPasskeyError } from '@/lib/wallet/passkey-errors';
+import { passkeyRpId } from '@/lib/wallet/passkey-rp';
 import { PASSKEY_ACTION_CHAINS, PASSKEY_SETUP_CHAINS, type PasskeyChainId } from '@/lib/wallet/passkey-networks';
 import { isSetUpOn } from '@/lib/wallet/passkey-setup-check';
 import {
-  passkeyRpId,
   clearStoredWallet,
   getServerWallet,
   getStoredWallet,

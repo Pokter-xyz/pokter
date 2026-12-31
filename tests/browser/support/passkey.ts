@@ -3,14 +3,18 @@ import { expect, type Page } from '@playwright/test';
 /** What the browser keeps of a passkey wallet. */
 const RECORD = 'pokter.device-wallet.v1';
 
+/** Each run makes a new address. The registry's recording has no answer for it, and one unanswered read stops the server asking for anything else. */
+export async function answerNewOwner(page: Page) {
+  await page.route('**/api/builders/agents*', (route) => route.fulfill({ json: { agents: [], unavailable: [] } }));
+}
+
 /**
  * A phone's fingerprint reader, stood in for by Chromium: it makes passkeys,
  * answers every prompt as its owner, and gives each passkey its own secret
  * (WebAuthn's PRF), unless told it cannot.
  */
 export async function addPasskeyDevice(page: Page, { secrets = true, synced = true }: { secrets?: boolean; synced?: boolean } = {}) {
-  /* Each run makes a new address. The registry's recording has no answer for it, and one unanswered read stops the server asking for anything else. */
-  await page.route('**/api/builders/agents*', (route) => route.fulfill({ json: { agents: [], unavailable: [] } }));
+  await answerNewOwner(page);
   const session = await page.context().newCDPSession(page);
   await session.send('WebAuthn.enable');
   const { authenticatorId } = await session.send('WebAuthn.addVirtualAuthenticator', {

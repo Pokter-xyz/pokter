@@ -9,9 +9,19 @@ import { approve, askToSign, refuse, showRequestsOn, waitingRequest, type SignRe
 import { batchStanding, DELEGATED_CODE, DELEGATOR } from '../src/lib/wallet/device/batch';
 import { nothingWasSent } from '../src/lib/wallet/device/errors';
 import { createDeviceProvider } from '../src/lib/wallet/device/provider';
+import type { KnownContracts } from '../src/lib/wallet/device/describe';
+import { spendingLimits } from '../src/lib/wallet/device/spending';
 
 const owner = privateKeyToAccount(`0x${'11'.repeat(32)}`);
 const stranger = privateKeyToAccount(`0x${'22'.repeat(32)}`);
+const CONTRACTS: KnownContracts = {
+  commerce: '0xa206c0517B6371C6638CD9e4a42Cc9f02A33B0DE',
+  router: '0xD7d36D66d2F1B608A0F943f722D27e3744f66F25',
+  policy: '0xd6a4217588F6B1F5657a92A3e94E6422aD771cEA',
+  registry: '0x8004A818BFB912233c491871b3d84c89A494BD9e',
+  reviews: '0x8004B663056A597Dffe9eCcC1965A193B7388713',
+  swap: '0x1b81D678ffb9C0263b24A97847620C99d213eB14',
+};
 const TO = '0x93847647d7eb72a69E162117df6a8697dF53EDda';
 
 /** A node that keeps what it is sent. */
@@ -48,6 +58,8 @@ function wallet(over: Record<string, unknown> = {}, signer = owner) {
     client: () => network.client as never,
     chains: [97],
     jobToken: async () => null,
+    contracts: () => CONTRACTS,
+    limits: spendingLimits(() => { throw new Error('testnet keeps no count'); }),
   });
   return { provider, asked, sent: network.sent };
 }

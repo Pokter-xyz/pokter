@@ -3,11 +3,22 @@
 import { useState } from 'react';
 
 import { createDeviceWallet, NoDeviceKey, OlderPasskey, openDeviceWallet } from '@/lib/wallet/device/ceremony';
+import { Refused } from '@/lib/wallet/device/errors';
+import { saveRecord } from '@/lib/wallet/device/record';
+import { signerClient } from '@/lib/wallet/device/signer/client';
+import { SIGNER_ORIGIN } from '@/lib/wallet/device/signer/origin';
+import { readOpened } from '@/lib/wallet/device/signer/protocol';
 import { devicePasskeyError } from '@/lib/wallet/passkey-errors';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Feedback';
 import { DEVICE_MONEY_NOTE } from './PasskeyMoneyNote';
 import type { WalletState } from './useWalletState';
+
+/** Has the signing page make or open the wallet. It keeps the passkey's id; this page keeps the address. */
+async function onSigningPage(kind: 'create' | 'open') {
+  const { address, synced } = readOpened(await signerClient().ask({ kind }));
+  saveRecord({ credentialId: null, address, synced });
+}
 
 /** Making a passkey wallet, or opening one made before, on this device or another the passkey reached. */
 export function DeviceWalletView({ w }: { w: WalletState }) {
@@ -21,7 +32,8 @@ export function DeviceWalletView({ w }: { w: WalletState }) {
       await act();
       w.connectDevice();
     } catch (cause) {
-      setFailure(cause);
+      /* Cancelled on the signing page, which already said so. */
+      if (!(cause instanceof Refused)) setFailure(cause);
     } finally {
       setBusy(null);
     }
@@ -53,14 +65,19 @@ export function DeviceWalletView({ w }: { w: WalletState }) {
       ) : null}
       {w.passkey.error && <Notice tone="bad">{w.passkey.error}</Notice>}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button onClick={() => void run('creating', createDeviceWallet)} busy={busy === 'creating'} disabled={busy !== null} className="sm:flex-1">
+        <Button onClick={() => void run('creating', SIGNER_ORIGIN ? () => onSigningPage('create') : createDeviceWallet)} busy={busy === 'creating'} disabled={busy !== null} className="sm:flex-1">
           Create a passkey wallet
         </Button>
-        <Button intent="secondary" onClick={() => void run('opening', openDeviceWallet)} busy={busy === 'opening'} disabled={busy !== null} className="sm:flex-1">
+        <Button intent="secondary" onClick={() => void run('opening', SIGNER_ORIGIN ? () => onSigningPage('open') : openDeviceWallet)} busy={busy === 'opening'} disabled={busy !== null} className="sm:flex-1">
           I already have one
         </Button>
       </div>
-      {busy && (
+      {SIGNER_ORIGIN && (
+        <button type="button" onClick={() => void run('opening', openDeviceWallet)} disabled={busy !== null} className="link self-start text-[13px] text-ink-3">
+          Open a test wallet made before the signing page
+        </button>
+      )}
+      {busy && !SIGNER_ORIGIN && (
         <p className="text-[13px] text-ink-3" role="status">
           {busy === 'creating' ? 'Your device may ask twice: once to make the passkey, once to open the wallet.' : 'Waiting for your device’s passkey prompt…'}
         </p>

@@ -22,6 +22,8 @@ import { POLICY_OVERRIDES } from '../../src/lib/erc8183/policy-override';
 import { DELEGATED_CODE, encodeBatch } from '../../src/lib/wallet/device/batch';
 import { accountFromAnswer } from '../../src/lib/wallet/device/derive';
 import { createDeviceProvider } from '../../src/lib/wallet/device/provider';
+import { PANCAKE_V3_SWAP_ROUTER } from '../../src/lib/pancakeswap/swap';
+import { spendingLimits } from '../../src/lib/wallet/device/spending';
 
 const FORK_URL = process.env.FORK_URL ?? 'https://bsc-testnet-rpc.publicnode.com';
 const PORT = 8553;
@@ -72,6 +74,8 @@ try {
     client: () => chain as unknown as PublicClient,
     chains: [97],
     jobToken: async () => null,
+    contracts: () => ({ ...at, reviews: '0x8004B663056A597Dffe9eCcC1965A193B7388713', swap: PANCAKE_V3_SWAP_ROUTER }),
+    limits: spendingLimits(() => { throw new Error('testnet keeps no count'); }),
   });
   const landed = async (hash: Hex) => {
     const receipt = await chain.waitForTransactionReceipt({ hash });

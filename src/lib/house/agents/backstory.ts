@@ -22,8 +22,8 @@ export const backstory: HouseAgentDefinition = {
     description: 'Give a BNB Chain token address. Returns when it was made and by whom, its largest holders, where it trades, which public lists name it and whether it could be a copy, each with its source.',
     examples: [
       'Research the BNB Chain token 0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82: who made it, who holds it and where it trades.',
-      'Who are the largest holders of 0x…, and does its creator still hold any?',
-      'Is 0x… the real token or a copy with the same name?',
+      'Who are the largest holders of the token 0x…, and does its creator still hold any?',
+      'Is the token 0x… the real one or a copy with the same name?',
     ],
     tags: ['research', 'due-diligence', 'token-holders', 'bnb-chain'],
   },

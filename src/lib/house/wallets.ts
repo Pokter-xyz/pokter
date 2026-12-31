@@ -14,6 +14,7 @@ export const HOUSE_AGENT_WALLETS: Readonly<Record<string, `0x${string}`>> = {
   gridloom: '0x8272Ac23f4c14F578b0dd06E6754B0bc84D99c49',
   touchstone: '0x071044a5A92F6C90cf9D08D5059921da734D19e7',
   'vice-watch': '0xAF70435642B34FC94600902Af78eCAC7602a908F',
+  backstory: '0xed6977Ac55814c39FF3079245556E11BFaD6b54F',
 };
 
 /**
@@ -36,7 +37,7 @@ export const HOUSE_MAINNET_AGENT_IDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The same agents' registrations on BNB Testnet, each owned by the same
+ * House agents' registrations on BNB Testnet, each owned by the same
  * wallet, read back from the testnet registry (`ownerOf`) before they were
  * written here.
  *
@@ -52,6 +53,7 @@ export const HOUSE_TESTNET_AGENT_IDS: Readonly<Record<string, string>> = {
   centreline: '2620',
   gridloom: '2621',
   touchstone: '2622',
+  backstory: '3525',
 };
 
 /** A house agent's own registration on a chain, by the wallet that owns it; null for any other wallet or chain. */

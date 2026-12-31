@@ -214,3 +214,10 @@ test('its report passes the checks Pokter runs on research reports', async () =>
   assert.equal(report?.kind, 'research');
   assert.deepEqual(report.checks.filter((c) => c.outcome === 'failed'), []);
 });
+
+test('an example left blank asks the buyer for a token, since a wallet is refused', async () => {
+  const { placeholderIssue } = await import('../src/lib/hire/example-wallet');
+  const blank = backstory.skill.examples.filter((example) => example.includes('0x…'));
+  assert.ok(blank.length > 0);
+  for (const example of blank) assert.match(placeholderIssue(example) ?? '', /with the token to check/, example);
+});

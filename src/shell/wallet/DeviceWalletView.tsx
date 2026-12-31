@@ -3,11 +3,12 @@
 import { useState } from 'react';
 
 import { createDeviceWallet, NoDeviceKey, OlderPasskey, openDeviceWallet } from '@/lib/wallet/device/ceremony';
-import { Refused } from '@/lib/wallet/device/errors';
+import { Refused, WindowClosed } from '@/lib/wallet/device/errors';
 import { saveRecord } from '@/lib/wallet/device/record';
 import { signerClient } from '@/lib/wallet/device/signer/client';
 import { SIGNER_ORIGIN } from '@/lib/wallet/device/signer/origin';
 import { readOpened } from '@/lib/wallet/device/signer/protocol';
+import { reportClientError } from '@/lib/ui/report-client-error';
 import { devicePasskeyError } from '@/lib/wallet/passkey-errors';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Feedback';
@@ -24,16 +25,22 @@ async function onSigningPage(kind: 'create' | 'open') {
 export function DeviceWalletView({ w }: { w: WalletState }) {
   const [busy, setBusy] = useState<'creating' | 'opening' | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
+  const [unanswered, setUnanswered] = useState(() => SIGNER_ORIGIN !== null && signerClient().unanswered());
 
   async function run(kind: 'creating' | 'opening', act: () => Promise<unknown>) {
     setBusy(kind);
     setFailure(null);
+    setUnanswered(false);
     try {
       await act();
       w.connectDevice();
     } catch (cause) {
+      if (cause instanceof WindowClosed) {
+        setUnanswered(true);
+        reportClientError({ message: `The signing window closed without an answer (${kind})` });
+      }
       /* Cancelled on the signing page, which already said so. */
-      if (!(cause instanceof Refused)) setFailure(cause);
+      else if (!(cause instanceof Refused)) setFailure(cause);
     } finally {
       setBusy(null);
     }
@@ -47,6 +54,11 @@ export function DeviceWalletView({ w }: { w: WalletState }) {
         wallet app.
       </p>
       <Notice tone="watch" title={DEVICE_MONEY_NOTE.title}>{DEVICE_MONEY_NOTE.body}</Notice>
+      {unanswered && (
+        <Notice tone="watch" title="Pokter did not hear back from the signing page">
+          If you made a wallet there, press I already have one to open it. Making another gives you a second address.
+        </Notice>
+      )}
       {failure instanceof OlderPasskey ? (
         <Notice
           tone="neutral"

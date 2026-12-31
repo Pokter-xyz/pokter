@@ -96,7 +96,8 @@ test('the error page promises nothing about what was sent, and reports the failu
   assert.doesNotMatch(page, /slow to answer/);
   assert.match(page, /Check your wallet&rsquo;s activity, and your hires, before you try again\./);
   assert.match(page, /href="\/workspace"/);
-  assert.match(page, /fetch\('\/api\/client-errors'/);
+  assert.match(page, /reportClientError\(error\)/);
+  assert.match(code('lib/ui/report-client-error.ts'), /fetch\('\/api\/client-errors'/);
   const route = code('app/api/client-errors/route.ts');
   assert.match(route, /split\('\?'\)\[0\]/, 'a path is logged without its query, where a brief can sit');
   assert.match(route, /consumeRateLimit\(`client-errors:/);

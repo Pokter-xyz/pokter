@@ -33,12 +33,17 @@ export interface WireError { message: string; code: number; nothingSent: boolean
 /** The answer to `create` and `open`. */
 export interface OpenedWallet { address: Address; synced: boolean | null }
 
-export const wrap = (body: Ask | Reply) => ({ pokter: VERSION, body });
+/** The site has the answer. Until it says so, the signing page keeps its window open and says the answer again. */
+export const HEARD = { kind: 'heard' } as const;
+
+export const wrap = (body: Ask | Reply | typeof HEARD) => ({ pokter: VERSION, body });
 
 function unwrap(data: unknown): Record<string, unknown> | null {
   const { pokter, body } = (data && typeof data === 'object' ? data : {}) as { pokter?: unknown; body?: unknown };
   return pokter === VERSION && body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
 }
+
+export const isHeard = (data: unknown): boolean => unwrap(data)?.kind === 'heard';
 
 /** An ask, or null for anything else a window may be sent. */
 export function readAsk(data: unknown): Ask | null {

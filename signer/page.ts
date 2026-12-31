@@ -6,7 +6,7 @@ import { Refused } from '@/lib/wallet/device/errors';
 import { createDeviceProvider } from '@/lib/wallet/device/provider';
 import { deviceClient, jobTokenOf } from '@/lib/wallet/device/reads';
 import { readRecord, type DeviceWalletRecord } from '@/lib/wallet/device/record';
-import { readAsk, toWire, wrap, type Ask, type OpenedWallet, type Reply } from '@/lib/wallet/device/signer/protocol';
+import { isHeard, readAsk, toWire, wrap, type Ask, type OpenedWallet, type Reply } from '@/lib/wallet/device/signer/protocol';
 import { spendingLimits } from '@/lib/wallet/device/spending';
 import { devicePasskeyError } from '@/lib/wallet/passkey-errors';
 import type { Address } from 'viem';
@@ -30,13 +30,26 @@ const asker = window.opener as Window | null;
 let site: string | null = null;
 const reply = (body: Reply, to: string) => asker?.postMessage(wrap(body), to);
 
-/** Answers the site and closes. A browser that keeps the window open is told it is finished. */
-function finish(body: Reply, said = 'Done. You can close this and go back to Pokter.') {
-  if (site) reply(body, site);
-  window.close();
-  show(card(title(said)));
+const REPEAT_MS = 400;
+let answered = false;
+
+/**
+ * Answers the site, and closes once the site says it heard. A phone may have
+ * paused the site or be loading it again, so the answer is repeated until then.
+ */
+function finish(body: Reply, said = 'Done') {
+  const to = site;
+  if (answered || !to) return;
+  answered = true;
+  const leave = () => {
+    reply(body, to);
+    window.close();
+  };
+  reply(body, to);
+  setInterval(() => reply(body, to), REPEAT_MS);
+  show(card(title(said), p('Go back to Pokter to carry on. This window closes by itself when Pokter has the answer.')), [button('Back to Pokter', 'main', leave)]);
 }
-const cancelled = () => finish({ kind: 'failed', error: toWire(new Refused()) }, 'Cancelled. Nothing was signed.');
+const cancelled = () => finish({ kind: 'failed', error: toWire(new Refused()) }, 'Cancelled. Nothing was signed');
 
 /** One screen with a button that asks for the passkey. A prompt that was closed leaves the screen up to try again. */
 function passkeyScreen(heading: string, body: HTMLElement[], press: string, act: () => Promise<void>, { closed = false, cancel = cancelled }: { closed?: boolean; cancel?: () => void } = {}) {
@@ -132,13 +145,15 @@ async function sign({ wallet, chainId, method, params }: Extract<Ask, { kind: 's
     await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${chainId.toString(16)}` }] });
     finish({ kind: 'done', result: await provider.request({ method, params }) });
   } catch (error) {
-    finish({ kind: 'failed', error: toWire(error) }, 'Stopped. You can close this and go back to Pokter.');
+    finish({ kind: 'failed', error: toWire(error) }, 'Stopped');
   }
 }
 
 /** One ask for the life of the window, and only from the page that opened it. */
 function hear({ origin, source, data }: MessageEvent) {
-  if (site || source !== asker || !SITES.includes(origin)) return;
+  if (source !== asker || !SITES.includes(origin)) return;
+  if (answered && origin === site && isHeard(data)) return window.close();
+  if (site) return;
   const ask = readAsk(data);
   if (!ask) return;
   site = origin;

@@ -10,6 +10,7 @@ It exists because a passkey belongs to a web address. A passkey made for `pokter
 - Keeps the daily limit (`src/lib/wallet/device/spending.ts`), where the site cannot reset it.
 - Never sends the key anywhere. "Save the key" shows it on this page only.
 - Answers only the sites it was built for, and only the window that opened it.
+- Repeats its answer until the site says it heard, because a phone may pause or reload the site behind this window.
 
 ## Files
 

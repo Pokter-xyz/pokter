@@ -1,3 +1,4 @@
+import { fundingLockName } from './funding-lock';
 import type { FundedJobFields } from './funding-outcome';
 
 /**
@@ -105,7 +106,6 @@ export class AttemptOwnershipLost extends Error {
 }
 
 const storageKey = (wallet: string, chainId: number) => `pokter:funding-attempt:${chainId}:${wallet.toLowerCase()}`;
-const lockName = (wallet: string, chainId: number) => `pokter:funding-lock:${chainId}:${wallet.toLowerCase()}`;
 
 export type BeginInput = Omit<FundingAttempt, 'attemptId' | 'ownerTab' | 'state' | 'updatedAt' | 'txHashes' | 'jobId' | 'callsId' | 'prompt' | 'fundableUntil'> & { fundableUntil?: number | null };
 
@@ -357,7 +357,7 @@ export function fundingCoordinator(kv: KeyValue, locks: LockManagerLike | null, 
    */
   const exclusive = async <T>(wallet: string, chainId: number, fn: () => Promise<T>): Promise<{ held: true; value: T } | { held: false }> => {
     if (!locks) return { held: false };
-    return locks.request(lockName(wallet, chainId), { ifAvailable: true }, async (lock) => (lock ? { held: true as const, value: await fn() } : { held: false as const }));
+    return locks.request(fundingLockName(wallet, chainId), { ifAvailable: true }, async (lock) => (lock ? { held: true as const, value: await fn() } : { held: false as const }));
   };
 
   const sessionFor = (wallet: string, chainId: number, attemptId: string): AttemptSession => {

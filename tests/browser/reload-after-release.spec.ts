@@ -10,6 +10,9 @@ import { expect, test, type Page } from '@playwright/test';
  * (@production): the two bundlers word the failure differently.
  */
 
+// The service worker fetches files itself, where a test cannot refuse them.
+test.use({ serviceWorkers: 'block' });
+
 const PAGE = '/methodology';
 const HEADING = { level: 1, name: 'This page needs a reload.' } as const;
 

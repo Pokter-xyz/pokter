@@ -9,6 +9,7 @@ import {
   BNB,
   BNB_TESTNET,
 } from '@altananetwork/sdk';
+import type { Address } from 'viem';
 
 /**
  * Altana client wiring.
@@ -131,6 +132,17 @@ export function adminSigner(purpose: OperatorPurpose) {
   }
 
   return signerFromPrivateKey(key as `0x${string}`);
+}
+
+/**
+ * The operator wallet's address, worked out from its key.
+ *
+ * The SDK's `createWallet` returns this same address, but only after
+ * registering the wallet with Altana's relay. Asking there made a question
+ * about Pokter's own wallet wait on the relay, and fail with it.
+ */
+export function operatorAddress(purpose: OperatorPurpose): Address {
+  return adminSigner(purpose).address;
 }
 
 export function altanaClient() {

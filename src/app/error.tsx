@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { reportClientError } from '@/lib/ui/report-client-error';
 import { Button, LinkButton } from '@/ui/Button';
 
 /**
@@ -22,12 +23,7 @@ import { Button, LinkButton } from '@/ui/Button';
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error('[pokter] render failed', error.digest ?? '', error.message);
-    void fetch('/api/client-errors', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: error.message, digest: error.digest ?? null, path: window.location.pathname, stack: error.stack ?? null }),
-      keepalive: true,
-    }).catch(() => {});
+    reportClientError(error);
   }, [error]);
 
   return (

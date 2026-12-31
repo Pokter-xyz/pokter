@@ -21,6 +21,9 @@ export class Refused extends DeviceWalletError {
   }
 }
 
+/** The signing page's window went away without a word, so this page cannot say what was done there. */
+export class WindowClosed extends Refused {}
+
 /**
  * A payment that stopped before anything was handed to the network, so it is
  * safe to try again. The hire flow keeps a payment locked when it cannot tell

@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { saveRecord } from '@/lib/wallet/device/record';
 import { signerClient, type SigningStep } from '@/lib/wallet/device/signer/client';
 import { SIGNER_NAME } from '@/lib/wallet/device/signer/origin';
+import { reportClientError } from '@/lib/ui/report-client-error';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/icons';
 import { Sheet } from '@/ui/Sheet';
+import { useWalletState } from './useWalletState';
 
 const WHAT: Record<SigningStep['ask']['kind'], string> = {
   create: 'make your wallet',
@@ -23,6 +26,20 @@ const WHAT: Record<SigningStep['ask']['kind'], string> = {
 export function SigningWindow() {
   const [step, setStep] = useState<SigningStep | null>(null);
   useEffect(() => signerClient().watch(setStep), []);
+  const { connectDevice } = useWalletState();
+  const connect = useRef(connectDevice);
+  useEffect(() => {
+    connect.current = connectDevice;
+  });
+  useEffect(
+    () =>
+      signerClient().late(({ address, synced }) => {
+        saveRecord({ credentialId: null, address, synced });
+        connect.current();
+        reportClientError({ message: 'A wallet from the signing page arrived after this page stopped waiting' });
+      }),
+    [],
+  );
   if (!step) return null;
   const waiting = step.stage === 'open';
 

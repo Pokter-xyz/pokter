@@ -46,6 +46,33 @@ test.describe('the signing page @signing', () => {
     expect(await passkeyAddress(page)).toBe(address);
   });
 
+  test('still gets the wallet when the site was loaded again meanwhile, as a phone may do', async ({ page }) => {
+    await answerNewOwner(page);
+    await page.goto('/account');
+    const signing = await signingWindow(page, () => choosePasskeyWallet(page, 'Create a passkey wallet'), { keep: false });
+    await expect(signing.getByRole('button', { name: 'Create' })).toBeVisible();
+    await page.reload();
+    await signing.getByRole('button', { name: 'Create' }).click();
+    const address = await passkeyAddress(page);
+    expect(JSON.parse((await keptRecord(page))!)).toEqual({ credentialId: null, address, synced: true });
+    await expect.poll(() => signing.isClosed()).toBe(true);
+  });
+
+  test('keeps the answer on screen while the site is away, and helps when it was missed', async ({ page }) => {
+    await answerNewOwner(page);
+    await page.goto('/account');
+    const signing = await signingWindow(page, () => choosePasskeyWallet(page, 'Create a passkey wallet'), { keep: false });
+    await expect(signing.getByRole('button', { name: 'Create' })).toBeVisible();
+    await page.goto('about:blank');
+    await signing.getByRole('button', { name: 'Create' }).click();
+    await signing.getByRole('button', { name: 'Back to Pokter' }).click();
+    await expect.poll(() => signing.isClosed()).toBe(true);
+    await page.goto('/account');
+    await page.getByRole('button', { name: /^Connect/ }).first().click();
+    await page.getByRole('button', { name: /^Passkey wallet/ }).click();
+    await expect(page.getByText('Pokter did not hear back from the signing page')).toBeVisible();
+  });
+
   test('opens the same wallet again, and shows its key on its own page only', async ({ page }) => {
     const signing = await makeWallet(page);
     const address = await passkeyAddress(page);

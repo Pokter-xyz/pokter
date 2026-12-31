@@ -422,6 +422,19 @@ img { max-width: 100%; }
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
+/* A press of the light and dark switch: the new palette opens in a circle from it (`shell/theme.ts`). */
+:root[data-flipping]::view-transition-old(root),
+:root[data-flipping]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Everything inside the circle is already in its new colours. */
+:root[data-flipping] * { transition: none !important; }
+:root[data-flipping]::view-transition-new(root) { animation: palette-open 460ms var(--ease-in-out); }
+@keyframes palette-open {
+  from { clip-path: var(--flip-from); }
+  to { clip-path: var(--flip-to); }
+}
 @keyframes fade {
   from { opacity: 0; }
   to { opacity: 1; }

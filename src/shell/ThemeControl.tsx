@@ -1,9 +1,8 @@
 'use client';
 
 import { cn } from '@/lib/ui/cn';
-import { useHydrated } from '@/lib/ui/use-hydrated';
 import { Icon } from '@/ui/icons';
-import { applyTheme, useTheme, type Theme } from './theme';
+import { applyTheme, flipTheme, usePalette, useTheme, type Theme } from './theme';
 
 const ORDER: Array<{ id: Theme; label: string; icon: (p: { size?: number }) => React.ReactElement }> = [
   { id: 'system', label: 'System', icon: Icon.Monitor },
@@ -11,23 +10,20 @@ const ORDER: Array<{ id: Theme; label: string; icon: (p: { size?: number }) => R
   { id: 'dark', label: 'Dark', icon: Icon.Moon },
 ];
 
-/** Cycles system → light → dark. The label says the state and the effect. */
+/** One press flips light and dark. The three-way choice is `ThemeSegmented`. */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useTheme();
-  const hydrated = useHydrated();
-  const index = Math.max(0, ORDER.findIndex((o) => o.id === theme));
-  const current = ORDER[index];
-  const next = ORDER[(index + 1) % ORDER.length];
-  const Glyph = current.icon;
+  const palette = usePalette();
+  const Glyph = palette === 'dark' ? Icon.Moon : Icon.Sun;
   return (
     <button
       type="button"
-      onClick={() => applyTheme(next.id)}
-      aria-label={`Theme: ${current.label}. Switch to ${next.label}.`}
-      title={`Theme: ${current.label}`}
+      onClick={(event) => flipTheme(event.currentTarget)}
+      aria-label={palette ? `Switch to ${palette === 'dark' ? 'light' : 'dark'} mode` : 'Switch between light and dark mode'}
+      title={palette ? `${palette === 'dark' ? 'Dark' : 'Light'} mode${theme === 'system' ? ', following your device' : ''}` : undefined}
       className={cn('grid size-9 place-items-center rounded-[8px] text-ink-3 transition-colors hover:bg-sunken hover:text-ink', className)}
     >
-      {hydrated ? <Glyph size={17} /> : <span className="size-[17px]" />}
+      {palette ? <Glyph size={17} /> : <span className="size-[17px]" />}
     </button>
   );
 }

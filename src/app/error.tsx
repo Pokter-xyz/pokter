@@ -2,7 +2,9 @@
 
 import { useEffect } from 'react';
 
+import { isMissingPageFile } from '@/lib/ui/page-file';
 import { reportClientError } from '@/lib/ui/report-client-error';
+import { OutdatedPage } from '@/shell/OutdatedPage';
 import { Button, LinkButton } from '@/ui/Button';
 
 /**
@@ -20,7 +22,7 @@ import { Button, LinkButton } from '@/ui/Button';
  * (`/api/client-errors`): a failure in the browser otherwise leaves no
  * trace anywhere Pokter can read.
  */
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+function BrokenPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error('[pokter] render failed', error.digest ?? '', error.message);
     reportClientError(error);
@@ -49,4 +51,8 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       </details>
     </main>
   );
+}
+
+export default function GlobalError(props: { error: Error & { digest?: string }; reset: () => void }) {
+  return isMissingPageFile(props.error) ? <OutdatedPage error={props.error} /> : <BrokenPage {...props} />;
 }

@@ -70,7 +70,7 @@ test('liquidity against an unknown token is not counted as a market', () => {
   assert.equal(about(fake, 'Where it trades').level, 'caution');
   assert.match(about(fake, 'Where it trades').finding, /only with little-known tokens/);
   assert.equal(about({ ...established, pools: [] }, 'Where it trades').level, 'caution');
-  assert.match(about({ ...established, pools: [pool({ liquidityUsd: 9_000 })] }, 'Where it trades').finding, /^\$9,000 of liquidity across 1 pool .*thin/);
+  assert.match(about({ ...established, pools: [pool({ liquidityUsd: 9_000 })] }, 'Where it trades').finding, /^\$9,000 of liquidity across 1 active pool .*thin/);
   assert.match(about({ ...established, poolsCapped: true }, 'Where it trades').finding, /^At least \$3,000,000/);
 });
 
@@ -192,6 +192,32 @@ test('holders are the source’s names with the chain’s balances, as shares of
   assert.equal(read.facts.createdAt, '2020-09-22T05:47:49.000Z');
   assert.deepEqual(read.facts.creator, { address: MAKER, isContract: false, share: 0 });
   assert.deepEqual(read.asOf, { block: '97', time: '2026-12-29T12:00:00.000Z' });
+});
+
+test('money in pools that hardly trade is told apart, and never the reason a market looks deep', () => {
+  const parked = pool({ liquidityUsd: 1_000_000, volume24hUsd: 300 });
+  const mixed = about({ ...established, pools: [pool(), parked] }, 'Where it trades');
+  assert.equal(mixed.level, 'ok');
+  assert.match(mixed.finding, /^\$3,000,000 of liquidity across 1 active pool .*\$200,300 traded.* Another \$1,000,000 sits in 1 pool that hardly trades/);
+  const shallow = about({ ...established, pools: [pool({ liquidityUsd: 9_000, volume24hUsd: 500 }), parked] }, 'Where it trades');
+  assert.equal(shallow.level, 'caution');
+  assert.match(shallow.finding, /^\$9,000 .*thin.*Another \$1,000,000/);
+  const only = about({ ...established, pools: [parked] }, 'Where it trades');
+  assert.equal(only.level, 'caution');
+  assert.match(only.finding, /^Its 1 pool .* holds \$1,000,000 but hardly trades: \$300 in the last day/);
+  // A slow pool that works, at a fifth of a percent a day, and a speck of quiet money are not worth a warning.
+  const slow = about({ ...established, pools: [pool({ volume24hUsd: 6_000 }), pool({ liquidityUsd: 10_000, volume24hUsd: 0 })] }, 'Where it trades');
+  assert.doesNotMatch(slow.finding, /hardly/);
+});
+
+test('a copy cannot make itself the real token with a pool nobody trades in', async () => {
+  const claim = { ...PAIR, baseToken: { address: OTHER, symbol: 'CAKE' }, liquidity: { usd: 90_000_000 }, volume: { h24: 12 } };
+  const namesakes = await readNamesakes(TOKEN, 'Cake', web({ ...SOURCES, 'dex/search': { pairs: [claim] } }));
+  assert.deepEqual(namesakes, [{ address: OTHER, liquidityUsd: 0 }]);
+  assert.equal(about({ ...established, namesakes }, 'The right token').level, 'ok');
+  // Nor is a real token called a copy because its own pools had a quiet day.
+  const quietDay = { ...established, pools: [pool({ volume24hUsd: 0 })], namesakes: [{ address: OTHER, liquidityUsd: 200_000 }] };
+  assert.equal(about(quietDay, 'The right token').level, 'note');
 });
 
 test('a wallet is refused; holders or pools that could not be read throw, so the job is asked again', async () => {

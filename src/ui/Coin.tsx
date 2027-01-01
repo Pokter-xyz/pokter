@@ -15,18 +15,22 @@ export function Coin({ symbol, size = 26, className }: { symbol: string; size?: 
   const id = useId();
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden data-coin={symbol} className={cn('shrink-0 rounded-full', className)}>
-      {mark(symbol, id)}
+      {coinFace(symbol, id)}
       {/* A hairline edge, so the black coin still reads as one on a dark page. */}
       <circle cx="16" cy="16" r="15.5" fill="none" stroke="#fff" strokeOpacity="0.28" />
     </svg>
   );
 }
 
-function mark(symbol: string, id: string) {
+/**
+ * The logo itself, in a 32 by 32 box, for a picture that holds several. `id`
+ * keeps one coin's gradients from another's.
+ */
+export function coinFace(symbol: string, id: string) {
   switch (symbol) {
     case '$U':
       return (
-        <>
+        <g>
           <defs>
             <linearGradient id={`${id}-gold`} x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="#9b8539" />
@@ -42,21 +46,21 @@ function mark(symbol: string, id: string) {
             <path fill={`url(#${id}-gold)`} d="M0 0h39v80a26 26 0 0 0 52 0h39a65 65 0 0 1-130 0z" />
             <path fill={`url(#${id}-silver)`} d="M91 0h39v80a45.5 45.5 0 0 1-91 0 26 26 0 0 0 52 0z" />
           </g>
-        </>
+        </g>
       );
     case 'USDT':
       return (
-        <>
+        <g>
           <circle cx="16" cy="16" r="16" fill="#26a17b" />
           <path
             fill="#fff"
             d="M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117"
           />
-        </>
+        </g>
       );
     case 'USDC':
       return (
-        <>
+        <g>
           <circle cx="16" cy="16" r="16" fill="#2775ca" />
           <path
             fill="#fff"
@@ -66,11 +70,11 @@ function mark(symbol: string, id: string) {
             fill="#fff"
             d="M12.892 24.497c-4.754-1.7-7.192-6.98-5.424-11.653.914-2.55 2.925-4.491 5.424-5.402.244-.121.365-.303.365-.607v-.85c0-.242-.121-.424-.365-.485-.061 0-.183 0-.244.06a10.895 10.895 0 0 0-7.13 13.717c1.096 3.4 3.717 6.01 7.13 7.102.244.121.488 0 .548-.243.061-.06.061-.122.061-.243v-.85c0-.182-.182-.424-.365-.546zm6.46-18.936c-.244-.122-.488 0-.548.242-.061.061-.061.122-.061.243v.85c0 .243.182.485.365.607 4.754 1.7 7.192 6.98 5.424 11.653-.914 2.55-2.925 4.491-5.424 5.402-.244.121-.365.303-.365.607v.85c0 .242.121.424.365.485.061 0 .183 0 .244-.06a10.895 10.895 0 0 0 7.13-13.717c-1.096-3.46-3.778-6.07-7.13-7.162z"
           />
-        </>
+        </g>
       );
     case 'USD1':
       return (
-        <>
+        <g>
           <defs>
             <linearGradient id={`${id}-face`} x1="0" y1="0" x2="0" y2="1">
               <stop stopColor="#b97c2a" />
@@ -85,26 +89,26 @@ function mark(symbol: string, id: string) {
           <circle cx="16" cy="16" r="13.4" fill={`url(#${id}-face)`} />
           <path fill="#c68f38" d="M2.8 14.6l6 .9-3.4-5.2 6.4 3.6L11 8l5 5.4 4.6-1.2c3 .3 5.2 2.4 5.6 6.4-1.6-1.2-3-1.5-4.8-1.3-2.2 3-5.4 3.8-8.6 5.4L6.6 27l1.6-3-3.8 1.4 1.6-2.8-2.6.4 3-3.6z" opacity="0.65" />
           <path fill={`url(#${id}-one)`} d="M14.9 24.9V10.7c-1.1.9-2.4 1.4-4 1.6V9.9c2-.5 3.5-1.6 4.4-3.5h2.5v18.5z" />
-        </>
+        </g>
       );
     case 'BNB':
     case 'tBNB':
       return (
-        <>
+        <g>
           <circle cx="16" cy="16" r="16" fill="#f0b90b" />
           <path
             fill="#fff"
             d="M12.116 14.404L16 10.52l3.886 3.886 2.26-2.26L16 6l-6.144 6.144zM6 16l2.26-2.26L10.52 16l-2.26 2.26zm6.116 1.596L16 21.48l3.886-3.886 2.26 2.259L16 26l-6.144-6.144-.003-.003zM21.48 16l2.26-2.26L26 16l-2.26 2.26zm-3.188-.002h.002V16L16 18.294l-2.291-2.29-.004-.004L16 13.706z"
           />
-        </>
+        </g>
       );
     default:
       /* A token added before its logo was drawn still gets a coin, with its first letter. */
       return (
-        <>
+        <g>
           <circle cx="16" cy="16" r="16" fill="#6b6f76" />
           <text x="16" y="21.5" textAnchor="middle" fontSize="16" fontWeight="600" fill="#fff">{symbol.replace(/^\$/, '').charAt(0)}</text>
-        </>
+        </g>
       );
   }
 }

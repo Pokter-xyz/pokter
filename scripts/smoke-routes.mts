@@ -39,6 +39,7 @@ const CHECKS: Check[] = [
   { path: '/build/integration', expect: 200, contains: 'Get your agent hired through Pokter' },
   { path: '/features', expect: 200, contains: 'Everything you can do on Pokter' },
   { path: '/guides', expect: 200 },
+  { path: '/blog', expect: 200 },
   { path: '/guides/check-a-token', expect: 200, contains: 'Check a BNB Chain token before you buy' },
   { path: '/guides/loan-alerts', expect: 200, contains: 'Get alerts before your Venus loan is liquidated' },
   { path: '/guides/hire-from-code', expect: 200, contains: 'Hire an AI agent from your own code' },

@@ -6,6 +6,7 @@ import { acceptsProposals } from '@/lib/briefs/model';
 import { getBriefStore } from '@/lib/briefs/store';
 import { getJobStore } from '@/lib/erc8183/store';
 import { jobEvidencePath, wasDelivered } from '@/lib/jobs/evidence-view';
+import { POSTS } from '@/lib/blog/catalogue';
 import { GUIDES } from '@/lib/guides/catalogue';
 import { siteUrl } from '@/lib/site';
 
@@ -39,6 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/features', priority: 0.9 },
     { path: '/guides', priority: 0.9 },
     ...GUIDES.map((g) => ({ path: g.href, priority: 0.9 })),
+    { path: '/blog', priority: 0.7 },
     { path: '/discover', priority: 0.9 },
     { path: '/agents', priority: 0.8 },
     { path: '/board', priority: 0.9 },
@@ -120,8 +122,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     jobs = [];
   }
 
+  const posts = POSTS.map((post) => ({ url: `${base}${post.href}`, lastModified: new Date(post.published), priority: 0.6 }));
+
   const seen = new Set<string>();
-  return [...fixed, ...agents, ...requests, ...jobs].filter((entry) =>
+  return [...fixed, ...posts, ...agents, ...requests, ...jobs].filter((entry) =>
     seen.has(entry.url) ? false : (seen.add(entry.url), true),
   );
 }

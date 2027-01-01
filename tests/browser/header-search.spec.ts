@@ -26,7 +26,7 @@ test('a wide screen shows search as a field, and "/" opens one search', async ({
 
   // Drawn in on scroll, the row still holds everything in it.
   await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
-  await expect(page.locator('header .frame')).toHaveCSS('height', '56px');
+  await expect(page.locator('header .frame')).toHaveCSS('height', '48px');
   const spill = await page.locator('header .frame').evaluate((row) => row.scrollWidth - row.clientWidth);
   expect(spill).toBe(0);
 });

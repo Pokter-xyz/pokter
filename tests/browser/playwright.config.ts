@@ -92,6 +92,8 @@ const serverEnv: Record<string, string> = {
     '--import=./tests/browser/support/server-preload.mjs',
   ].filter(Boolean).join(' '),
   NEXT_TELEMETRY_DISABLED: '1',
+  // A build stops without its fonts, where a development server carries on with the fallback.
+  ...(production ? { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: join(__dirname, 'support/google-fonts.cjs') } : {}),
   ALTANA_NETWORK: 'bnb-testnet',
   NEXT_PUBLIC_ALTANA_NETWORK: '',
   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: '',

@@ -4,9 +4,11 @@ import { formatCount } from '@/lib/ui/format';
 
 import { monthName } from './words';
 
+type Month = Omit<BuyerMonth, 'returningSellers'>;
+
 const COLUMN = 'py-3 pl-3 text-right font-normal sm:pl-6';
 
-function Bar({ month, most, className }: { month: BuyerMonth; most: number; className: string }) {
+function Bar({ month, most, className }: { month: Month; most: number; className: string }) {
   return (
     <span aria-hidden className={cn('flex gap-0.5', className)}>
       {month.returning > 0 && <span className="bg-signal last:rounded-r-[4px]" style={{ width: `${(month.returning / most) * 100}%` }} />}
@@ -20,7 +22,7 @@ function Bar({ month, most, className }: { month: BuyerMonth; most: number; clas
  * signal colour. Every figure is printed in its row, so the bar repeats the
  * numbers and is hidden from screen readers.
  */
-export function BuyerMonths({ months, currentMonth }: { months: readonly BuyerMonth[]; currentMonth: string }) {
+export function BuyerMonths({ months, currentMonth }: { months: readonly Month[]; currentMonth?: string }) {
   const most = Math.max(1, ...months.map((m) => m.returning + m.first));
   return (
     <table className="w-full border-collapse text-[14px]">

@@ -9,8 +9,8 @@ import { Picture } from './Picture';
 
 export function PostMeta({ post }: { post: BlogPost }) {
   return (
-    <p className="text-[13.5px] text-ink-3">
-      {post.kind} · <time dateTime={post.published}>{publishedOn(post)}</time>
+    <p className="text-[14px] text-ink-3">
+      <span className="font-medium text-ink">{post.kind}</span> · <time dateTime={post.published}>{publishedOn(post)}</time>
     </p>
   );
 }
@@ -19,29 +19,29 @@ export function PostMeta({ post }: { post: BlogPost }) {
 export function Post({ post, children }: { post: BlogPost; children: ReactNode }) {
   const others = POSTS.filter((other) => other.slug !== post.slug).slice(0, 2);
   return (
-    <div className="frame pb-24 pt-8 sm:pt-12">
-      <article className="mx-auto max-w-[700px]">
-        <Link href="/blog" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] text-ink-3 hover:text-ink">
-          <Icon.Arrow size={14} className="rotate-180" /> Blog
-        </Link>
-        <header className="mt-4 flex flex-col gap-4">
+    <div className="frame pb-28 pt-8 sm:pt-12">
+      <article>
+        <header className="mx-auto flex max-w-[700px] flex-col gap-4">
+          <Link href="/blog" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[14px] text-ink-3 hover:text-ink">
+            <Icon.Arrow size={14} className="rotate-180" /> Blog
+          </Link>
           <PostMeta post={post} />
-          <h1 className="t-h1">{post.title}</h1>
+          <h1 className="t-h1 sm:text-[3rem]">{post.title}</h1>
           <p className="t-lede">{post.summary}</p>
         </header>
-        <Picture slug={post.slug} className="mt-8 aspect-[2/1] p-[3%] sm:mt-10" />
-        <div className="mt-10 flex flex-col gap-5 text-[17px] leading-[1.7] text-ink-2 [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
+        <Picture slug={post.slug} lead className="mx-auto mt-9 aspect-[3/2] max-w-[980px] sm:mt-12 sm:aspect-[9/4]" />
+        <div className="mx-auto mt-10 flex max-w-[700px] flex-col gap-5 text-[17px] leading-[1.7] text-ink-2 sm:mt-14 [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
       </article>
 
-      <section aria-labelledby="more-posts" className="mx-auto mt-20 max-w-[700px]">
-        <h2 id="more-posts" className="t-h3">More from the blog</h2>
-        <ul className="mt-5 grid gap-8 sm:grid-cols-2">
+      <section aria-labelledby="more-posts" className="mx-auto mt-24 max-w-[980px]">
+        <h2 id="more-posts" className="t-h2">More from the blog</h2>
+        <ul className="mt-6 grid gap-x-8 gap-y-10 sm:grid-cols-2">
           {others.map((other) => (
             <li key={other.slug}>
-              <Link href={other.href} className="group flex flex-col gap-2.5">
-                <Picture slug={other.slug} className="aspect-[2/1] p-[3%]" />
+              <Link href={other.href} className="group flex flex-col gap-2">
+                <Picture slug={other.slug} className="mb-2 aspect-[2/1]" />
                 <PostMeta post={other} />
-                <span className="text-[17px] font-semibold leading-snug tracking-[-0.015em] group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">{other.title}</span>
+                <span className="text-[18px] font-semibold leading-snug tracking-[-0.018em]">{other.title}</span>
               </Link>
             </li>
           ))}

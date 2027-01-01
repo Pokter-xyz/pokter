@@ -1,15 +1,15 @@
 import 'server-only';
 
 import {
+  buildSubmitCall,
   encodeErc8183Manifest,
   erc8183ManifestHash,
-  submitErc8183Deliverable,
   type Erc8183DeliverableManifest,
 } from '@altananetwork/sdk';
 import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex } from 'viem';
 
-import { adminSigner, ALTANA_NETWORK, altanaClient, operatorAddress } from '@/lib/altana/client';
-import { lastAnswer } from '@/lib/net/last-answer';
+import { ALTANA_NETWORK, operatorAddress } from '@/lib/altana/client';
+import { sendAsOperator } from '@/lib/altana/operator-send';
 import { decodePokterJobEnvelope } from './job-envelope';
 import { askAgentByIdentity } from './courier';
 import { verifyReferenceDelivery } from './reference-delivery';
@@ -42,15 +42,6 @@ export async function demoSellerAddress(): Promise<Address> {
   assertTestnetOnly();
   return operatorAddress('demo-seller');
 }
-
-/**
- * Whether the delivery agent can submit work now. Its deliveries go through
- * Altana's relay, so a testnet job funded while that is down waits on it.
- */
-export const deliveryRelayAnswers = lastAnswer({
-  label: 'delivery-relay',
-  ask: () => altanaClient().createWallet({ signer: adminSigner('demo-seller') }),
-});
 
 /** The verifying contract a reference-format quote names, if any: the account a scoped smart-account signer answers to. */
 function signedVerifyingContract(description: string): unknown {
@@ -127,10 +118,8 @@ async function performDelivery(jobId: string): Promise<DemoDeliveryResult> {
   if (id > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new Error('Job id exceeds the supported manifest range.');
   }
-  const signer = adminSigner('demo-seller');
-  const wallet = await altanaClient().createWallet({ signer });
   const job = await getErc8183Job(ALTANA_NETWORK, id);
-  if (job.provider.toLowerCase() !== wallet.address.toLowerCase()) {
+  if (!(await isDemoSeller(job.provider))) {
     throw new Error('The funded job names a different seller wallet.');
   }
   if (job.statusName !== 'FUNDED') {
@@ -138,6 +127,12 @@ async function performDelivery(jobId: string): Promise<DemoDeliveryResult> {
       return resultFromStored(existing);
     throw new Error(`Job is ${job.statusName}, not FUNDED.`);
   }
+  /*
+   * An answer already saved is sent again as it is. The send before this one
+   * may still land, and the chain must then name the bytes Pokter kept.
+   */
+  const saved = existing ? savedManifest(existing, id) : null;
+  if (existing && saved) return submitManifest(saved, existing);
 
   const addresses = correctedErc8183Addresses(ALTANA_NETWORK.chainId);
 
@@ -212,31 +207,35 @@ async function performDelivery(jobId: string): Promise<DemoDeliveryResult> {
       proof: 'ERC-8183 funded job re-read before submission; brief carried to the named agent over A2A',
     },
   };
-  const manifestText = encodeErc8183Manifest(manifest);
-  const createdAt = new Date().toISOString();
-
+  const stored: StoredDeliverable = { jobId, manifestText: encodeErc8183Manifest(manifest), submitTxHash: null, createdAt: new Date().toISOString() };
   // The bytes must already be retrievable when the on-chain URL is published.
-  writeDeliverable({ jobId, manifestText, submitTxHash: null, createdAt });
+  writeDeliverable(stored);
+  return submitManifest(manifest, stored);
+}
+
+/** The manifest kept for this job, when it can be read and is this job's. */
+function savedManifest(stored: StoredDeliverable, id: bigint): Erc8183DeliverableManifest | null {
   try {
-    const result = await submitErc8183Deliverable(
-      wallet,
-      signer,
-      { jobId: id, manifest, deliverableUrl: deliveryUrl(jobId, erc8183ManifestHash(manifest)) },
-      { network: ALTANA_NETWORK },
-    );
-    const stored: StoredDeliverable = {
-      jobId,
-      manifestText,
-      submitTxHash: result.transactionHash ?? null,
-      createdAt,
-    };
-    writeDeliverable(stored);
-    return resultFromStored(stored);
-  } catch (error) {
-    // Do not advertise bytes that were never committed on-chain.
-    writeDeliverable({ jobId, manifestText, submitTxHash: null, createdAt });
-    throw error;
+    const manifest = JSON.parse(stored.manifestText) as Erc8183DeliverableManifest;
+    return manifest.job_id === Number(id) && manifest.chain_id === ALTANA_NETWORK.chainId ? manifest : null;
+  } catch {
+    return null;
   }
+}
+
+/** Commit a saved manifest on chain, and keep the transaction once it has confirmed. */
+async function submitManifest(manifest: Erc8183DeliverableManifest, stored: StoredDeliverable): Promise<DemoDeliveryResult> {
+  const deliverable = erc8183ManifestHash(manifest);
+  const call = buildSubmitCall({
+    addresses: correctedErc8183Addresses(ALTANA_NETWORK.chainId),
+    jobId: BigInt(stored.jobId),
+    deliverable,
+    optParams: stringToHex(JSON.stringify({ deliverable_url: deliveryUrl(stored.jobId, deliverable) })),
+  });
+  const submitTxHash = await sendAsOperator('demo-seller', ALTANA_NETWORK.chainId, { to: call.to as Address, data: call.data as Hex });
+  const delivered = { ...stored, submitTxHash };
+  writeDeliverable(delivered);
+  return resultFromStored(delivered);
 }
 
 export function submitDemoDeliverable(

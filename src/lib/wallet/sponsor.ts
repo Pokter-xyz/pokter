@@ -2,7 +2,8 @@ import 'server-only';
 
 import { createPublicClient, formatEther, http, isAddress, parseEther, parseUnits, type Address, type Hex } from 'viem';
 
-import { ALTANA_NETWORK, IS_TESTNET, adminSigner, altanaClient, AltanaNotConfiguredError } from '@/lib/altana/client';
+import { ALTANA_NETWORK, IS_TESTNET, altanaClient, AltanaNotConfiguredError, operatorAddress } from '@/lib/altana/client';
+import { sendAsOperator } from '@/lib/altana/operator-send';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { PASSKEY_MINIMUM } from '@/lib/wallet/network-fee';
@@ -79,20 +80,7 @@ export const LOW_WATERMARK = 25;
 /** Fewer than this and sponsorship is withdrawn rather than left to fail mid-hire. */
 const RESERVE_TOP_UPS = 3;
 
-let operatorAddress: Promise<Address> | null = null;
 let healthCache: { at: number; value: SponsorHealth } | null = null;
-
-async function operator(): Promise<Address> {
-  operatorAddress ??= (async () => {
-    const signer = adminSigner('gas-sponsor');
-    const wallet = await altanaClient().createWallet({ signer });
-    return wallet.address;
-  })().catch((error) => {
-    operatorAddress = null;
-    throw error;
-  });
-  return operatorAddress;
-}
 
 export async function sponsorHealth(): Promise<SponsorHealth> {
   const now = Date.now();
@@ -102,7 +90,7 @@ export async function sponsorHealth(): Promise<SponsorHealth> {
   let value: SponsorHealth = { configured, available: false, chainId: ALTANA_NETWORK.chainId, address: null, balance: 0n, topUpsLeft: 0, low: true, checkedAt };
   if (configured) {
     try {
-      const address = await operator();
+      const address = operatorAddress('gas-sponsor');
       const balance = await publicClient().getBalance({ address });
       const topUpsLeft = Number(balance / GAS_TARGET);
       value = { configured, available: topUpsLeft >= RESERVE_TOP_UPS, chainId: ALTANA_NETWORK.chainId, address, balance, topUpsLeft, low: topUpsLeft < LOW_WATERMARK, checkedAt };
@@ -117,13 +105,6 @@ export async function sponsorHealth(): Promise<SponsorHealth> {
 /** Whether a hire here can be one signature right now. */
 export async function sponsorshipAvailable(): Promise<boolean> {
   return (await sponsorHealth()).available;
-}
-
-async function topUp(address: Address, amount: bigint): Promise<Hex | null> {
-  const signer = adminSigner('gas-sponsor');
-  const from = await operator();
-  const result = await altanaClient().execute({ wallet: { address: from }, signer, calls: [{ to: address, value: amount }] });
-  return (result as { transactionHash?: Hex }).transactionHash ?? null;
 }
 
 export async function sponsorGas(rawAddress: string, clientKey: string): Promise<SponsorOutcome> {
@@ -175,7 +156,7 @@ export async function sponsorGas(rawAddress: string, clientKey: string): Promise
 
   const amount = GAS_TARGET - balance;
   try {
-    const transactionHash = await topUp(address, amount);
+    const transactionHash = await sendAsOperator('gas-sponsor', ALTANA_NETWORK.chainId, { to: address, value: amount });
     healthCache = null;
     if (health.low) {
       console.warn(`[sponsor] operator wallet ${health.address} is low: about ${health.topUpsLeft - 1} top-ups left (${formatEther(health.balance - amount)} BNB). Refill it.`);

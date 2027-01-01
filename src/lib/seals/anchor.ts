@@ -4,6 +4,7 @@ import { createPublicClient, createWalletClient, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { bsc, bscTestnet } from 'viem/chains';
 
+import { inOperatorTurn } from '@/lib/altana/operator-turn';
 import { sendingTransport } from '@/lib/chain/transport';
 import type { ChainId } from '@/lib/scan/types';
 
@@ -74,12 +75,10 @@ export async function anchorSeal(hash: Hex): Promise<Anchored> {
   const wallet = createWalletClient({ account, chain, transport });
   const read = createPublicClient({ chain, transport });
 
-  const transactionHash = await wallet.sendTransaction({
-    to: account.address,
-    value: 0n,
-    data: hash,
+  const { transactionHash, receipt } = await inOperatorTurn(chainId, async () => {
+    const sent = await wallet.sendTransaction({ to: account.address, value: 0n, data: hash });
+    return { transactionHash: sent, receipt: await read.waitForTransactionReceipt({ hash: sent }) };
   });
-  const receipt = await read.waitForTransactionReceipt({ hash: transactionHash });
   if (receipt.status !== 'success') {
     throw new Error(`The anchoring transaction ${transactionHash} reverted.`);
   }

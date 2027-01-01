@@ -1,7 +1,7 @@
 import { AGENT_TEMPLATES, AGENT_TEMPLATES_COMMAND, AGENT_TEMPLATES_REPO, agentTemplateUrl } from '@/lib/builder/agent-templates';
 import { CodeBlock } from '@/ui/Data';
 
-import { A, Heading, Next, Points, Steps } from '../Post';
+import { A, Heading, Next, Points, Steps } from '../Prose';
 import { TemplateIcon } from '../TemplateIcon';
 
 export function SixAgentTemplates() {

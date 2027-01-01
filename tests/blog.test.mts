@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
+import { POST_BODY } from '../src/features/blog/posts';
 import { BUYERS_2026 } from '../src/lib/blog/buyers-2026';
 import { postBySlug, POSTS, publishedOn } from '../src/lib/blog/catalogue';
 import { rssFeed } from '../src/lib/blog/feed';
+import { shareLinks } from '../src/lib/blog/share';
 import { llmsText } from '../src/lib/discovery/llms';
 
 test('posts are listed newest first, each at its own address with a real date', () => {
@@ -19,6 +23,21 @@ test('posts are listed newest first, each at its own address with a real date', 
 
 test('a post’s date reads the same for every reader', () => {
   assert.equal(publishedOn({ published: '2027-01-01' }), '1 January 2027');
+});
+
+test('each post says how long it takes to read', () => {
+  for (const { slug, minutes } of POSTS) {
+    const words = renderToStaticMarkup(createElement(POST_BODY[slug])).replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+    assert.equal(minutes, Math.max(1, Math.round(words / 220)), `${slug} has ${words} words`);
+  }
+});
+
+test('a share button sends the post’s whole title and address', () => {
+  const post = { url: 'https://pokter.xyz/blog/a-post', title: 'Gas & fees: 50% of what?' };
+  const { x, linkedin, telegram } = shareLinks(post);
+  assert.deepEqual([new URL(x).searchParams.get('text'), new URL(x).searchParams.get('url')], [post.title, post.url]);
+  assert.equal(new URL(linkedin).searchParams.get('url'), post.url);
+  assert.deepEqual([new URL(telegram).searchParams.get('text'), new URL(telegram).searchParams.get('url')], [post.title, post.url]);
 });
 
 test('the repeat buyers post’s months add up to its totals', () => {

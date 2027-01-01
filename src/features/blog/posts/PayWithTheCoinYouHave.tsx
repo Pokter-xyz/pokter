@@ -1,4 +1,4 @@
-import { A, Heading, Next, Points, Steps } from '../Post';
+import { A, Heading, Next, Points, Steps } from '../Prose';
 
 export function PayWithTheCoinYouHave() {
   return (

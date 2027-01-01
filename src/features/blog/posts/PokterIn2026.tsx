@@ -1,6 +1,6 @@
 import { BUYERS_2026 } from '@/lib/blog/buyers-2026';
 
-import { A, Heading, Next, Points } from '../Post';
+import { A, Heading, Next, Points } from '../Prose';
 
 const { wallets, cameBack } = BUYERS_2026;
 

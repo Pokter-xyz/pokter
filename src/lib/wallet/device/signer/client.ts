@@ -58,6 +58,7 @@ export function createSignerClient(page: SignerPage) {
     const tell = own ?? show;
     return new Promise((resolve, reject) => {
       let signing: SigningWindow | null = null;
+      let ready = false;
       let sentHash: Hex | null = null;
       let closedAt = 0;
       let cancelled = false;
@@ -91,6 +92,9 @@ export function createSignerClient(page: SignerPage) {
         /* A browser can forget which window spoke once that window is gone. */
         if (origin !== page.origin || !signing || (source !== signing && !(source === null && signing.closed))) return;
         const reply = readReply(data);
+        /* A window left open from an earlier ask repeats that answer until it has loaded again. */
+        if (reply?.kind === 'ready') ready = true;
+        if (!ready) return;
         /* Asked again only if the page reloaded before it signed, so nothing can be paid twice. */
         if (reply?.kind === 'ready' && !sentHash) signing.postMessage(wrap(ask), { targetOrigin: page.origin });
         if (reply?.kind === 'sending') sentHash = reply.hash;

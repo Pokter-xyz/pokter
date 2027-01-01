@@ -146,7 +146,8 @@ export default async function ProfilePage({
   const sections: View[] = published ? [...(published.showBuilding ? (['building'] as const) : []), ...(published.showHiring ? (['hiring'] as const) : [])] : [];
   const preferred: View = published?.usage === 'hire' ? 'hiring' : 'building';
   const view: View = sections.includes(sp.view as View) ? (sp.view as View) : sections.includes(preferred) ? preferred : (sections[0] ?? 'building');
-  const base = profilePath(wallet, published?.handle);
+  /* The address as the visitor has it: the same wallet in other letter case is another path, and a new path opens at the top. */
+  const base = `/builders/${raw}`;
   const href = (v: View, t: Tab) => `${base}?view=${v}&tab=${t}`;
 
   const reviews = shown.length > 0 ? eligibleReviews(shown, wallet) : { reviews: [], hidden: 0 };
@@ -250,7 +251,7 @@ export default async function ProfilePage({
                 <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-ink-2">{published?.tagline || published?.bio || 'This wallet has not claimed a Pokter profile. Agent associations come from the registry.'}</p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <ShareButton path={base} title={name} />
+                <ShareButton path={profilePath(wallet, published?.handle)} title={name} />
                 {published?.showBuilding && verifiedOwnedKeys.size > 0 ? <Link href={`/workspace/requests/new?builder=${encodeURIComponent(wallet)}`} className="inline-flex h-10 items-center justify-center rounded-[8px] bg-ink px-4 text-[13px] font-medium text-paper hover:opacity-90">Request custom work <Icon.Arrow size={14} className="ml-2" /></Link> : <span className="text-[12px] text-ink-3">{published ? 'Custom requests unavailable' : 'Custom requests after profile claim'}</span>}
               </div>
             </div>

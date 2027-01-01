@@ -65,8 +65,21 @@ describe('asking the signing page', () => {
     say({ kind: 'done', result: 'forged' }, { source: {} });
     say({ kind: 'ready' }, { origin: 'https://evil.example' });
     assert.deepEqual(windows[0].heard, []);
+    say({ kind: 'ready' });
     say({ kind: 'done', result: 'real' });
     assert.equal(await asked, 'real');
+  });
+
+  it('takes no answer from a window before it has loaded for this ask', async () => {
+    const { client, windows, say, step } = browser();
+    const asked = client.ask(PAY);
+    say({ kind: 'done', result: { id: 'the payment before' } });
+    say({ kind: 'sending', hash: `0x${'cd'.repeat(32)}` });
+    assert.equal(step()?.stage, 'open');
+    say({ kind: 'ready' });
+    assert.deepEqual(readAsk(windows[0].heard[0]), PAY);
+    say({ kind: 'done', result: { id: HASH } });
+    assert.deepEqual(await asked, { id: HASH });
   });
 
   it('takes a window closed before anything was signed as a refusal', async () => {
@@ -91,6 +104,7 @@ describe('asking the signing page', () => {
   it('believes a last word that arrives as the window closes', async () => {
     const { client, windows, say } = browser();
     const asked = client.ask(PAY);
+    say({ kind: 'ready' });
     windows[0].close();
     setTimeout(() => say({ kind: 'sending', hash: HASH }), 500);
     assert.deepEqual(await asked, { id: HASH });
@@ -99,6 +113,7 @@ describe('asking the signing page', () => {
   it('says it heard, so the window can close', async () => {
     const { client, windows, say } = browser();
     const asked = client.ask({ kind: 'create' });
+    say({ kind: 'ready' });
     say({ kind: 'done', result: OPENED });
     await asked;
     assert.ok(isHeard(windows[0].heard.at(-1)));
@@ -108,6 +123,7 @@ describe('asking the signing page', () => {
     const { client, windows, say, page } = browser();
     page.visible = false;
     const asked = client.ask({ kind: 'create' });
+    say({ kind: 'ready' });
     windows[0].close();
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     page.visible = true;
@@ -152,6 +168,7 @@ describe('asking the signing page', () => {
     assert.deepEqual([step()?.stage, windows.length], ['press', 0]);
     step()!.show();
     assert.equal(step()?.stage, 'open');
+    say({ kind: 'ready' });
     say({ kind: 'done', result: 1 });
     assert.equal(await asked, 1);
 
@@ -178,10 +195,12 @@ describe('asking the signing page', () => {
     const { client, windows, say } = browser();
     const [first, second] = [client.ask({ kind: 'create' }), client.ask({ kind: 'open' })];
     assert.equal(windows.length, 1);
+    say({ kind: 'ready' });
     say({ kind: 'done', result: 1 });
     await first;
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(windows.length, 2);
+    say({ kind: 'ready' });
     say({ kind: 'done', result: 2 });
     assert.equal(await second, 2);
   });

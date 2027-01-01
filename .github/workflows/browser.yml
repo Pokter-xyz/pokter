@@ -45,6 +45,8 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run the browser tests
+        # Named so that a pipe fails with its first command: without it the step takes tee's result, and passes with failing tests.
+        shell: bash
         run: |
           mkdir -p .playwright
           npm run test:browser 2>&1 | tee .playwright/run.log
@@ -66,4 +68,6 @@ jobs:
         with:
           name: browser-test-results
           path: .playwright/
+          # The folder's name starts with a dot, and those are skipped unless asked for.
+          include-hidden-files: true
           retention-days: 7

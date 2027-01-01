@@ -288,7 +288,7 @@ export function HireDemo({ caption }: { caption: FilmCaption | null }) {
               onClick={() => seek(i)}
               className={cn(
                 'relative shrink-0 overflow-hidden rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                on ? 'bg-ink text-paper' : 'bg-raised/40 text-ink ring-1 ring-inset ring-ink/10 hover:bg-raised/70',
+                on ? 'bg-white text-ink shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)]' : 'bg-raised/40 text-ink ring-1 ring-inset ring-ink/10 hover:bg-raised/70',
               )}
             >
               {on && playing && !still && (

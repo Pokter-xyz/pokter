@@ -65,7 +65,12 @@ export function AccountButton({ compact }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => openConnect()}
-        className={cn(buttonClass(w.wrongChain ? 'secondary' : 'secondary', 's'), compact && HEADER_HEIGHT, w.wrongChain && 'border-watch text-watch')}
+        /* Signing in is the one thing in the header that starts something, so it carries the brand colour; a wrong network stays a quiet warning. */
+        className={cn(
+          buttonClass('secondary', 's'),
+          compact && HEADER_HEIGHT,
+          w.wrongChain ? 'border-watch text-watch' : 'border-signal bg-signal font-semibold text-signal-ink hover:border-signal hover:bg-signal hover:brightness-105',
+        )}
       >
         {w.wrongChain ? 'Wrong network' : 'Sign in'}
       </button>

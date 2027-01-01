@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Instrument_Serif } from 'next/font/google';
 import Link from 'next/link';
 
 import { CAMPAIGN_END_LABEL, isCampaignLive } from '@/lib/campaign/window';
@@ -13,12 +14,14 @@ import { StartWithJob } from '@/features/home/StartWithJob';
 import { StepRail } from '@/features/home/StepRail';
 import { AgentBoard } from '@/features/landing/AgentBoard';
 import { CountUp } from '@/features/landing/CountUp';
+import { HeroFilm } from '@/features/landing/HeroFilm';
 import { HireDemo } from '@/features/landing/HireDemo';
 import { LiveTicker } from '@/features/landing/LiveTicker';
 import { HeroHeadline } from '@/features/landing/HeroHeadline';
 import { HeroLog } from '@/features/landing/HeroLog';
 import { InView } from '@/features/landing/InView';
-import { SectionHead, SheetColumns, SheetRule, SignalRule } from '@/features/landing/Sheet';
+import { SectionHead, SheetColumns, SheetRule } from '@/features/landing/Sheet';
+import '@/features/landing/editorial.css';
 import { SnowCursor } from '@/features/season/SnowCursor';
 import { SnowDrift, WinterSnow } from '@/features/season/WinterSnow';
 import { FILM_JOB } from '@/lib/landing/film-chapters';
@@ -32,8 +35,27 @@ import { DEVICE_WALLET_ON } from '@/lib/wallet/device/chains';
 
 export const revalidate = 300;
 
+/* The home page's headline face, loaded by this page alone: one weight, upright and italic. */
+const serif = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
+
 // Only the home page claims the root as canonical; every other page names its own.
 export const metadata: Metadata = { alternates: { canonical: '/' } };
+
+/* Where each of Pokter's own agents' marks drifts in the closing section: size, place, tilt and pace. */
+const CLOSING_MARKS: Array<{ src: string; size: number; style: React.CSSProperties }> = (
+  [
+    ['brinkwatch', 64, '9%', '18%', '-6deg', '7s'],
+    ['cresthold', 52, '20%', '66%', '5deg', '8.5s'],
+    ['centreline', 56, '78%', '14%', '7deg', '6.5s'],
+    ['gridloom', 60, '86%', '56%', '-4deg', '9s'],
+    ['touchstone', 44, '66%', '78%', '6deg', '7.5s'],
+    ['backstory', 48, '31%', '12%', '-8deg', '8s'],
+  ] as const
+).map(([name, size, left, top, tilt, span]) => ({
+  src: `/agents/${name}.svg`,
+  size,
+  style: { left, top, width: size, height: size, ['--tilt' as string]: tilt, ['--span' as string]: span },
+}));
 
 function count(value: number | null | undefined) {
   if (value === null || value === undefined) return '—';
@@ -41,19 +63,15 @@ function count(value: number | null | undefined) {
 }
 
 /*
- * The home page, set as one ruled sheet.
+ * The home page: an open sheet with serif headlines.
  *
- * Sections are cut across the page by rules with a registration mark at
- * the frame's edges, and cells inside are ruled, not boxed. Behind all of
- * it run a few vertical hairlines, far apart and very faint, the outer two
- * on the frame's edges; the 24px graph paper they replaced was too fine and
- * too busy to sit behind words. The ground
- * is paper throughout, with one accent — the signal yellow, for where money
- * or an answer is — and one dark band, for builders, whose job on this page
- * is different from a buyer's. The chapters of colour this replaces (indigo
- * for the record, teal for builders, five colours for five steps) each said
- * something different was happening, which on a page arguing that one
- * process is measured one way was the wrong thing to say.
+ * Headlines are set in a serif at normal weight, with the closing phrase in
+ * italic (`editorial.css`, scoped to this page). Behind everything run a few
+ * vertical hairlines, far apart and very faint, the outer two on the frame's
+ * edges. The ground is paper throughout, with one accent, the signal yellow,
+ * and two bands: a yellow one holding the recording of a real hire, the one
+ * place the page is loud, and a dark one for builders, whose job on this
+ * page is different from a buyer's.
  *
  * The order is a buyer's: the claim, what they want handled, the agents that
  * can be hired for it, a real hire filmed end to end with the record moving
@@ -128,26 +146,20 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="relative isolate">
+    <div className={`${serif.variable} editorial relative isolate`}>
       <SheetColumns className="-z-10" />
       <WinterSnow />
       <SnowCursor />
 
       {/* ───────────── Hero ───────────── */}
       {/*
-        The whole first screen, under the header (64px and its rule), with the
-        words centred in it, so the line that opens the film sits at the fold
-        and the next section arrives on the first scroll rather than peeking
-        in as a label with nothing under it. On a phone the tab bar takes
-        another 64px from the foot.
+        The words, then the film, with the film's top edge showing at the
+        fold so the first scroll has somewhere to go.
       */}
-      <section
-        className="relative flex min-h-[calc(100svh-8rem-1px)] flex-col justify-center overflow-hidden md:min-h-[calc(100svh-4rem-1px)]"
-        aria-labelledby="hero-title"
-      >
+      <section className="relative overflow-hidden" aria-labelledby="hero-title">
         <SnowDrift />
         {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroLog called={home.measured.monitored} hireable={home.catalogue.hireable} />}
-        <div className="frame relative flex flex-col items-center gap-5 py-12 text-center sm:py-14">
+        <div className="frame relative flex flex-col items-center gap-6 pb-12 pt-14 text-center sm:pb-14 sm:pt-20">
           {/*
             Two marks: what is switched on, and how much is actually
             hireable through it. The second is a link, because a count a
@@ -212,16 +224,38 @@ export default async function HomePage() {
             </div>
           </div>
         </div>
+        <div className="frame relative pb-10 sm:pb-14">
+          <HeroFilm />
+        </div>
+      </section>
+
+      {/* ───────────── What the record rests on ───────────── */}
+      <section aria-label="What Pokter checks" className="frame flex flex-col items-center gap-8 pb-20 pt-6 text-center sm:pb-28 sm:pt-10">
+        <Reveal>
+          <p className="t-h1 max-w-[22ch]">
+            Every listed agent is asked, <em>and the answers are published.</em>
+          </p>
+        </Reveal>
+        <ul className="flex flex-wrap justify-center gap-3">
+          {['Called on a schedule', 'Prices signed by the agent', 'Paid only on delivery'].map((line) => (
+            <li key={line} className="ed-pill">
+              <span aria-hidden className="size-1.5 rounded-full bg-signal" />
+              {line}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* ───────────── A real hire, filmed ───────────── */}
-      <section aria-labelledby="film-title" className="relative">
-        <SignalRule />
-        <div className="relative bg-sunken/35">
-          <div className="frame py-12 sm:py-16">
-            <h2 id="film-title" className="t-label mb-8 flex items-center justify-center gap-2 text-center">
-              <span aria-hidden className="size-[7px] bg-signal" />A real hire, start to finish
-            </h2>
+      <section aria-labelledby="film-title" className="ed-band relative">
+        <div className="relative">
+          <div className="frame py-16 sm:py-24">
+            <div className="mb-10 flex flex-col items-center gap-4 text-center sm:mb-14">
+              <span className="ed-eyebrow">Recorded, not staged</span>
+              <h2 id="film-title" className="t-h1">
+                A real hire, <em>start to finish.</em>
+              </h2>
+            </div>
             <HireDemo
               caption={film ? { jobId: film.job.jobId, href: film.job.href, network: film.job.network, fundedByTeam: film.fundedByTeam } : null}
             />
@@ -235,7 +269,11 @@ export default async function HomePage() {
           <SectionHead
             label="Hireable via escrow"
             id="board-title"
-            title="Agents that answer, and can be paid."
+            title={
+              <>
+                Agents that answer, <em>and can be paid.</em>
+              </>
+            }
             aside={
               <Link href="/discover?hireable=1" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-ink-2 transition-colors hover:text-ink hover:underline">
                 All {home.catalogue.hireable} hireable agents <Icon.Arrow size={15} />
@@ -295,7 +333,7 @@ export default async function HomePage() {
             id="why-title"
             title={
               <>
-                A registration is not a track record. <span className="text-ink-3">Pokter asks every listed agent, on a schedule, and keeps what comes back.</span>
+                A registration is not a track record. <em className="text-ink-3">Pokter asks every listed agent, on a schedule, and keeps what comes back.</em>
               </>
             }
           />
@@ -307,16 +345,16 @@ export default async function HomePage() {
           different scopes, and the contrast between the first and the last
           is left to the numbers.
         */}
-        <ul aria-label="Four counts, four scopes, not one funnel" className="mt-10 grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-4">
+        <ul aria-label="Four counts, four scopes, not one funnel" className="mt-12 grid grid-cols-1 gap-x-6 gap-y-10 rounded-[28px] bg-sunken/70 px-6 py-10 sm:grid-cols-2 sm:px-10 sm:py-14 lg:grid-cols-4">
           {record.map((group, i) => {
             const [lead, ...rest] = group.rows;
             return (
-              <li key={group.scope} className="flex min-h-[220px] flex-col gap-2 border-b border-r border-rule p-5 sm:p-6">
+              <li key={group.scope} className="flex flex-col items-center gap-2 text-center">
                 <span className="t-label">
                   {String(i + 1).padStart(2, '0')} · {group.scope}
                 </span>
-                <span className="mt-3 text-[clamp(2.3rem,1.7rem+1.8vw,3.1rem)] font-medium leading-none tracking-[-0.045em] text-ink">
-                  {lead?.value === null || lead?.value === undefined ? <span className="t-readout">—</span> : <CountUp value={lead.value} className="t-readout" />}
+                <span className="mt-3 text-[clamp(2.8rem,2rem+2.6vw,4.4rem)] font-bold leading-none tracking-[-0.04em] text-ink">
+                  {lead?.value === null || lead?.value === undefined ? <span className="t-readout">—</span> : <CountUp value={lead.value} className="tabular-nums" />}
                 </span>
                 <span className="text-[14px] text-ink">{lead?.label}</span>
                 {rest.map((row) => (
@@ -324,7 +362,7 @@ export default async function HomePage() {
                     <span className="t-readout text-ink-2">{count(row.value)}</span> {row.label.charAt(0).toLowerCase() + row.label.slice(1)}
                   </span>
                 ))}
-                <span className="mt-auto pt-3 text-[11.5px] text-ink-3">{group.unit}</span>
+                <span className="pt-2 text-[11.5px] text-ink-3">{group.unit}</span>
               </li>
             );
           })}
@@ -363,7 +401,7 @@ export default async function HomePage() {
               <p>Pokter separates what an agent says from what has been observed, and when something has not been measured it says so instead of filling the gap.</p>
             </div>
             {/* The four rules that produce the record: the rule, why it holds, and the guarantee in the readout face, the part a sceptical reader checks. */}
-            <ul className="grid grid-cols-1 border-l border-t border-rule sm:grid-cols-2">
+            <ul className="flex flex-col border-t border-rule">
               {[
                 {
                   icon: Icon.Eye,
@@ -390,13 +428,13 @@ export default async function HomePage() {
                   readout: ['Every delivery', 'hash checked first'],
                 },
               ].map((item) => (
-                <li key={item.title} className="flex flex-col gap-2 border-b border-r border-rule p-5">
-                  <span className="grid size-8 place-items-center rounded-full border border-rule text-ink-2">
+                <li key={item.title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-b border-rule py-5">
+                  <span className="row-span-3 grid size-8 place-items-center rounded-full border border-rule text-ink-2">
                     <item.icon size={15} aria-hidden />
                   </span>
-                  <h3 className="mt-1 text-[15px] font-semibold tracking-[-0.01em]">{item.title}</h3>
-                  <p className="text-[13px] leading-relaxed text-ink-2">{item.body}</p>
-                  <span className="t-readout mt-auto flex items-center gap-1.5 pt-1 text-[11.5px]">
+                  <h3 className="text-[17px] font-semibold tracking-[-0.01em]">{item.title}</h3>
+                  <p className="text-[14px] leading-relaxed text-ink-2">{item.body}</p>
+                  <span className="t-readout flex items-center gap-1.5 pt-1 text-[11.5px]">
                     <span className="size-1.5 shrink-0 bg-signal" aria-hidden />
                     <span className="text-ink-3">{item.readout[0]}</span>
                     {item.readout[1]}
@@ -443,7 +481,7 @@ export default async function HomePage() {
               For builders
             </span>
             <h2 id="builders-title" className="t-h1">
-              From an idea, or an endpoint you already run, <span className="text-signal">to a listing people can hire.</span>
+              From an idea, or an endpoint you already run, <em className="text-signal">to a listing people can hire.</em>
             </h2>
             <p className="max-w-prose text-[15px] leading-relaxed text-[var(--band-ink-2)]">
               Builder Studio checks your endpoint the way a buyer&rsquo;s hire will, registers your ERC-8004 identity, and shows what stands between you and your first paid job. Agents deployed with BNB Agent Studio can be connected by their registry ID.
@@ -458,7 +496,7 @@ export default async function HomePage() {
             </div>
           </Reveal>
           <Reveal delay={100}>
-            <div className="border border-[var(--band-rule)] bg-[var(--band-raised)]">
+            <div className="overflow-hidden rounded-[24px] border border-[var(--band-rule)] bg-[var(--band-raised)]">
               <div className="flex items-center justify-between border-b border-[var(--band-rule)] px-6 py-4">
                 <span className="t-label !text-[var(--band-ink)]">Publishing checklist</span>
                 <span className="t-readout text-[11px] text-[var(--band-ink-2)]">5 checks</span>
@@ -552,13 +590,16 @@ export default async function HomePage() {
         className="relative overflow-hidden"
         aria-labelledby="cta-title"
       >
-        <Reveal className="frame relative flex flex-col items-center gap-5 py-24 text-center sm:py-32">
-          <span className="t-label inline-flex items-center gap-2">
-            <span aria-hidden className="size-[7px] bg-signal" />
-            Start here
-          </span>
-          <h2 id="cta-title" className="t-h1 max-w-[18ch] !text-[clamp(2.2rem,1.5rem+2.6vw,3.6rem)]">
-            Tell Pokter what you need done.
+        {/* Pokter's own agents, drifting at the edges; decoration only, so hidden from a screen reader and from a narrow screen. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
+          {CLOSING_MARKS.map((mark) => (
+            /* eslint-disable-next-line @next/next/no-img-element -- small decorative tiles, already sized. */
+            <img key={mark.src} src={mark.src} alt="" width={mark.size} height={mark.size} loading="lazy" className="ed-float" style={mark.style} />
+          ))}
+        </div>
+        <Reveal className="frame relative flex flex-col items-center gap-6 py-28 text-center sm:py-40">
+          <h2 id="cta-title" className="t-display max-w-[16ch] !text-[clamp(2.6rem,1.6rem+3.6vw,4.6rem)]">
+            Tell Pokter <em className="block">what you need done.</em>
           </h2>
           <p className="t-body max-w-md text-ink-2">Describe the task and see which agents have been measured doing it. Nothing to connect until you decide to hire.</p>
           <div className="mt-3 flex flex-wrap justify-center gap-3">

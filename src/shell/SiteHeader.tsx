@@ -32,7 +32,7 @@ const GATHERED = 1140;
  *
  * It floats: no bar and no rule, only its pieces over the page. At the top
  * the mark stands on its own, the navigation sits in one pill, theme and
- * search in a smaller one, and the account control keeps its square corners.
+ * search in a smaller one, and the account control is a pill like them.
  * On a wide screen search is a field in that smaller pill's place.
  *
  * Scrolling gathers it: the row draws in towards the middle and becomes one
@@ -116,8 +116,8 @@ export function SiteHeader() {
                 <Icon.Menu size={19} />
               </button>
             </div>
-            {/* Inside the pill it takes the pill's own curve, so it sits within the edge and not against it. */}
-            <span className={cn('flex', scrolled && '[&>*>button]:rounded-full [&>button]:rounded-full')}>
+            {/* Round like everything else in the row, so it sits within the gathered pill's curve. */}
+            <span className="flex [&>*>button]:rounded-full [&>button]:rounded-full [&>span]:rounded-full">
               <LazyHeaderWallet />
             </span>
           </div>

@@ -19,7 +19,6 @@ import { HeroFilm } from '@/features/landing/HeroFilm';
 import { HireDemo } from '@/features/landing/HireDemo';
 import { LiveTicker } from '@/features/landing/LiveTicker';
 import { HeroHeadline } from '@/features/landing/HeroHeadline';
-import { HeroLog } from '@/features/landing/HeroLog';
 import { InView } from '@/features/landing/InView';
 import { SectionHead, SheetColumns, SheetRule } from '@/features/landing/Sheet';
 import '@/features/landing/editorial.css';
@@ -159,35 +158,33 @@ export default async function HomePage() {
       */}
       <section className="relative overflow-hidden" aria-labelledby="hero-title">
         <SnowDrift />
-        {home.measured.monitored > 0 && home.catalogue.hireable > 0 && <HeroLog called={home.measured.monitored} hireable={home.catalogue.hireable} />}
-        <div className="frame relative flex flex-col items-center gap-6 pb-12 pt-14 text-center sm:pb-14 sm:pt-20">
+        <div className="frame relative flex flex-col items-center gap-7 pb-12 pt-16 text-center sm:pb-16 sm:pt-24">
           {/*
-            Two marks: what is switched on, and how much is actually
-            hireable through it. The second is a link, because a count a
+            One mark above the headline: what is switched on and how many
+            agents are hireable through it. It is a link, because a count a
             reader cannot go and check is the kind of number this site
             exists to not publish.
           */}
-          <p className="anim-rise flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] font-medium">
-            <span className="inline-flex min-h-6 items-center gap-1.5 rounded-full border border-ok/30 bg-ok-wash px-2.5 py-0.5 leading-snug text-ok">
-              <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-              {escrowAvailabilityLine() ?? 'The agent marketplace for BNB Chain'}
-            </span>
+          <Link
+            href="/discover?hireable=1"
+            className="anim-rise inline-flex min-h-7 flex-wrap items-center justify-center gap-x-2 rounded-full border border-rule-strong bg-paper px-3 py-1 text-[12px] font-medium leading-snug text-ink-2 transition-colors hover:border-ink hover:text-ink"
+          >
+            <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+            {escrowAvailabilityLine() ?? 'The agent marketplace for BNB Chain'}
             {home.catalogue.hireable > 0 && (
-              <Link
-                href="/discover?hireable=1"
-                className="inline-flex min-h-6 flex-wrap items-center gap-x-1.5 rounded-full border border-rule-strong bg-paper px-2.5 py-0.5 leading-snug text-ink-2 transition-colors hover:border-ink hover:text-ink"
-              >
-                <span className="t-readout">{home.catalogue.hireable}</span> hireable now
+              <span className="whitespace-nowrap text-ink-3">
+                · <span className="t-readout text-ink-2">{home.catalogue.hireable}</span> hireable
                 {/* When Pokter last called an agent, so the count beside it has an age. */}
                 {checkedAt && (
-                  <span className="whitespace-nowrap text-ink-3">
+                  <>
+                    {' '}
                     · checked <Ago at={checkedAt} />
-                  </span>
+                  </>
                 )}
-                <Icon.Arrow size={13} />
-              </Link>
+              </span>
             )}
-          </p>
+            <Icon.Arrow size={13} />
+          </Link>
           {/*
             The finding, not the promise: Pokter calls every agent it lists and
             counts the ones a buyer can hire, so the headline reports that. Kept at its
@@ -195,35 +192,11 @@ export default async function HomePage() {
             line under it taking turns (HeroHeadline).
           */}
           <HeroHeadline />
-          <p className="t-lede anim-rise max-w-[34rem]" style={{ animationDelay: '120ms' }}>
-            We ask every BNB Chain agent we list, on a schedule, and publish what came back. Hire on the record, not the pitch.
+          <p className="t-lede anim-rise max-w-[30rem]" style={{ animationDelay: '120ms' }}>
+            We call every BNB Chain agent we list and publish what came back.
           </p>
-          <TaskSearch size="m" align="center" className="anim-rise mt-1 w-full max-w-[34rem] text-left" />
-          {/* The rule, once, where somebody is about to start: who does a free run, and that a paid one is at the agent's own signed price. */}
-          <div className="anim-rise mt-1 flex flex-col items-center gap-3" style={{ animationDelay: '180ms' }}>
-            <p className="max-w-[30rem] text-[12.5px] leading-relaxed text-ink-3">
-              {MAINNET_ESCROW ? (
-                <>
-                  <span className="font-medium text-ink-2">Try free</span> on testnet, run by Pokter&rsquo;s own agent. <span className="font-medium text-ink-2">Pay</span> on BNB Chain in {moneyWords(56)}, at a price the agent signed.
-                </>
-              ) : (
-                <>
-                  <span className="font-medium text-ink-2">Free</span> while escrow runs on BNB testnet: test tokens only, with Pokter&rsquo;s own agent doing the work.
-                </>
-              )}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13px]">
-              <Link href="/in-action" className="inline-flex items-center gap-1.5 font-medium text-ink hover:underline">
-                See Pokter in action <Icon.Arrow size={15} />
-              </Link>
-              <Link href="/build" className="inline-flex items-center gap-1.5 font-medium text-ink hover:underline">
-                Build an agent <Icon.Arrow size={15} />
-              </Link>
-              <Link href="/how-it-works" className="text-ink-3 hover:text-ink">
-                How hiring works
-              </Link>
-            </div>
-          </div>
+          {/* The hero asks for one thing. Where to build, watch or read is in the header and further down the page. */}
+          <TaskSearch size="m" align="center" className="anim-rise w-full max-w-[34rem] text-left" />
         </div>
         <div className="frame relative pb-10 sm:pb-14">
           <HeroFilm />

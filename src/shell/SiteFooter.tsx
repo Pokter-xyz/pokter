@@ -1,12 +1,8 @@
-// The animated footer band is paused while the mark sits with the brand copy.
-// import { FooterAssembly } from './FooterAssembly';
 import Link from 'next/link';
 
-import { SheetColumns } from '@/features/landing/Sheet';
 import { GUIDES } from '@/lib/guides/catalogue';
 import { POKTER_SOCIAL_LINKS } from '@/lib/social/links';
 import { SUPPORT_EMAIL } from '@/lib/support/contact';
-import { PixelEdge } from '@/ui/PixelEdge';
 
 import { Mark } from './Logo';
 
@@ -76,48 +72,41 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
 ];
 
 /**
- * A ledger, not a second hero: five columns, closed by a line that states
- * the relationship to BNB Chain exactly as far as it goes and no further.
+ * The home page's footer: plain, on the page's own paper, under one rule.
  *
- * The page closes on the dark band, the index and the name, which the paper
- * above breaks up into square by square. Dark rather than the signal colour:
- * the signal marks what is live and what was measured, and it only reads as
- * that while it stays scarce, so the largest block on the page is the one
- * place it cannot be spent. Here it is left to the glow where the page ends.
+ * Who Pokter is and who does not operate it on the left, the index on the
+ * right at a working size, and a closing line with the standards it is
+ * built on. No band, no pattern and no second wordmark: the page above has
+ * already made its case, and this is where somebody looks something up.
  */
 export function SiteFooter() {
   return (
-    <footer className="pb-16 md:pb-0">
-      {/* The page's paper breaking up into the band, square by square, rather than a rule drawn across it. */}
-      <PixelEdge />
-      {/*
-        The band is paper too, ruled in light on the same 24px lattice as the
-        edge above it: faint at the top where the index is read, firmer toward
-        the name at the foot, and the signal held back to one glow where the
-        page ends. It holds still; the edge is what moves.
-      */}
-      <div className="relative overflow-hidden bg-[var(--band)] text-[var(--band-ink)]" style={{ ['--column-line' as string]: 'rgb(238 236 229 / 0.05)' }}>
-        <SheetColumns className="[mask-image:linear-gradient(to_bottom,transparent_8%,black_70%)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_85%_110%,rgb(240_185_11/0.10),transparent_60%)]" />
-        <div className="frame relative">
-          {/*
-            The index at a size meant to be read from, under labels set small:
-            the links are what somebody scrolled this far for, and the labels
-            only sort them.
-          */}
-          <div className="grid grid-cols-2 gap-x-6 gap-y-12 pt-20 sm:grid-cols-3 sm:pt-24 lg:grid-cols-5">
+    <footer className="border-t border-rule pb-16 md:pb-0">
+      <div className="frame py-14 sm:py-20">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.6fr)] lg:gap-16">
+          <div className="flex max-w-xs flex-col gap-4">
+            <Link href="/" aria-label="Pokter home" className="inline-flex items-center gap-2.5 self-start text-ink">
+              <Mark size={24} />
+              <span className="text-[19px] font-[640] tracking-[-0.03em]">Pokter</span>
+            </Link>
+            <p className="text-[14px] leading-relaxed text-ink-2">Hire on the record, not the pitch.</p>
+            <p className="text-[13px] leading-relaxed text-ink-3">
+              We call the BNB Chain agents we list and publish what came back. One escrow per job, and no standing access to your wallet.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
             {GROUPS.map((group) => (
-              <div key={group.title} className="flex flex-col gap-5">
-                <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--band-ink-2)]">{group.title}</h2>
-                <ul className="flex flex-col gap-3 text-[16px] leading-snug sm:text-[17px]">
+              <div key={group.title} className="flex flex-col gap-4">
+                <h2 className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">{group.title}</h2>
+                <ul className="flex flex-col gap-2.5 text-[14px] leading-snug">
                   {group.links.map((link) => (
                     <li key={link.href}>
                       {link.external ? (
-                        <a href={link.href} className="footer-link" target={link.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer noopener">
+                        <a href={link.href} className="text-ink-2 transition-colors hover:text-ink" target={link.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer noopener">
                           {link.label}
                         </a>
                       ) : (
-                        <Link href={link.href} className="footer-link">
+                        <Link href={link.href} className="text-ink-2 transition-colors hover:text-ink">
                           {link.label}
                         </Link>
                       )}
@@ -127,42 +116,12 @@ export function SiteFooter() {
               </div>
             ))}
           </div>
-          {/*
-            The close, corner to corner with the ask: what Pokter is and who
-            does not operate it on the left, small, and the name on the right,
-            large, where the page runs out.
-          */}
-          <div className="mt-20 grid gap-12 pb-14 lg:mt-28 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <div className="flex max-w-md flex-col gap-4 text-[13px] leading-relaxed text-[var(--band-ink-2)]">
-              <p>
-                {/*
-                  Not the hero's line. "These can" points at a catalogue, and
-                  there is no catalogue under a footer — the sentence needs to
-                  stand on its own here, so it states the work rather than the
-                  finding.
-                */}
-                We call the BNB Chain agents working in the categories we judge,
-                and publish what came back — including the ones that never answer.
-                Evidence first, one escrow per job, no standing access to your
-                wallet.
-              </p>
-              <p>An independent agent marketplace built on BNB Chain. Not operated or endorsed by BNB Chain.</p>
-            </div>
-            <div className="flex flex-col items-start gap-6 lg:items-end">
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--band-ink-2)]">ERC-8004 · ERC-8183 · A2A · MCP</p>
-              <Link
-                href="/"
-                aria-label="Pokter home"
-                className="t-display-mark inline-flex items-center gap-[0.14em] rounded-[10px] text-[clamp(3.25rem,1.75rem+4.6vw,6.75rem)] leading-[0.82] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
-              >
-                <Mark size={96} className="h-[0.8em] w-[0.77em]" />
-                <span>Pokter</span>
-              </Link>
-            </div>
-          </div>
+        </div>
+        <div className="mt-14 flex flex-col gap-2 border-t border-rule pt-6 text-[12.5px] text-ink-3 sm:flex-row sm:items-center sm:justify-between">
+          <p>An independent agent marketplace built on BNB Chain. Not operated or endorsed by BNB Chain.</p>
+          <p className="t-readout">ERC-8004 · ERC-8183 · A2A · MCP</p>
         </div>
       </div>
-      {/* <FooterAssembly /> */}
     </footer>
   );
 }

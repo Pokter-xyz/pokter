@@ -165,54 +165,16 @@ export function HireDemo({ caption }: { caption: FilmCaption | null }) {
   return (
     <div ref={host} className="flex flex-col">
       {/* ── the window ── */}
-      <motion.figure className="mx-auto w-full max-w-[66rem] will-change-transform" style={still ? undefined : { scale, y: lift }}>
-        <div className="overflow-hidden rounded-[14px] border border-rule-strong bg-raised shadow-[0_1px_0_rgb(0_0_0/0.04),0_24px_48px_-28px_rgb(0_0_0/0.28)]">
-          {/*
-            The window's own bar, with the seven chapters along it. The step
-            you are on is also the control that moves you, so it belongs at
-            the head of the frame: under the film it read as a caption of
-            what had happened rather than a way through it.
-          */}
-          <div className="flex items-center gap-2.5 border-b border-rule bg-paper px-3.5 py-2">
+      <motion.figure className="mx-auto w-full will-change-transform" style={still ? undefined : { scale, y: lift }}>
+        <div className="overflow-hidden rounded-[clamp(14px,2.2vw,28px)] bg-raised shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_50px_90px_-50px_rgb(0_0_0/0.55)]">
+          {/* The window's own bar: where it was recorded, and the control that stops it. */}
+          <div className="flex items-center gap-2.5 border-b border-rule bg-paper px-4 py-2.5">
             <span aria-hidden className="hidden shrink-0 gap-1.5 sm:flex">
               <span className="size-[9px] rounded-full bg-rule-strong" />
               <span className="size-[9px] rounded-full bg-rule-strong" />
               <span className="size-[9px] rounded-full bg-rule-strong" />
             </span>
-            <div
-              role="tablist"
-              aria-label="Chapters"
-              onKeyDown={onKey}
-              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {FILM_CHAPTERS.map((c, i) => {
-                const on = i === at;
-                return (
-                  <button
-                    key={c.key}
-                    ref={(node) => {
-                      tabs.current[i] = node;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`chapter-${c.key}`}
-                    aria-selected={on}
-                    aria-controls={`film-${c.key}`}
-                    tabIndex={on ? 0 : -1}
-                    onClick={() => seek(i)}
-                    className={cn(
-                      'relative shrink-0 overflow-hidden rounded-full px-3 py-[5px] text-[12.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-                      on ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink',
-                    )}
-                  >
-                    {on && playing && !still && (
-                      <span aria-hidden className="absolute inset-y-0 left-0 bg-paper/15" style={{ width: `${through * 100}%`, transition: FILL }} />
-                    )}
-                    <span className="relative">{c.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <span aria-hidden className="min-w-0 flex-1 truncate text-center font-mono text-[11.5px] text-ink-3">pokter.xyz</span>
             {!still && (
               <button
                 type="button"
@@ -302,8 +264,44 @@ export function HireDemo({ caption }: { caption: FilmCaption | null }) {
         </div>
       </motion.figure>
 
+      {/* ── the chapters, as the way through the film ── */}
+      <div
+        role="tablist"
+        aria-label="Chapters"
+        onKeyDown={onKey}
+        className="mx-auto mt-8 flex max-w-full items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:justify-center sm:gap-2.5 [&::-webkit-scrollbar]:hidden"
+      >
+        {FILM_CHAPTERS.map((c, i) => {
+          const on = i === at;
+          return (
+            <button
+              key={c.key}
+              ref={(node) => {
+                tabs.current[i] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`chapter-${c.key}`}
+              aria-selected={on}
+              aria-controls={`film-${c.key}`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => seek(i)}
+              className={cn(
+                'relative shrink-0 overflow-hidden rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                on ? 'bg-white text-ink shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)]' : 'bg-raised/40 text-ink ring-1 ring-inset ring-ink/10 hover:bg-raised/70',
+              )}
+            >
+              {on && playing && !still && (
+                <span aria-hidden className="absolute inset-y-0 left-0 bg-paper/15" style={{ width: `${through * 100}%`, transition: FILL }} />
+              )}
+              <span className="relative">{c.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* ── what the chapter on screen is ── */}
-      <div className="mx-auto mt-7 min-h-[3.25rem] w-full max-w-[40rem] text-center" aria-live="polite">
+      <div className="mx-auto mt-6 min-h-[3.25rem] w-full max-w-[40rem] text-center" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           <motion.p
             key={key}

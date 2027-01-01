@@ -44,26 +44,26 @@ export function HeroHeadline() {
   }, []);
 
   return (
-    <h1 id="hero-title" className="t-display anim-rise" style={{ animationDelay: '60ms' }}>
+    <h1 id="hero-title" className="t-display ed-blur-in">
       <span className="sr-only">Most agents can’t be hired. These can.</span>
       <span aria-hidden className="block">
         Most agents can’t be hired.
       </span>
-      <span aria-hidden className="grid justify-items-center">
+      <em aria-hidden className="grid justify-items-center">
         {HERO_LINES.map((line, i) => (
           <span key={line.words} className="hero-line col-start-1 row-start-1 self-end text-balance" data-on={i === shown || undefined}>
             <span className="relative">
               {line.words}
               {/* The first line's rule draws itself in as the page opens; the others arrive with their line. */}
               <span
-                className="absolute -bottom-1 left-0 h-[0.09em] w-full origin-left bg-signal"
-                style={i === 0 ? { animation: 'rise 700ms var(--ease-out) 500ms both' } : undefined}
+                className="absolute -bottom-1 left-0 h-[0.06em] w-full origin-left bg-signal"
+                style={i === 0 ? { animation: 'rise 700ms var(--ease-out) 700ms both' } : undefined}
               />
             </span>
             {line.end}
           </span>
         ))}
-      </span>
+      </em>
     </h1>
   );
 }

@@ -23,7 +23,10 @@ export function Post({ post, children }: { post: BlogPost; children: ReactNode }
   const others = POSTS.filter((other) => other.slug !== post.slug).slice(0, 2);
   return (
     <div className="frame pb-28 pt-8 sm:pt-12">
-      <article>
+      <article className="relative">
+        <div className="absolute inset-y-0 right-0 pt-16 max-xl:hidden">
+          <SharePost {...share} className="sticky top-28 flex-col" />
+        </div>
         <header className="mx-auto flex max-w-[700px] flex-col gap-4">
           <Link href="/blog" className="inline-flex min-h-11 items-center gap-1.5 self-start text-[14px] text-ink-3 hover:text-ink">
             <Icon.Arrow size={14} className="rotate-180" /> Blog
@@ -31,15 +34,10 @@ export function Post({ post, children }: { post: BlogPost; children: ReactNode }
           <PostMeta post={post} />
           <h1 className="t-h1 sm:text-[3rem]">{post.title}</h1>
           <p className="t-lede">{post.summary}</p>
-          <SharePost {...share} className="mt-2 lg:hidden" />
+          <SharePost {...share} className="mt-2 xl:hidden" />
         </header>
         <Picture slug={post.slug} first sizes="(min-width: 1060px) 980px, 100vw" className="mx-auto mt-9 aspect-[3/2] max-w-[980px] sm:mt-12 sm:aspect-[16/9]" />
-        <div className="relative mx-auto mt-10 max-w-[980px] sm:mt-14">
-          <div className="mx-auto flex max-w-[700px] flex-col gap-5 text-[17px] leading-[1.7] text-ink-2 [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
-          <div className="absolute inset-y-0 right-0 max-lg:hidden">
-            <SharePost {...share} className="sticky top-28 flex-col" />
-          </div>
-        </div>
+        <div className="mx-auto mt-10 flex max-w-[700px] flex-col gap-5 text-[17px] leading-[1.7] text-ink-2 sm:mt-14 [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
       </article>
 
       <FollowPokter />

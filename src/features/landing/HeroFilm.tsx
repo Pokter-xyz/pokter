@@ -1,6 +1,6 @@
 'use client';
 
-import { useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { useHydrated } from '@/lib/ui/use-hydrated';
@@ -11,7 +11,8 @@ import { Icon } from '@/ui/icons';
  * with no sound and no interface to read.
  *
  * It is drawn, not recorded, and says so in its label; the recording of a
- * real hire is further down the page. It plays only while it is on screen,
+ * real hire is further down the page. Its frame opens out to full width as
+ * the page reaches it. It plays only while it is on screen,
  * and under reduced motion the video is never mounted: the still stands in.
  */
 
@@ -24,6 +25,12 @@ export function HeroFilm() {
   /** Set when a reader pauses it, so scrolling back does not start it again. */
   const held = useRef(false);
   const film = useRef<HTMLVideoElement>(null);
+  const host = useRef<HTMLElement>(null);
+
+  /* The frame opens out to its full width as the page reaches it: scale only, composited, and sprung so it settles. */
+  const { scrollYProgress } = useScroll({ target: host, offset: ['start 1', 'start 0.35'] });
+  const eased = useSpring(scrollYProgress, { stiffness: 110, damping: 26, mass: 0.45 });
+  const scale = useTransform(eased, [0, 1], [0.9, 1]);
 
   useEffect(() => {
     const node = film.current;
@@ -55,7 +62,7 @@ export function HeroFilm() {
   };
 
   return (
-    <figure className="ed-film group relative mx-auto aspect-video w-full">
+    <motion.figure ref={host} className="ed-film group relative mx-auto aspect-video w-full will-change-transform" style={still ? undefined : { scale }}>
       {hydrated && !still ? (
         <video
           ref={film}
@@ -94,6 +101,6 @@ export function HeroFilm() {
           )}
         </button>
       )}
-    </figure>
+    </motion.figure>
   );
 }

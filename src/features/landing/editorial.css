@@ -145,3 +145,86 @@
     transition: none;
   }
 }
+
+/* ---------- The ring of agents around a question ---------- */
+
+.ed-orbit {
+  --radius: clamp(190px, 24vw, 290px);
+  min-height: 15rem;
+}
+@media (min-width: 640px) {
+  .ed-orbit {
+    min-height: calc(var(--radius) * 2 + 5rem);
+  }
+}
+.ed-orbit-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.ed-orbit-ring::before {
+  content: "";
+  position: absolute;
+  width: calc(var(--radius) * 2);
+  height: calc(var(--radius) * 2);
+  left: calc(var(--radius) * -1);
+  top: calc(var(--radius) * -1);
+  border-radius: 50%;
+  border: 1px dashed var(--rule-strong);
+  opacity: 0.6;
+}
+@keyframes ed-orbit-turn {
+  from { transform: rotate(var(--angle)) translateY(calc(var(--radius) * -1)); }
+  to { transform: rotate(calc(var(--angle) + 360deg)) translateY(calc(var(--radius) * -1)); }
+}
+@keyframes ed-orbit-upright {
+  from { transform: translate(-50%, -50%) rotate(calc(var(--angle) * -1)); }
+  to { transform: translate(-50%, -50%) rotate(calc(var(--angle) * -1 - 360deg)); }
+}
+.ed-orbit-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--angle)) translateY(calc(var(--radius) * -1));
+  animation: ed-orbit-turn 80s linear infinite;
+}
+.ed-orbit-mark {
+  position: absolute;
+  max-width: none;
+  border-radius: 24%;
+  box-shadow: 0 14px 26px -16px rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%) rotate(calc(var(--angle) * -1));
+  animation: ed-orbit-upright 80s linear infinite;
+}
+
+.editorial .ed-ask {
+  font-family: var(--font-serif), "Iowan Old Style", Georgia, serif;
+  font-style: italic;
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(0.4rem);
+  transition:
+    opacity 650ms var(--ed-ease),
+    transform 650ms var(--ed-ease),
+    filter 650ms var(--ed-ease);
+}
+.editorial .ed-ask[data-on] {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-orbit-item,
+  .ed-orbit-mark {
+    animation: none;
+  }
+  .editorial .ed-ask {
+    filter: none;
+    transition: none;
+  }
+}

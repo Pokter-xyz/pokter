@@ -13,6 +13,7 @@ import { TaskSearch } from '@/features/home/TaskSearch';
 import { StartWithJob } from '@/features/home/StartWithJob';
 import { StepRail } from '@/features/home/StepRail';
 import { AgentBoard } from '@/features/landing/AgentBoard';
+import { AskOrbit } from '@/features/landing/AskOrbit';
 import { CountUp } from '@/features/landing/CountUp';
 import { HeroFilm } from '@/features/landing/HeroFilm';
 import { HireDemo } from '@/features/landing/HireDemo';
@@ -230,12 +231,13 @@ export default async function HomePage() {
       </section>
 
       {/* ───────────── What the record rests on ───────────── */}
-      <section aria-label="What Pokter checks" className="frame flex flex-col items-center gap-8 pb-20 pt-6 text-center sm:pb-28 sm:pt-10">
+      <section aria-label="What Pokter checks" className="frame flex flex-col items-center gap-8 overflow-x-clip pb-20 pt-6 text-center sm:pb-28 sm:pt-10">
         <Reveal>
           <p className="t-h1 max-w-[22ch]">
             Every listed agent is asked, <em>and the answers are published.</em>
           </p>
         </Reveal>
+        <AskOrbit />
         <ul className="flex flex-wrap justify-center gap-3">
           {['Called on a schedule', 'Prices signed by the agent', 'Paid only on delivery'].map((line) => (
             <li key={line} className="ed-pill">

@@ -13,7 +13,8 @@
 
 .editorial .t-display,
 .editorial .t-h1,
-.editorial .t-h2 {
+.editorial .t-h2,
+.editorial .ed-figure {
   font-family: var(--font-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   font-weight: 400;
   font-stretch: normal;

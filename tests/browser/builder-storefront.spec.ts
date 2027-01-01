@@ -47,22 +47,27 @@ test('an unclaimed wallet has a public default profile but cannot receive a dire
 });
 
 test('builder tabs switch in place, keep scroll, and respect browser history', async ({ page }) => {
+  /* Opened in lower case, as the catalogue links to it. */
+  const path = `/builders/${BUYER.toLowerCase()}`;
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto(`/builders/${unclaimed}`);
+  await page.goto(path);
   const firstLoad = await page.evaluate(() => performance.timeOrigin);
   const tabs = page.getByRole('navigation', { name: 'Builder profile sections' });
   await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }));
-  const previousScroll = await page.evaluate(() => window.scrollY);
-  expect(previousScroll).toBeGreaterThan(0);
-
-  await tabs.getByRole('link', { name: 'Services' }).click();
+  /* The header draws in on scroll. A mouse press once it has: Playwright's own click may scroll a moving page to the top first. */
+  await expect(page.locator('header .frame')).toHaveCSS('height', '48px');
+  const services = (await tabs.getByRole('link', { name: 'Services' }).boundingBox())!;
+  await page.mouse.click(services.x + services.width / 2, services.y + services.height / 2);
   await expect(page).toHaveURL(/tab=services/);
   await expect(page.getByRole('heading', { name: 'No published services' })).toBeVisible();
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(firstLoad);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // The same wallet in other letter case would be a new path, which ScrollReset opens at the top, trying for most of a second.
+  expect(new URL(page.url()).pathname).toBe(path);
+  await page.waitForTimeout(1_000);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
   await page.goBack();
-  await expect(tabs.getByRole('link', { name: 'Agents (0)' })).toHaveAttribute('aria-current', 'page');
+  await expect(tabs.getByRole('link', { name: /^Agents/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Agents owned by this wallet' })).toBeVisible();
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(firstLoad);
 });

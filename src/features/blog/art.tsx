@@ -53,6 +53,29 @@ function rounded(x: number, y: number, width: number, height: number, r: number)
   return `M${x + r} ${y}H${x + width - r}A${r} ${r} 0 0 1 ${x + width} ${y + r}V${y + height - r}A${r} ${r} 0 0 1 ${x + width - r} ${y + height}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + height - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
 }
 
+/** Numerals drawn as the template signs are, one line each, 62 wide and 92 high. */
+const TWO = 'M4 27a27 27 0 0 1 54 0c0 24-54 36-54 65h56';
+const ZERO = 'M31 0a27 27 0 0 1 27 27v38a27 27 0 0 1-54 0V27a27 27 0 0 1 27-27Z';
+const SIX = 'M46 0C24 12 4 36 4 65a27 27 0 1 0 54 0a27 27 0 0 0-54 0';
+
+/** A page off a wall calendar for 2026, with the months Pokter has existed in colour: September to December. */
+function year(p: Palette) {
+  const left = 146;
+  return (
+    <g>
+      {paper(rounded(105, 52, 390, 296, 18), p)}
+      <path d="M105 112V70a18 18 0 0 1 18-18H477a18 18 0 0 1 18 18V112Z" fill={SIGNAL} />
+      {[200, 400].map((x) => <rect key={x} x={x - 6} y="34" width="12" height="40" rx="6" fill={p.ink} />)}
+      {[TWO, ZERO, TWO, SIX].map((numeral, i) => (
+        <path key={i} d={numeral} transform={`translate(${left + i * 82} 152)`} fill="none" stroke={p.ink} strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+      {Array.from({ length: 12 }, (_, month) => (
+        <rect key={month} x={left + month * 26.5} y="290" width="17" height="17" rx="5" fill={month < 8 ? p.line : SIGNAL} />
+      ))}
+    </g>
+  );
+}
+
 const COINS = ['$U', 'USDT', 'BNB', 'USDC', 'USD1'];
 
 /** The hire page's receipt, torn along the bottom, with the coin to pay with chosen at the top. */
@@ -152,6 +175,7 @@ function templates(p: Palette) {
 }
 
 const DRAWN: Record<BlogPost['slug'], (p: Palette) => ReactElement> = {
+  'pokter-in-2026': year,
   'pay-with-the-coin-you-have': receipt,
   'do-buyers-come-back': wallets,
   'six-agent-templates': templates,

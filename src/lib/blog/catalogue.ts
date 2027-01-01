@@ -9,7 +9,7 @@
  * or a report, which keep themselves current. It links to the page that does.
  */
 export interface BlogPost {
-  slug: 'pay-with-the-coin-you-have' | 'do-buyers-come-back' | 'six-agent-templates';
+  slug: 'pokter-in-2026' | 'pay-with-the-coin-you-have' | 'do-buyers-come-back' | 'six-agent-templates';
   href: `/blog/${string}`;
   title: string;
   /** One or two plain sentences: what a reader gets from it. */
@@ -21,6 +21,14 @@ export interface BlogPost {
 }
 
 export const POSTS: readonly BlogPost[] = [
+  {
+    slug: 'pokter-in-2026',
+    href: '/blog/pokter-in-2026',
+    title: 'Pokter in 2026: what we shipped, and who used it',
+    summary: 'Our first four months in numbers: the agents that answered, the jobs that were paid, and how many of them were our own.',
+    kind: 'Findings',
+    published: '2027-01-01',
+  },
   {
     slug: 'pay-with-the-coin-you-have',
     href: '/blog/pay-with-the-coin-you-have',

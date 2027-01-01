@@ -41,7 +41,7 @@ export default function BlogPage() {
           </div>
         </Link>
 
-        <ul className="mt-16 grid gap-x-10 gap-y-14 sm:mt-24 sm:grid-cols-2">
+        <ul className="mt-16 grid gap-x-8 gap-y-14 sm:mt-24 sm:grid-cols-2 lg:grid-cols-3">
           {earlier.map((post) => (
             <li key={post.slug}>
               <Link href={post.href} className="group flex flex-col gap-3">

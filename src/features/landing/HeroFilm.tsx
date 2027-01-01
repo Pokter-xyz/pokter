@@ -8,7 +8,8 @@ import { Icon } from '@/ui/icons';
 
 /**
  * The short film under the headline: what Pokter does, in twenty seconds,
- * with no sound and no interface to read.
+ * with no interface to read. It starts silent, because a browser will not
+ * start a film with sound on its own; the music is one press away.
  *
  * It is drawn, not recorded, and says so in its label; the recording of a
  * real hire is further down the page. Its frame opens out to full width as
@@ -22,6 +23,7 @@ export function HeroFilm() {
   const hydrated = useHydrated();
   const still = (useReducedMotion() ?? false) && hydrated;
   const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(true);
   /** Set when a reader pauses it, so scrolling back does not start it again. */
   const held = useRef(false);
   const film = useRef<HTMLVideoElement>(null);
@@ -61,6 +63,16 @@ export function HeroFilm() {
     }
   };
 
+  const sound = () => {
+    const node = film.current;
+    if (!node) return;
+    node.muted = !node.muted;
+    setMuted(node.muted);
+  };
+
+  const control =
+    'grid size-11 place-items-center rounded-full bg-ink/70 text-paper backdrop-blur-md transition-colors duration-200 hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+
   return (
     <motion.figure ref={host} className="ed-film group relative mx-auto aspect-video w-full will-change-transform" style={still ? undefined : { scale }}>
       {hydrated && !still ? (
@@ -83,23 +95,23 @@ export function HeroFilm() {
         <img src="/film/home.webp" alt={ALT} width={1600} height={900} className="size-full object-cover" />
       )}
       {hydrated && !still && (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-pressed={playing}
-          className="absolute bottom-4 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full bg-ink/70 text-paper opacity-0 backdrop-blur-md transition-opacity duration-300 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink group-hover:opacity-100 data-[paused]:opacity-100 sm:bottom-6"
-          data-paused={playing ? undefined : ''}
-        >
-          <span className="sr-only">{playing ? 'Pause the film' : 'Play the film'}</span>
-          {playing ? (
-            <span aria-hidden className="flex gap-[3px]">
-              <span className="block h-3 w-[3px] rounded-sm bg-current" />
-              <span className="block h-3 w-[3px] rounded-sm bg-current" />
-            </span>
-          ) : (
-            <Icon.Play size={14} />
-          )}
-        </button>
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-6">
+          <button type="button" onClick={toggle} aria-pressed={playing} className={control}>
+            <span className="sr-only">{playing ? 'Pause the film' : 'Play the film'}</span>
+            {playing ? (
+              <span aria-hidden className="flex gap-[3px]">
+                <span className="block h-3 w-[3px] rounded-sm bg-current" />
+                <span className="block h-3 w-[3px] rounded-sm bg-current" />
+              </span>
+            ) : (
+              <Icon.Play size={14} />
+            )}
+          </button>
+          <button type="button" onClick={sound} aria-pressed={!muted} className={control}>
+            <span className="sr-only">{muted ? 'Turn the sound on' : 'Turn the sound off'}</span>
+            {muted ? <Icon.SoundOff size={17} aria-hidden /> : <Icon.Sound size={17} aria-hidden />}
+          </button>
+        </div>
       )}
     </motion.figure>
   );

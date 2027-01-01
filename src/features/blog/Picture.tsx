@@ -1,24 +1,30 @@
 import type { BlogPost } from '@/lib/blog/catalogue';
 import { cn } from '@/lib/ui/cn';
 
-import { drawPost, ON_PAGE } from './art';
+import { COVERS } from './covers';
 
 /**
- * A post's picture on the site. Yellow is for the one post a page is about,
- * the newest or the one being read; the rest stand on quiet paper. Decoration:
- * the title beside it says what it shows.
+ * A post's cover on the site. Decoration: the title beside it says what it
+ * shows. `sizes` is how wide it is drawn, and `first` is for the one a page
+ * opens on, which should not wait for a scroll.
  */
-export function Picture({ slug, lead = false, className }: { slug: BlogPost['slug']; lead?: boolean; className?: string }) {
+export function Picture({ slug, sizes, first = false, className }: { slug: BlogPost['slug']; sizes: string; first?: boolean; className?: string }) {
+  const { large, small } = COVERS[slug];
   return (
-    <div
-      aria-hidden
-      className={cn(
-        'flex items-center justify-center overflow-hidden rounded-[20px] [&>svg]:h-full [&>svg]:w-auto [&>svg]:max-w-full [&>svg]:transition-transform [&>svg]:duration-300 [&>svg]:ease-out motion-safe:group-hover:[&>svg]:-translate-y-1.5',
-        lead ? 'bg-[light-dark(var(--signal-wash),#28251b)]' : 'bg-sunken',
-        className,
-      )}
-    >
-      {drawPost(slug, 600, ON_PAGE)}
+    <div className={cn('overflow-hidden rounded-[20px] bg-sunken', className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- both sizes are made ahead of time, so the server has nothing to resize */}
+      <img
+        src={large.src}
+        srcSet={`${small.src} ${small.width}w, ${large.src} ${large.width}w`}
+        sizes={sizes}
+        width={large.width}
+        height={large.height}
+        alt=""
+        loading={first ? 'eager' : 'lazy'}
+        fetchPriority={first ? 'high' : undefined}
+        decoding="async"
+        className="size-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
+      />
     </div>
   );
 }

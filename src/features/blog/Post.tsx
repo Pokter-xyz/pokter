@@ -29,7 +29,7 @@ export function Post({ post, children }: { post: BlogPost; children: ReactNode }
           <h1 className="t-h1 sm:text-[3rem]">{post.title}</h1>
           <p className="t-lede">{post.summary}</p>
         </header>
-        <Picture slug={post.slug} lead className="mx-auto mt-9 aspect-[3/2] max-w-[980px] sm:mt-12 sm:aspect-[9/4]" />
+        <Picture slug={post.slug} first sizes="(min-width: 1060px) 980px, 100vw" className="mx-auto mt-9 aspect-[3/2] max-w-[980px] sm:mt-12 sm:aspect-[16/9]" />
         <div className="mx-auto mt-10 flex max-w-[700px] flex-col gap-5 text-[17px] leading-[1.7] text-ink-2 sm:mt-14 [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>
       </article>
 
@@ -39,7 +39,7 @@ export function Post({ post, children }: { post: BlogPost; children: ReactNode }
           {others.map((other) => (
             <li key={other.slug}>
               <Link href={other.href} className="group flex flex-col gap-2">
-                <Picture slug={other.slug} className="mb-2 aspect-[2/1]" />
+                <Picture slug={other.slug} sizes="(min-width: 640px) 475px, 100vw" className="mb-2 aspect-[3/2]" />
                 <PostMeta post={other} />
                 <span className="text-[18px] font-semibold leading-snug tracking-[-0.018em]">{other.title}</span>
               </Link>

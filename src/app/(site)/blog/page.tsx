@@ -30,7 +30,7 @@ export default function BlogPage() {
         </h1>
 
         <Link href={latest.href} className="group mt-10 grid gap-7 sm:mt-14 lg:grid-cols-[1fr_1.45fr] lg:items-stretch lg:gap-14">
-          <Picture slug={latest.slug} lead className="aspect-[3/2] lg:order-last" />
+          <Picture slug={latest.slug} first sizes="(min-width: 1240px) 660px, (min-width: 1024px) 55vw, 100vw" className="aspect-[3/2] lg:order-last" />
           <div className="flex flex-col gap-4 lg:py-3">
             <PostMeta post={latest} />
             <h2 className="t-h1">{latest.title}</h2>
@@ -45,7 +45,7 @@ export default function BlogPage() {
           {earlier.map((post) => (
             <li key={post.slug}>
               <Link href={post.href} className="group flex flex-col gap-3">
-                <Picture slug={post.slug} className="mb-3 aspect-[3/2]" />
+                <Picture slug={post.slug} sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw" className="mb-3 aspect-[3/2]" />
                 <PostMeta post={post} />
                 <h2 className="text-[22px] font-semibold leading-snug tracking-[-0.022em]">{post.title}</h2>
                 <p className="max-w-[46ch] text-[15.5px] leading-relaxed text-ink-2">{post.summary}</p>

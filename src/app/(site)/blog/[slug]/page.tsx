@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { COVERS } from '@/features/blog/covers';
 import { Post } from '@/features/blog/Post';
 import { POST_BODY } from '@/features/blog/posts';
 import { postBySlug, POSTS } from '@/lib/blog/catalogue';
@@ -19,12 +20,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = postBySlug((await params).slug);
   if (!post) return {};
   const shared = shareMetadata({ title: post.title, description: post.summary });
+  const { card } = COVERS[post.slug];
+  const images = [{ url: card.src, width: card.width, height: card.height, alt: post.title }];
   return {
     title: post.title,
     description: post.summary,
     alternates: { canonical: post.href },
     ...shared,
-    openGraph: { ...shared.openGraph, type: 'article', publishedTime: post.published },
+    openGraph: { ...shared.openGraph, type: 'article', publishedTime: post.published, images },
+    twitter: { ...shared.twitter, images },
   };
 }
 
@@ -39,6 +43,7 @@ export default async function BlogPostPage({ params }: Props) {
     headline: post.title,
     description: post.summary,
     datePublished: post.published,
+    image: `${siteUrl()}${COVERS[post.slug].card.src}`,
     url: `${siteUrl()}${post.href}`,
     author: publisher,
     publisher,

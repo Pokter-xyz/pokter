@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { type MouseEvent, type ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
 
 import { cn } from '@/lib/ui/cn';
 
@@ -11,6 +11,14 @@ type Section = { id: 'building' | 'hiring'; panels: Panel[] };
 /** The public content is rendered once; changing tabs only changes the URL and visible panel. */
 export function ProfileTabs({ base, sections, defaultView }: { base: string; sections: Section[]; defaultView: Section['id'] }) {
   const params = useSearchParams();
+  /*
+   * Next follows pushState only once an effect of its own has run, a moment after the page starts answering clicks.
+   * Pushed straight from a click in between, the address changed and the tab never did. An effect here runs after Next's.
+   */
+  const [chosen, setChosen] = useState<{ href: string } | null>(null);
+  useEffect(() => {
+    if (chosen) window.history.pushState(null, '', chosen.href);
+  }, [chosen]);
   const section = sections.find((item) => item.id === params.get('view')) ?? sections.find((item) => item.id === defaultView) ?? sections[0];
   const panel = section.panels.find((item) => item.id === params.get('tab')) ?? section.panels[0];
 
@@ -24,7 +32,7 @@ export function ProfileTabs({ base, sections, defaultView }: { base: string; sec
   function select(event: MouseEvent<HTMLAnchorElement>, destination: string) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    window.history.pushState(null, '', destination);
+    setChosen({ href: destination });
   }
 
   return <section aria-label="Profile content" className="min-w-0">

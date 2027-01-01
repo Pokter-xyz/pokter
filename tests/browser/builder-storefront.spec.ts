@@ -67,6 +67,32 @@ test('builder tabs switch in place, keep scroll, and respect browser history', a
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(firstLoad);
 });
 
+test('a builder tab clicked the moment the page answers clicks still opens', async ({ page }) => {
+  /* Next writes its first history entry while React puts the page in place, and starts following pushState a little later. The click lands between the two. */
+  await page.addInitScript(() => {
+    const replaceState = window.history.replaceState;
+    let clicked = false;
+    window.history.replaceState = function (data, unused, url) {
+      replaceState.call(window.history, data, unused, url);
+      if (clicked || !data?.__NA) return;
+      clicked = true;
+      queueMicrotask(() => {
+        const tab = [...document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Builder profile sections"] a')].find((link) => link.textContent === 'Services');
+        document.documentElement.dataset.clickedEarly = String(/native code/.test(Function.prototype.toString.call(window.history.pushState)));
+        tab?.click();
+      });
+    };
+  });
+  await page.goto(`/builders/${unclaimed}`);
+  await expect(page.locator('html')).toHaveAttribute('data-clicked-early', 'true');
+  await expect(page).toHaveURL(/tab=services/);
+  await expect(page.getByRole('navigation', { name: 'Builder profile sections' }).getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'No published services' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Agents owned by this wallet' })).toBeVisible();
+});
+
 test('service catalogue shows only published offers and preserves usable search navigation', async ({ page }) => {
   await page.goto('/services');
   await expect(page.getByRole('heading', { name: 'Find a service.' })).toBeVisible();

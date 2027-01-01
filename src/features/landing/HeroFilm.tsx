@@ -24,6 +24,7 @@ export function HeroFilm() {
   const still = (useReducedMotion() ?? false) && hydrated;
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [full, setFull] = useState(false);
   /** Set when a reader pauses it, so scrolling back does not start it again. */
   const held = useRef(false);
   const film = useRef<HTMLVideoElement>(null);
@@ -70,6 +71,23 @@ export function HeroFilm() {
     setMuted(node.muted);
   };
 
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === host.current);
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  }, []);
+
+  /* The whole frame fills the screen, so these controls come with it. A phone that can only fill the screen with a video uses its own player. */
+  const fill = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else if (host.current?.requestFullscreen) {
+      host.current.requestFullscreen().catch(() => undefined);
+    } else {
+      (film.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
+    }
+  };
+
   const control =
     'grid size-11 place-items-center rounded-full bg-ink/70 text-paper backdrop-blur-md transition-colors duration-200 hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
 
@@ -112,6 +130,12 @@ export function HeroFilm() {
             {muted ? <Icon.SoundOff size={17} aria-hidden /> : <Icon.Sound size={17} aria-hidden />}
           </button>
         </div>
+      )}
+      {hydrated && !still && (
+        <button type="button" onClick={fill} aria-pressed={full} className={`${control} absolute bottom-4 right-4 sm:bottom-6 sm:right-6`}>
+          <span className="sr-only">{full ? 'Leave full screen' : 'Fill the screen'}</span>
+          {full ? <Icon.Shrink size={16} aria-hidden /> : <Icon.Expand size={16} aria-hidden />}
+        </button>
       )}
     </motion.figure>
   );

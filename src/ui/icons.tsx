@@ -200,6 +200,12 @@ export const Icon = {
   SoundOff: (p: IconProps) => (
     <svg {...base(p)}><path d="M3.25 7.75h2.5l4-3.25v11l-4-3.25h-2.5v-4.5ZM12.75 8l4 4M16.75 8l-4 4" /></svg>
   ),
+  Expand: (p: IconProps) => (
+    <svg {...base(p)}><path d="M3.75 7.5V3.75H7.5M12.5 3.75h3.75V7.5M16.25 12.5v3.75H12.5M7.5 16.25H3.75V12.5" /></svg>
+  ),
+  Shrink: (p: IconProps) => (
+    <svg {...base(p)}><path d="M7.5 3.75V7.5H3.75M16.25 7.5H12.5V3.75M12.5 16.25V12.5h3.75M3.75 12.5H7.5v3.75" /></svg>
+  ),
   Eye: (p: IconProps) => (
     <svg {...base(p)}><path d="M2.75 10S5.5 4.75 10 4.75 17.25 10 17.25 10 14.5 15.25 10 15.25 2.75 10 2.75 10Z" /><circle cx="10" cy="10" r="2.25" /></svg>
   ),

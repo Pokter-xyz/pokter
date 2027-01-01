@@ -84,6 +84,16 @@
     0 40px 80px -48px rgb(0 0 0 / 0.45);
 }
 
+/* Filling the screen: no corners, no opening-out scale, and the whole picture kept in view. */
+.ed-film:fullscreen {
+  border-radius: 0;
+  background: #000;
+  transform: none !important;
+}
+.ed-film:fullscreen video {
+  object-fit: contain;
+}
+
 /* ---------- Pills ---------- */
 
 .ed-pill {

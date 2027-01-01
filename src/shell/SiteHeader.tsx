@@ -17,7 +17,9 @@ import { LazyHeaderWallet } from './wallet/LazyHeaderWallet';
 
 /** The surface every pill in the row shares: raised and hairlined, opaque enough to read over content without a blur. */
 const PILL = 'rounded-full border border-rule bg-[color-mix(in_oklab,var(--raised)_94%,transparent)] transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]';
-/** Added once the page scrolls: the pills lift off the content passing under them. */
+/** Once the row is one pill, the pills inside it give up their own edge. */
+const GATHERED_IN = 'border-transparent bg-transparent';
+/** Added once the page scrolls: the row lifts off the content passing under it. */
 const LIFT = 'shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_28px_-14px_rgb(0_0_0/0.22)]';
 /** How far the row draws in once the page scrolls, from the frame's 1240px: no further than the search field, the bell and a connected wallet still fit. */
 const GATHERED = 1140;
@@ -28,16 +30,14 @@ const GATHERED = 1140;
  * search, the account control, and nothing else; How it works is in the
  * footer.
  *
- * It floats: no bar and no rule, only its pieces over the page. The mark
- * stands on its own, the navigation sits in one pill, theme and search in a
- * smaller one, and the account control keeps its square corners. On a wide
- * screen search is a field in that smaller pill's place, with theme beside it.
+ * It floats: no bar and no rule, only its pieces over the page. At the top
+ * the mark stands on its own, the navigation sits in one pill, theme and
+ * search in a smaller one, and the account control is a pill like them.
+ * On a wide screen search is a field in that smaller pill's place.
  *
- * Scrolling is what moves it. The bar this replaced tightened as the page
- * scrolled; with no bar, an 8px change in height alone cannot be seen, so the
- * row also draws in towards the middle and the pills lift, and both settle
- * back at the top. The row stands on the page colour once scrolled, so the
- * bare mark stays readable over content.
+ * Scrolling gathers it: the row draws in towards the middle and becomes one
+ * raised pill holding everything, mark included, so nothing in it is read
+ * against the content passing underneath. It opens out again at the top.
  */
 export function SiteHeader() {
   const pathname = usePathname() ?? '/';
@@ -58,20 +58,19 @@ export function SiteHeader() {
       </a>
       <header
         className={cn(
-          'sticky top-0 z-40 transition-[background-color] duration-300 ease-out',
-          /*
-            Once scrolled, the row stands on the page colour, so text never shows through behind the bare mark, and
-            content softens for a few pixels below it instead of being cut. No backdrop filter here or on the pills:
-            it would make them the box the phone search and account menu are placed in.
-          */
-          scrolled && 'bg-paper after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-[linear-gradient(to_bottom,var(--paper),transparent)]',
+          'sticky top-0 z-40 flex items-center transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          /* The header keeps the height pages place their own sticky rows under; once scrolled, the pill sits inside it with the page showing around it. */
+          scrolled ? 'h-14' : 'h-16',
         )}
       >
         {/* A narrower gap on phones: with a wallet connected, 24px here was part of a 13px overflow at 375px. */}
         {/* The frame's width is set in unlayered CSS, so the gathered width goes inline, where it wins, rather than as a utility. */}
         <div
-          className={cn('frame flex items-center gap-3 transition-[height,max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-6', scrolled ? 'h-14' : 'h-16')}
-          style={scrolled ? { maxWidth: GATHERED } : undefined}
+          className={cn(
+            'frame flex items-center gap-3 w-full rounded-full border transition-[height,max-width,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-6',
+            scrolled ? cn('h-12 border-rule bg-raised', LIFT) : 'h-16 border-transparent',
+          )}
+          style={scrolled ? { maxWidth: `min(${GATHERED}px, calc(100% - 16px))`, paddingInline: '18px 5px' } : undefined}
         >
           <Wordmark className="shrink-0" />
           {/*
@@ -92,14 +91,15 @@ export function SiteHeader() {
           )}
 
           {/* The navigation pill hugs its labels and sits centred between the mark and the controls. */}
-          <HeaderMenus className={cn(PILL, scrolled && LIFT, 'mx-auto h-10 px-1.5')} />
+          {/* While search is open its field takes the menus' place, so they step aside whole instead of being cut off mid-word. */}
+          <HeaderMenus className={cn(PILL, scrolled && GATHERED_IN, 'mx-auto h-10 px-1.5 transition-opacity duration-200 [header:has(.anim-search)_&]:pointer-events-none [header:has(.anim-search)_&]:opacity-0')} />
 
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
             {/* One pill while search is an icon. From `xl` search is a field with an edge of its own, so the pill gives way to it and theme stands beside it. */}
             <div
               className={cn(
                 PILL,
-                scrolled && LIFT,
+                scrolled && GATHERED_IN,
                 'flex h-10 items-center gap-0.5 px-1 xl:gap-1 xl:border-transparent xl:bg-transparent xl:px-0 xl:shadow-none [&_button]:rounded-full',
               )}
             >
@@ -116,8 +116,10 @@ export function SiteHeader() {
                 <Icon.Menu size={19} />
               </button>
             </div>
-            {/* The account control keeps its square corners, at the pills' height: it is the one thing in the row that acts. */}
-            <LazyHeaderWallet />
+            {/* Round like everything else in the row, so it sits within the gathered pill's curve. */}
+            <span className="flex [&>*>button]:rounded-full [&>button]:rounded-full [&>span]:rounded-full">
+              <LazyHeaderWallet />
+            </span>
           </div>
         </div>
       </header>

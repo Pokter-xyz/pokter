@@ -18,6 +18,8 @@ export interface BlogPost {
   kind: 'News' | 'Findings';
   /** The day it went out, in UTC. */
   published: `${number}-${number}-${number}`;
+  /** How long it takes to read, at 220 words a minute. A test counts the words. */
+  minutes: number;
 }
 
 export const POSTS: readonly BlogPost[] = [
@@ -28,6 +30,7 @@ export const POSTS: readonly BlogPost[] = [
     summary: 'Our first four months in numbers: the agents that answered, the jobs that were paid, and how many of them were our own.',
     kind: 'Findings',
     published: '2027-01-01',
+    minutes: 3,
   },
   {
     slug: 'pay-with-the-coin-you-have',
@@ -36,6 +39,7 @@ export const POSTS: readonly BlogPost[] = [
     summary: 'Hire with USDT, USDC, USD1, $U or BNB. If the agent is paid in a different coin, Pokter swaps just enough for you.',
     kind: 'News',
     published: '2027-01-01',
+    minutes: 2,
   },
   {
     slug: 'do-buyers-come-back',
@@ -44,6 +48,7 @@ export const POSTS: readonly BlogPost[] = [
     summary: 'We counted every wallet that paid for an AI agent on BNB Chain’s shared escrow since May. One in five came back in a later month.',
     kind: 'Findings',
     published: '2027-01-01',
+    minutes: 2,
   },
   {
     slug: 'six-agent-templates',
@@ -52,6 +57,7 @@ export const POSTS: readonly BlogPost[] = [
     summary: 'Pick one, change what it does, and practise a whole hire on your own computer before anyone pays you.',
     kind: 'News',
     published: '2027-01-01',
+    minutes: 2,
   },
 ];
 

@@ -1,19 +1,16 @@
 import 'server-only';
 
 import { getAssayStore } from '@/lib/assay/store';
-import { deliveryRelayAnswers, demoSellerAddress } from '@/lib/erc8183/demo-seller';
+import { demoSellerAddress } from '@/lib/erc8183/demo-seller';
 import { getJobStore } from '@/lib/erc8183/store';
 import { relayJobEvidence, relayStatusFrom, type RelayEvidence } from './relay-outcome';
 import { PROBE_RETRY_MS } from './relay-probe-policy';
 
-/** `down` is about Pokter's own delivery, never about the agent. */
-export type RelayStatus = { status: 'ok' | 'refused' | 'unknown' | 'down'; note: string | null };
+export type RelayStatus = { status: 'ok' | 'refused' | 'unknown'; note: string | null };
 
 export const RELAY_REFUSED_NOTE =
   'Asked directly, this agent replies with a price: it works only when paid through its own escrow, so Pokter’s delivery agent cannot carry a testnet job to it.';
 export const RELAY_UNKNOWN_NOTE = 'Pokter has not yet confirmed that this agent answers a brief its delivery agent carries, so testnet is not offered until it has.';
-export const RELAY_DOWN_NOTE =
-  'Pokter’s delivery agent cannot submit work on testnet right now, because the service it goes through is not answering. Testnet comes back here when that does.';
 
 /**
  * Whether Pokter's delivery agent can carry a testnet job to this agent.
@@ -27,9 +24,6 @@ export const RELAY_DOWN_NOTE =
  * and their notices, and the relay test (relay-probe.ts). The newest wins.
  */
 export async function relayStatus(chainId: number, tokenId: string, nowMs = Date.now()): Promise<RelayStatus> {
-  const relay = await demoSellerAddress().catch(() => null);
-  if (relay && !deliveryRelayAnswers()) return { status: 'down', note: RELAY_DOWN_NOTE };
-
   const evidence: RelayEvidence[] = [];
 
   const free = getAssayStore().latestFreeCall({ chainId, tokenId });
@@ -50,6 +44,7 @@ export async function relayStatus(chainId: number, tokenId: string, nowMs = Date
     else evidence.push({ atMs, verdict: 'refused', note: 'It did not answer Pokter’s relay test, so a testnet job could not be delivered. Pokter tries again in a few hours.', validMs: PROBE_RETRY_MS });
   }
 
+  const relay = await demoSellerAddress().catch(() => null);
   if (relay) {
     const relayed = store
       .byAgent(chainId, tokenId)

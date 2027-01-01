@@ -18,6 +18,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { altanaNetworkFor } from '@/lib/altana/client';
+import { inOperatorTurn } from '@/lib/altana/operator-turn';
 import { correctedErc8183Addresses } from '@/lib/erc8183/addresses';
 import { readDeliverable, writeDeliverable } from '@/lib/erc8183/deliverables';
 import { decodePokterJobEnvelope, jobTaskFromDescription } from '@/lib/erc8183/job-envelope';
@@ -203,11 +204,10 @@ export async function deliverEvidenceJob(
   const walletClient = createWalletClient({ account, chain, transport: sendingTransport(chainId) });
   const read = createPublicClient({ chain, transport: sendingTransport(chainId) });
 
-  const transactionHash = await walletClient.sendTransaction({
-    to: call.to as Address,
-    data: call.data as Hex,
+  const { transactionHash, receipt } = await inOperatorTurn(chainId, async () => {
+    const hash = await walletClient.sendTransaction({ to: call.to as Address, data: call.data as Hex });
+    return { transactionHash: hash, receipt: await read.waitForTransactionReceipt({ hash }) };
   });
-  const receipt = await read.waitForTransactionReceipt({ hash: transactionHash });
   if (receipt.status !== 'success') {
     /* Never advertise bytes whose URL was not committed. */
     writeDeliverable({ jobId: jobIdText, manifestText, submitTxHash: null, createdAt });

@@ -85,3 +85,19 @@ Three constraints the layout exists to satisfy:
 The light variant uses `--light-border-strong` for the dim cards rather than
 `--light-border`. On a near-white background the softer token vanishes, and a
 field of invisible cards tells no story.
+
+## Blog covers
+
+Every blog post has a cover: one real thing that says what the post says, lit
+and photographed like an object, filling the whole frame. Ink, paper and signal
+yellow, with the coins as the only other colours. No icons on a plain ground,
+and no words, except the title on the card a shared link shows.
+
+```bash
+npx tsx scripts/blog-covers/render.mts <slug> --draft --out=/tmp/covers
+npx tsx scripts/blog-covers/render.mts <slug>
+```
+
+A scene is one file, `scripts/blog-covers/<slug>.glsl`. The first command is a
+quick, grainy look; the second draws the real ones into
+`src/features/blog/covers`.

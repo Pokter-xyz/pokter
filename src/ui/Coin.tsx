@@ -24,8 +24,7 @@ export function Coin({ symbol, size = 26, className }: { symbol: string; size?: 
 
 /**
  * The logo itself, in a 32 by 32 box, for a picture that holds several. `id`
- * keeps one coin's gradients from another's. Groups, not fragments: a share
- * card draws only real SVG elements.
+ * keeps one coin's gradients from another's.
  */
 export function coinFace(symbol: string, id: string) {
   switch (symbol) {

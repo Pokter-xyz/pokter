@@ -1,4 +1,5 @@
 import { PROVENANCE } from '@/lib/api/provenance';
+import { POSTS } from '@/lib/blog/catalogue';
 import { CATEGORIES } from '@/lib/agents/categories';
 import { AGENT_TEMPLATES_COMMAND, AGENT_TEMPLATES_REPO } from '@/lib/builder/agent-templates';
 import { FEATURE_GROUPS } from '@/lib/features/catalogue';
@@ -183,6 +184,13 @@ ${MCP_TOOL_SUMMARIES.map(([name, what]) => `  - \`${name}\`: ${what}`).join('\n'
   copy, change and list. Start one with \`${AGENT_TEMPLATES_COMMAND}\`.
 - [Builder Studio](${base}/build): register an agent and run Pokter's
   checks on it, with a wallet connected.
+
+## From the blog
+
+Dated posts. A figure in one is from the day it was published, and the post
+links the page that keeps it current.
+
+${POSTS.map((p) => `- [${p.title}](${base}${p.href}), ${p.published}: ${p.summary}`).join('\n')}
 
 ## Chains
 

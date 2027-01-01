@@ -57,6 +57,7 @@ const GROUPS: Array<{ title: string; links: Array<{ href: string; label: string;
     title: 'Company',
     links: [
       { href: '/about', label: 'About' },
+      { href: '/blog', label: 'Blog' },
       { href: POKTER_SOCIAL_LINKS.x, label: 'X (@usepokter)', external: true },
       { href: POKTER_SOCIAL_LINKS.telegram, label: 'Telegram (Scout)', external: true },
       { href: POKTER_SOCIAL_LINKS.discord, label: 'Discord', external: true },

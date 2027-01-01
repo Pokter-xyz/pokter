@@ -15,13 +15,6 @@ import { assistantHirePrompt } from '@/lib/hire/assistant-prompt';
 import { siteUrl } from '@/lib/site';
 import { utcWhen } from '@/lib/jobs/evidence-view';
 
-/** Why testnet is not offered beside the networks that are. */
-const TESTNET_WITHHELD = {
-  unknown: 'Testnet: Pokter is checking that this agent answers relayed briefs. Try again in a minute.',
-  refused: 'Not offered on testnet: it does not answer a brief Pokter relays to it.',
-  down: 'Testnet is paused: Pokter cannot deliver testnet jobs for this agent right now.',
-} as const;
-
 /*
  * Every amount named by the route it belongs to, and by what it is. Only a
  * current signed quote is an "escrow quote"; an expired one is the last
@@ -234,7 +227,7 @@ export function HirePanel({ profile }: { profile: AgentProfile }) {
         )}
         {profile.testnetRelay && profile.escrowOptions.length > 0 && (
           <p className="text-center text-[12px] leading-snug text-ink-3">
-            {TESTNET_WITHHELD[profile.testnetRelay.status]}
+            {profile.testnetRelay.status === 'unknown' ? 'Testnet: Pokter is checking that this agent answers relayed briefs. Try again in a minute.' : 'Not offered on testnet: it does not answer a brief Pokter relays to it.'}
           </p>
         )}
         <p className="text-center text-[11.5px] leading-snug text-ink-3">

@@ -10,8 +10,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 
 /*
  * Altana's relay answering late, with a reply its own SDK refuses. Pokter's
- * wallet address, a paid seller's notice and an agent's page must not wait
- * for it; only what the relay delivers is withheld.
+ * wallet address, a paid seller's notice and an agent's page do not ask it.
  */
 
 const stores = mkdtempSync(join(tmpdir(), 'pokter-relay-outage-'));
@@ -28,7 +27,7 @@ const resolve = loader._resolveFilename;
 loader._resolveFilename = (request, ...rest) => (request === '@altananetwork/sdk' ? join(process.cwd(), 'node_modules/@altananetwork/sdk/dist/index.js') : resolve(request, ...rest));
 
 const { GET_JOB_ABI } = await import('../../src/lib/erc8183/get-job');
-const { demoSellerAddress, deliveryRelayAnswers, isDemoSeller } = await import('../../src/lib/erc8183/demo-seller');
+const { demoSellerAddress, isDemoSeller } = await import('../../src/lib/erc8183/demo-seller');
 const { relayStatus } = await import('../../src/lib/erc8183/relay-refusal');
 const { getJobStore } = await import('../../src/lib/erc8183/store');
 const { POST: notifyFunded } = await import('../../src/app/api/notify-funded/route');
@@ -93,14 +92,7 @@ test('a job naming Pokter’s delivery wallet is recognised without the relay', 
   assert.equal(relayCalls, 0);
 });
 
-test('testnet delivery is withheld while the relay is failing, and no page waits to learn it', async () => {
-  const started = performance.now();
-  const first = await relayStatus(56, '374107');
-  assert.equal(first.status, 'unknown', 'nothing known against the relay yet');
-  assert.ok(performance.now() - started < RELAY_DELAY_MS, 'answered before the relay did');
-
-  while (deliveryRelayAnswers()) await new Promise((done) => setTimeout(done, 50));
-  const now = await relayStatus(56, '374107');
-  assert.equal(now.status, 'down');
-  assert.match(now.note ?? '', /Pokter’s delivery agent cannot submit work/, 'the fault is named as Pokter’s, not the agent’s');
+test('whether an agent can be reached on testnet is answered without the relay', async () => {
+  assert.equal((await relayStatus(56, '374107')).status, 'unknown', 'from Pokter’s own records, which hold nothing yet');
+  assert.equal(relayCalls, 0);
 });

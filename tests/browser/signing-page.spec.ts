@@ -142,6 +142,21 @@ test.describe('the signing page @signing', () => {
     expect(sent).toEqual([]);
   });
 
+  test('a window still repeating its last answer is not taken to have answered the next ask', async ({ page }) => {
+    const sent: Hex[] = [];
+    const { pay, signing } = await atThePayButton(page, sent);
+    /* Long enough for the page about to be replaced to repeat that it made the wallet. */
+    await page.context().route(`${SIGNER}/`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    await pay.click();
+    await expect(signing.getByRole('heading', { name: 'Pay 0.1 $U into the escrow' })).toBeVisible();
+    await signing.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByText('Nothing was sent and no funds moved.')).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
   test('a browser that blocks the window is asked for one more tap', async ({ page }) => {
     await answerNewOwner(page);
     await page.addInitScript(() => {

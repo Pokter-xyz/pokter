@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { drawPost } from '../src/features/blog/art';
+import { drawPost, ON_CARD } from '../src/features/blog/art';
 import { BUYERS_2026 } from '../src/lib/blog/buyers-2026';
 import { postBySlug, POSTS, publishedOn } from '../src/lib/blog/catalogue';
 import { rssFeed } from '../src/lib/blog/feed';
@@ -42,13 +42,15 @@ test('the feed and llms.txt carry every post, and the feed escapes what XML cann
 
 /* A share card's renderer throws on anything inside an SVG that is not a real element, and the link then shows no picture. */
 test('every post has a picture made only of SVG elements', () => {
-  const walk = (node: unknown): string[] => {
+  const walk = (node: unknown): Array<{ type: string; fill?: string }> => {
     if (Array.isArray(node)) return node.flatMap(walk);
     if (!node || typeof node !== 'object') return [];
-    const { type, props } = node as { type: unknown; props: { children?: unknown } };
+    const { type, props } = node as { type: unknown; props: { children?: unknown; fill?: string } };
     assert.equal(typeof type, 'string', `a ${String(type)} cannot be drawn on a card`);
-    return [type as string, ...walk(props.children)];
+    return [{ type: type as string, fill: props.fill }, ...walk(props.children)];
   };
-  for (const post of POSTS) assert.ok(walk(drawPost(post.slug, 540)).length > 10, `${post.slug} draws something`);
-  assert.equal(walk(drawPost('do-buyers-come-back', 540)).filter((type) => type === 'circle').length, BUYERS_2026.wallets, 'one dot for each wallet');
+  for (const post of POSTS) assert.ok(walk(drawPost(post.slug, 540, ON_CARD)).length > 10, `${post.slug} draws something`);
+  const dots = walk(drawPost('do-buyers-come-back', 540, ON_CARD)).filter((mark) => mark.type === 'circle');
+  assert.equal(dots.length, BUYERS_2026.wallets, 'one dot for each wallet');
+  assert.equal(dots.filter((dot) => dot.fill !== ON_CARD.line).length, BUYERS_2026.cameBack, 'in colour for each that came back');
 });

@@ -1,7 +1,7 @@
 import { AGENT_TEMPLATES, AGENT_TEMPLATES_COMMAND, AGENT_TEMPLATES_REPO, agentTemplateUrl } from '@/lib/builder/agent-templates';
 import { CodeBlock } from '@/ui/Data';
 
-import { templateIcon } from '../art';
+import { ON_PAGE, templateIcon } from '../art';
 import { A, Heading, Next, Points, Steps } from '../Post';
 
 export function SixAgentTemplates() {
@@ -16,7 +16,7 @@ export function SixAgentTemplates() {
       <ul className="flex flex-col gap-5">
         {AGENT_TEMPLATES.map((template) => (
           <li key={template.id} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-4">
-            <svg viewBox="0 0 980 980" width={44} height={44} aria-hidden className="mt-1">{templateIcon(template.id)}</svg>
+            <svg viewBox="0 0 980 980" width={44} height={44} aria-hidden className="mt-1">{templateIcon(template.id, ON_PAGE)}</svg>
             <div className="leading-relaxed">
               <A href={agentTemplateUrl(template.id)}><strong>{template.title}</strong></A>
               <p>{template.what}</p>

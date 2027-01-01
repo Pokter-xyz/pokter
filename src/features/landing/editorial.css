@@ -149,13 +149,8 @@
 /* ---------- The ring of agents around a question ---------- */
 
 .ed-orbit {
-  --radius: clamp(190px, 24vw, 290px);
-  min-height: 15rem;
-}
-@media (min-width: 640px) {
-  .ed-orbit {
-    min-height: calc(var(--radius) * 2 + 5rem);
-  }
+  --radius: clamp(140px, 38vw, 290px);
+  min-height: calc(var(--radius) * 2 + 4.5rem);
 }
 .ed-orbit-ring {
   position: absolute;
@@ -195,6 +190,8 @@
 .ed-orbit-mark {
   position: absolute;
   max-width: none;
+  width: clamp(40px, 11vw, 56px);
+  height: auto;
   border-radius: 24%;
   box-shadow: 0 14px 26px -16px rgb(0 0 0 / 0.45);
   transform: translate(-50%, -50%) rotate(calc(var(--angle) * -1));

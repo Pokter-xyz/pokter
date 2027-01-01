@@ -11,7 +11,7 @@ import { Icon } from '@/ui/icons';
  *
  * The question is a link to the search for it, so the middle of the ring is
  * a way in and not a slogan. The ring is decoration and hidden from a screen
- * reader; on a phone, where it has no room to turn, it is not drawn.
+ * reader; on a phone it is drawn smaller, close around the question.
  * Without a script, or under reduced motion, the first question stays.
  */
 
@@ -39,7 +39,7 @@ export function AskOrbit() {
 
   return (
     <div className="ed-orbit relative mx-auto grid w-full place-items-center">
-      <div aria-hidden className="ed-orbit-ring hidden sm:block">
+      <div aria-hidden className="ed-orbit-ring">
         {MARKS.map((name, i) => (
           <span key={name} className="ed-orbit-item" style={{ ['--angle' as string]: `${(360 / MARKS.length) * i}deg` }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- small decorative tiles, already sized. */}
@@ -47,9 +47,9 @@ export function AskOrbit() {
           </span>
         ))}
       </div>
-      <div className="relative flex max-w-[22rem] flex-col items-center gap-5 text-center">
+      <div className="relative flex max-w-[11.5rem] flex-col items-center gap-4 text-center sm:max-w-[22rem] sm:gap-5">
         <span className="ed-eyebrow">People ask</span>
-        <p className="grid min-h-[2.3em] place-items-center text-[clamp(1.6rem,1.2rem+1.4vw,2.2rem)] leading-[1.12] tracking-[-0.015em]" aria-live="off">
+        <p className="grid min-h-[2.3em] place-items-center text-[clamp(1.3rem,0.9rem+1.8vw,2.2rem)] leading-[1.12] tracking-[-0.015em]" aria-live="off">
           <span className="sr-only">{ASKS[0]}</span>
           {ASKS.map((line, i) => (
             <em key={line} aria-hidden className="ed-ask col-start-1 row-start-1 text-balance" data-on={i === shown || undefined}>

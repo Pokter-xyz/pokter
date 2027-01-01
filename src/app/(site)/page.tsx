@@ -45,12 +45,12 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 /* Where each of Pokter's own agents' marks drifts in the closing section: size, place, tilt and pace. */
 const CLOSING_MARKS: Array<{ src: string; size: number; style: React.CSSProperties }> = (
   [
-    ['brinkwatch', 64, '9%', '18%', '-6deg', '7s'],
-    ['cresthold', 52, '20%', '66%', '5deg', '8.5s'],
-    ['centreline', 56, '78%', '14%', '7deg', '6.5s'],
-    ['gridloom', 60, '86%', '56%', '-4deg', '9s'],
-    ['touchstone', 44, '66%', '78%', '6deg', '7.5s'],
-    ['backstory', 48, '31%', '12%', '-8deg', '8s'],
+    ['brinkwatch', 64, '7%', '12%', '-6deg', '7s'],
+    ['cresthold', 52, '16%', '80%', '5deg', '8.5s'],
+    ['centreline', 56, '76%', '9%', '7deg', '6.5s'],
+    ['gridloom', 60, '82%', '82%', '-4deg', '9s'],
+    ['touchstone', 44, '52%', '88%', '6deg', '7.5s'],
+    ['backstory', 48, '36%', '6%', '-8deg', '8s'],
   ] as const
 ).map(([name, size, left, top, tilt, span]) => ({
   src: `/agents/${name}.svg`,
@@ -592,8 +592,8 @@ export default async function HomePage() {
         className="relative overflow-hidden"
         aria-labelledby="cta-title"
       >
-        {/* Pokter's own agents, drifting at the edges; decoration only, so hidden from a screen reader and from a narrow screen. */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
+        {/* Pokter's own agents, drifting above and below the words; decoration only, so hidden from a screen reader. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 max-md:[&>img]:scale-75">
           {CLOSING_MARKS.map((mark) => (
             /* eslint-disable-next-line @next/next/no-img-element -- small decorative tiles, already sized. */
             <img key={mark.src} src={mark.src} alt="" width={mark.size} height={mark.size} loading="lazy" className="ed-float" style={mark.style} />

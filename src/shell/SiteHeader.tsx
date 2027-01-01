@@ -70,7 +70,7 @@ export function SiteHeader() {
             'frame flex items-center gap-3 w-full rounded-full border transition-[height,max-width,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-6',
             scrolled ? cn('h-12 border-rule bg-raised', LIFT) : 'h-16 border-transparent',
           )}
-          style={scrolled ? { maxWidth: `min(${GATHERED}px, calc(100% - 16px))` } : undefined}
+          style={scrolled ? { maxWidth: `min(${GATHERED}px, calc(100% - 16px))`, paddingInline: '18px 5px' } : undefined}
         >
           <Wordmark className="shrink-0" />
           {/*
@@ -91,7 +91,8 @@ export function SiteHeader() {
           )}
 
           {/* The navigation pill hugs its labels and sits centred between the mark and the controls. */}
-          <HeaderMenus className={cn(PILL, scrolled && GATHERED_IN, 'mx-auto h-10 px-1.5')} />
+          {/* While search is open its field takes the menus' place, so they step aside whole instead of being cut off mid-word. */}
+          <HeaderMenus className={cn(PILL, scrolled && GATHERED_IN, 'mx-auto h-10 px-1.5 transition-opacity duration-200 [header:has(.anim-search)_&]:pointer-events-none [header:has(.anim-search)_&]:opacity-0')} />
 
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
             {/* One pill while search is an icon. From `xl` search is a field with an edge of its own, so the pill gives way to it and theme stands beside it. */}
@@ -115,8 +116,10 @@ export function SiteHeader() {
                 <Icon.Menu size={19} />
               </button>
             </div>
-            {/* The account control keeps its square corners, at the pills' height: it is the one thing in the row that acts. */}
-            <LazyHeaderWallet />
+            {/* Inside the pill it takes the pill's own curve, so it sits within the edge and not against it. */}
+            <span className={cn('flex', scrolled && '[&>*>button]:rounded-full [&>button]:rounded-full')}>
+              <LazyHeaderWallet />
+            </span>
           </div>
         </div>
       </header>
